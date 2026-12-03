@@ -110,6 +110,61 @@ export class StripeService {
     return { paymentMethodId: method.id, brand: method.card.brand, last4: method.card.last4 };
   }
 
+  /**
+   * A client's payment for a booking: a destination charge (PRD 4). The money goes to the
+   * firm's account and our fee stays behind as the application fee. Card details are typed
+   * into Stripe's form and never reach this server.
+   */
+  async createPayment(input: {
+    accountId: string;
+    amountPence: number;
+    applicationFeePence: number;
+    description: string;
+    receiptEmail: string;
+    metadata: Record<string, string>;
+  }): Promise<{ id: string; clientSecret: string | null }> {
+    if (!this.client) {
+      return { id: `pi_${STAND_IN}_${randomBytes(12).toString("hex")}`, clientSecret: null };
+    }
+    const intent = await this.client.paymentIntents.create({
+      amount: input.amountPence,
+      currency: "gbp",
+      automatic_payment_methods: { enabled: true },
+      ...(input.applicationFeePence > 0
+        ? { application_fee_amount: input.applicationFeePence }
+        : {}),
+      on_behalf_of: input.accountId,
+      transfer_data: { destination: input.accountId },
+      description: input.description,
+      receipt_email: input.receiptEmail,
+      metadata: input.metadata,
+    });
+    return { id: intent.id, clientSecret: intent.client_secret };
+  }
+
+  /** Asks Stripe what was paid. The browser's word is never taken for it. */
+  async paidPence(paymentIntentId: string): Promise<number> {
+    if (!this.client) return paymentIntentId.startsWith(`pi_${STAND_IN}_`) ? Infinity : 0;
+    const intent = await this.client.paymentIntents.retrieve(paymentIntentId);
+    return intent.status === "succeeded" ? intent.amount_received : 0;
+  }
+
+  /** Drops a payment the client never finished. */
+  async cancelPayment(paymentIntentId: string): Promise<void> {
+    if (!this.client) return;
+    await this.client.paymentIntents.cancel(paymentIntentId);
+  }
+
+  /** Gives the client everything back, takes it back from the firm and returns our fee. */
+  async refundPayment(paymentIntentId: string): Promise<void> {
+    if (!this.client) return;
+    await this.client.refunds.create({
+      payment_intent: paymentIntentId,
+      reverse_transfer: true,
+      refund_application_fee: true,
+    });
+  }
+
   /** Checks the signature on the exact bytes Stripe sent. Throws if it does not match. */
   webhookEvent(rawBody: Buffer | undefined, signature: string | undefined): Stripe.Event {
     const secret = this.config.stripeWebhookSecret;

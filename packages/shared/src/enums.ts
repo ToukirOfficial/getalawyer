@@ -199,3 +199,56 @@ export const SETTINGS = {
 export type SettingKey = keyof typeof SETTINGS;
 export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
 export type Settings = Record<SettingKey, number>;
+
+export const BOOKING_STATUSES = [
+  "requested",
+  "confirmed",
+  "in_progress",
+  "completed",
+  "declined",
+  "expired",
+  "cancelled",
+  "no_show_client",
+  "no_show_firm",
+  "refunded",
+] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
+  requested: "Waiting for the lawyer",
+  confirmed: "Confirmed",
+  in_progress: "Happening now",
+  completed: "Completed",
+  declined: "Declined",
+  expired: "Not answered",
+  cancelled: "Cancelled",
+  no_show_client: "Client did not come",
+  no_show_firm: "Firm did not come",
+  refunded: "Refunded",
+};
+
+export const BOOKING_TYPES = ["instant", "scheduled"] as const;
+export type BookingType = (typeof BOOKING_TYPES)[number];
+
+export const BOOKING_SOURCES = ["marketplace", "firm_link"] as const;
+export type BookingSource = (typeof BOOKING_SOURCES)[number];
+export const BOOKING_SOURCE_LABELS: Record<BookingSource, string> = {
+  marketplace: "Get A Lawyer",
+  firm_link: "Your booking link",
+};
+
+export const FEE_TYPES = ["none", "new_client", "processing"] as const;
+export type FeeType = (typeof FEE_TYPES)[number];
+export const FEE_TYPE_LABELS: Record<FeeType, string> = {
+  none: "No fee",
+  new_client: "New-client fee",
+  processing: "Processing fee",
+};
+
+/** pending = decided but not yet earned; earned = the firm kept the money; void = no fee after all. */
+export const FEE_STATUSES = ["pending", "earned", "void"] as const;
+export type FeeStatus = (typeof FEE_STATUSES)[number];
+
+/** PRD 5.8.9: shown on the last booking step and on the receipt. */
+export const FEE_DISCLOSURE =
+  "Get A Lawyer is paid a fee by the firm when it gets a new client through this site.";
+export const CRISIS_NOTICE = "I understand this service is not for emergencies.";

@@ -1,5 +1,7 @@
 import { z } from "zod";
 import {
+  BOOKING_SOURCES,
+  BOOKING_STATUSES,
   DOCUMENT_TYPES,
   FIRM_STATUSES,
   LANGUAGES,
@@ -9,10 +11,10 @@ import {
   REGULATORS,
   SEARCH_MILES,
   SERVICE_MODES,
-  type SettingKey,
-  SETTING_KEYS,
   SETTINGS,
+  SETTING_KEYS,
   TALK_NOW_MINUTES,
+  type SettingKey,
 } from "./enums.js";
 
 const text = (max: number) => z.string().trim().min(1, "This is required").max(max);
@@ -442,3 +444,42 @@ export const slotsQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(14).default(7),
 });
 export type SlotsQuery = z.infer<typeof slotsQuerySchema>;
+
+/** A client booking an appointment (C-17). The slot is held while they pay. */
+export const checkoutSchema = z.object({
+  serviceId: z.uuid(),
+  mode: z.enum(SERVICE_MODES),
+  /** Left out = any lawyer. */
+  lawyerId: z.uuid().optional(),
+  start: z.iso.datetime(),
+  name: z.string().trim().min(2, "Enter your full name").max(100),
+  email: emailSchema,
+  phone: phoneSchema,
+  summary: z.string().trim().max(1000).optional(),
+  acceptTerms: z.literal(true, "Please accept the terms to continue"),
+  crisisAccepted: z.boolean().optional(),
+  /** firm_link when the booking came through the firm's own link or widget. */
+  source: z.enum(BOOKING_SOURCES).default("marketplace"),
+  ...honeypot,
+  ...turnstile,
+});
+export type CheckoutInput = z.infer<typeof checkoutSchema>;
+
+export const bookingQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  lawyerId: z.uuid().optional(),
+  status: z.enum(BOOKING_STATUSES).optional(),
+  source: z.enum(BOOKING_SOURCES).optional(),
+  /** UK days, both included. */
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+});
+export type BookingQuery = z.infer<typeof bookingQuerySchema>;
+
+export const bookingCalendarQuerySchema = z.object({
+  /** First UK day. Left out = today. */
+  from: z.iso.date().optional(),
+  days: z.coerce.number().int().min(1).max(7).default(7),
+  lawyerId: z.uuid().optional(),
+});
+export type BookingCalendarQuery = z.infer<typeof bookingCalendarQuerySchema>;

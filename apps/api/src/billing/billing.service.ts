@@ -4,6 +4,7 @@ import { AuditService } from "../common/audit.service.js";
 import type { FirmUser } from "../common/decorators.js";
 import { APP_CONFIG, type AppConfig } from "../config.js";
 import { PrismaService } from "../prisma/prisma.module.js";
+import { BookingsService } from "../bookings/bookings.service.js";
 import { StripeService } from "../stripe/stripe.service.js";
 
 /** Where Stripe sends the owner back to after its set-up pages. A fixed list, never free text. */
@@ -19,6 +20,7 @@ export class BillingService {
     @Inject(PrismaService) private readonly db: PrismaService,
     @Inject(StripeService) private readonly stripe: StripeService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(BookingsService) private readonly bookings: BookingsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -170,6 +172,9 @@ export class BillingService {
         account.details_submitted && account.charges_enabled && account.payouts_enabled,
         null,
       );
+    }
+    if (event.type === "payment_intent.succeeded") {
+      await this.bookings.paid(event.data.object.id);
     }
     // Recorded last: if the work above fails, Stripe's retry is handled, not dropped.
     await this.db.webhookEvent

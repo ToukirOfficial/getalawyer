@@ -11,6 +11,9 @@ import {
   Landmark,
   LayoutDashboard,
   Settings,
+  CalendarDays,
+  Link2,
+  Sun,
   Users,
 } from "lucide-react";
 import { FIRM_MANAGERS, FIRM_ROLES } from "@gal/shared";
@@ -40,6 +43,14 @@ const NAV: NavItem[] = [
     roles: FIRM_MANAGERS,
     when: (me) => me.firm?.status === "pending" || me.firm?.status === "suspended",
   },
+  { href: "/portal/my-day", group: "Bookings", label: "My day", icon: Sun, roles: FIRM_ROLES },
+  {
+    href: "/portal/bookings",
+    group: "Bookings",
+    label: "Bookings",
+    icon: CalendarDays,
+    roles: FIRM_ROLES,
+  },
   {
     href: "/portal/firm",
     group: "Your firm",
@@ -67,6 +78,13 @@ const NAV: NavItem[] = [
     label: "Availability",
     icon: CalendarClock,
     roles: FIRM_ROLES,
+  },
+  {
+    href: "/portal/booking-link",
+    group: "What you sell",
+    label: "Booking link",
+    icon: Link2,
+    roles: FIRM_MANAGERS,
   },
   { href: "/portal/team", group: "Your firm", label: "Team", icon: Users, roles: FIRM_MANAGERS },
   {

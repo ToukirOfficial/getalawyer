@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BadgeCheck, CalendarClock, ExternalLink, MapPin, Phone } from "lucide-react";
 import { type FirmPageDto, type PublicServiceDto, SERVICE_MODE_LABELS } from "@gal/shared";
@@ -6,6 +7,7 @@ import { formatDayTime, formatDuration, formatPounds, priceLine } from "@/lib/fo
 import { publicApi } from "@/lib/server-api";
 import { LawyerCard, OnlineBadge, Picture } from "@/components/firm-card";
 import { FreeTimes } from "@/components/free-times";
+import { buttonVariants } from "@/components/ui/button";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -58,7 +60,7 @@ function Service({
               {service.priceType === "free" ? "Free" : formatPounds(service.pricePence)}
             </p>
             <p className="text-sm text-primary underline underline-offset-4 group-open:hidden">
-              Details and times
+              Details and booking
             </p>
           </div>
         </summary>
@@ -87,6 +89,12 @@ function Service({
             <Detail title="VAT" text={service.vatNote ?? vatNote} />
           </dl>
           <FreeTimes slug={slug} serviceId={service.id} />
+          <Link
+            href={`/firms/${slug}/book?service=${service.id}`}
+            className={buttonVariants({ size: "touch", className: "w-full sm:w-fit" })}
+          >
+            {service.priceType === "free" ? "Book this free call" : "Book this appointment"}
+          </Link>
         </div>
       </details>
     </li>

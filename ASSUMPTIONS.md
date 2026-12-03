@@ -84,7 +84,7 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 
 ## Seed data
 
-51. Seed: one platform admin, one support user, three approved made-up firms with their owners and lawyers, plus a fourth firm waiting in the verification queue so the queue is not empty, the four pilot areas plus Criminal (crisis flag) and personal injury (blocked). Approved firms have services, talk-now prices and Monday–Friday hours; the client booking link is added in Phase 4. No real people.
+51. Seed: one platform admin, one support user, three approved made-up firms with their owners and lawyers, plus a fourth firm waiting in the verification queue so the queue is not empty, the four pilot areas plus Criminal (crisis flag) and personal injury (blocked). Approved firms have services, talk-now prices and Monday–Friday hours; and a few demo bookings each (two today, one tomorrow, one finished, one cancelled). No real people.
 
 ## Decided while building Phase 1
 
@@ -143,19 +143,38 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 98. Platform settings are whole numbers (pence, percent, seconds, minutes, hours).
 99. Booking settings sit on the same portal screen as talk-now prices ("Prices and rules").
 100.  The phone number on a firm's public page is the firm's own number from sign-up.
+101.  A booking exists only once the money has arrived (or at once when nothing is owed). While the client pays, the slot is held for 10 minutes; a held slot is not offered to anyone else. Starting again from the same device lets go of the earlier hold.
+102.  If a payment arrives after the hold ran out and someone else took the slot, the payment is refunded in full automatically and the client is asked to pick another time.
+103.  Double booking is stopped twice: a per-lawyer lock while a slot is being taken, and a database rule that refuses two live bookings over the same time for one lawyer.
+104.  Client payments are Stripe destination charges on the firm's connected account with our fee as the application fee (PRD 4). With no Stripe test keys on this machine, paying is a clearly marked "test payment" button; production refuses to start without keys.
+105.  The fee is decided when the checkout starts and stored on the booking: fee type, amount, how much comes out of the client's payment and how much goes on the monthly invoice. It is "pending" until the outcome is known (Phase 5).
+106.  The client's booking link carries a secret worked out from the booking reference with the server's key; only its hash is stored. Changing `JWT_SECRET` makes old booking links stop working.
+107.  Booking references look like `GAL-7K2M9QXH`: eight characters with no 0, O, 1, I or L, so they can be read out over the phone.
+108.  "Any lawyer" gives the slot to the free lawyer with the fewest bookings that day; the client sees who it is on the confirmation.
+109.  An in-person appointment is at the firm's first office.
+110.  The confirmation is a page, an email, a text and a calendar file (`.ics`). The email and text are written to the log and the admin message list until go-live. The video join link arrives with video calls (Phase 6); until then the page says it will appear there.
+111.  A lawyer sees only their own bookings and My day; the owner and firm admins see the whole firm's. Fee details are shown to everyone who can open the booking.
+112.  The calendar is a day view and a week view with each day's bookings in time order, not an hour grid.
+113.  The website widget is a script tag that adds a "Book online" button opening the firm's booking page in a new tab. Nothing is embedded in a frame, so the payment page can never be shown inside another site.
+114.  A booking through the firm's link (`/f/{slug}/book`) or widget is `firm_link`. The link works while the firm is approved.
+115.  Clients give a UK phone number (+44), as the same number is used to recognise a returning client.
+116.  The crisis tick is recorded as a consent (`crisis_notice`) next to the terms and privacy versions the client accepted.
+117.  The app frame (portal and admin) has a grouped menu in a floating side panel; headings use Manrope. The admin dashboard shows live counts, the verification queue and the latest audit entries.
 
 ## Demo logins (local only)
 
 Every login uses the password in `SEED_PASSWORD` in `.env` (default in `.env.example`).
 
-| Role             | Email                                               | Where           |
-| ---------------- | --------------------------------------------------- | --------------- |
-| Platform admin   | `admin@getalawyer.example`                          | `/admin/login`  |
-| Platform support | `support@getalawyer.example`                        | `/admin/login`  |
-| Firm owner       | `owner@harbourfinch.example`                        | `/portal/login` |
-| Firm admin       | `admin@harbourfinch.example`                        | `/portal/login` |
-| Lawyer           | `lawyer@harbourfinch.example`                       | `/portal/login` |
-| Client           | no login; the demo booking link is added in Phase 4 | —               |
+| Role             | Email                                       | Where           |
+| ---------------- | ------------------------------------------- | --------------- |
+| Platform admin   | `admin@getalawyer.example`                  | `/admin/login`  |
+| Platform support | `support@getalawyer.example`                | `/admin/login`  |
+| Firm owner       | `owner@harbourfinch.example`                | `/portal/login` |
+| Firm admin       | `admin@harbourfinch.example`                | `/portal/login` |
+| Lawyer           | `lawyer@harbourfinch.example`               | `/portal/login` |
+| Client           | no login: Dana Client's booking link, below | —               |
+
+Demo client booking link (works with this machine's `JWT_SECRET`; `pnpm db:seed` prints it again): <http://localhost:8031/booking/hd3V0zIXVPkfmJ5Cb6Q0U6gLajI2lzXUabqolwYH9ew>
 
 Other firms: `owner@northgate.example`, `owner@calderfamily.example`. Waiting in the verification queue: `owner@riverside.example` (Riverside Immigration Law).
 

@@ -24,13 +24,13 @@ const PAGE_SIZE = 12;
 const DEFAULT_MILES = 25;
 
 /** Only these are ever shown to the public. */
-const listedFirm = { status: "approved" } satisfies Prisma.FirmWhereInput;
-const listedLawyer = {
+export const listedFirm = { status: "approved" } satisfies Prisma.FirmWhereInput;
+export const listedLawyer = {
   status: "approved",
   member: { removedAt: null },
 } satisfies Prisma.LawyerProfileWhereInput;
 /** A service nobody approved can deliver is not offered. */
-const listedService = {
+export const listedService = {
   hidden: false,
   area: { blocked: false },
   lawyers: { some: { lawyer: listedLawyer } },
@@ -288,7 +288,7 @@ export class DirectoryService {
       this.db.service.findMany({
         where: { ...listedService, firmId: firm.id },
         include: {
-          area: { select: { name: true } },
+          area: { select: { name: true, crisis: true } },
           lawyers: { where: { lawyer: listedLawyer }, select: { lawyerId: true } },
         },
         orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -330,6 +330,7 @@ export class DirectoryService {
         timescale: service.timescale,
         vatNote: service.vatNote,
         lawyerIds: service.lawyers.map((link) => link.lawyerId),
+        crisis: service.area.crisis,
       })),
       talkNow: firm.talkNowPrices
         .map((price) => ({

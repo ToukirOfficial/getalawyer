@@ -66,3 +66,38 @@ export function priceLine(service: {
   }
   return formatPounds(service.pricePence);
 }
+
+const timeOnly = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const longDay = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+const ukDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" });
+
+/** "09:00" in UK time. */
+export const formatTime = (iso: string): string => timeOnly.format(new Date(iso));
+/** "Friday 4 December 2026" in UK time. */
+export const formatLongDay = (iso: string): string => longDay.format(new Date(iso));
+/** The UK calendar day of a moment, as YYYY-MM-DD. */
+export const ukDay = (when: Date | string): string => ukDate.format(new Date(when));
+/** A UK calendar day moved by some days. Works on the date alone, so clocks changing is safe. */
+export function shiftDay(day: string, days: number): string {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+/** "Fri 4 Dec" for a YYYY-MM-DD day. */
+export function formatShortDay(day: string): { weekday: string; date: string } {
+  const date = new Date(`${day}T12:00:00Z`);
+  return {
+    weekday: date.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" }),
+    date: date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }),
+  };
+}

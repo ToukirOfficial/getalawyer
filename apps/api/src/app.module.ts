@@ -22,6 +22,8 @@ import { SellingController } from "./selling/selling.controller.js";
 import { SellingService } from "./selling/selling.service.js";
 import { SettingsController } from "./settings/settings.controller.js";
 import { SettingsService } from "./settings/settings.service.js";
+import { BookingsController } from "./bookings/bookings.controller.js";
+import { BookingsService } from "./bookings/bookings.service.js";
 import { BillingController } from "./billing/billing.controller.js";
 import { BillingService } from "./billing/billing.service.js";
 import { DocumentsController } from "./documents/documents.controller.js";
@@ -103,6 +105,7 @@ export class AppModule {
         SellingController,
         AvailabilityController,
         DirectoryController,
+        BookingsController,
       ],
       providers: [
         QueueService,
@@ -128,6 +131,7 @@ export class AppModule {
         PresenceService,
         GeoService,
         DirectoryService,
+        BookingsService,
         // Order matters: rate limit, then login and role.
         { provide: APP_FILTER, useClass: UploadErrorsFilter },
         { provide: APP_GUARD, useClass: ThrottlerGuard },

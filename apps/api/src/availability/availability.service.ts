@@ -6,6 +6,7 @@ import {
   type WorkingHoursInput,
 } from "@gal/shared";
 import type { FirmUser } from "../common/decorators.js";
+import { LIVE_STATUSES } from "../rules/booking-status.js";
 import { PrismaService } from "../prisma/prisma.module.js";
 import { addDays, fromLondon, toLondon } from "../rules/london-time.js";
 import { freeSlots, type Slot, type SlotLawyer } from "../rules/slots.js";
@@ -139,18 +140,35 @@ export class AvailabilityService {
   }
 
   /**
-   * Loads what the slot rule needs and asks it (PRD W5). Linked-calendar busy times and
-   * bookings join here when those features arrive; the rule already takes them.
+   * Loads what the slot rule needs and asks it (PRD W5). A slot another client is paying for
+   * is held like a booking. Linked-calendar busy times join here when calendars arrive.
    */
   async slots(question: SlotQuestion): Promise<Slot[]> {
     const { lawyerIds, from, to } = question;
     if (lawyerIds.length === 0 || from >= to) return [];
-    const [hours, timeOff] = await Promise.all([
+    // A day either side, so a booking just outside the window still counts with its buffer.
+    const day = 86_400_000;
+    const near = {
+      lawyerId: { in: lawyerIds },
+      startsAt: { lt: new Date(to.getTime() + day) },
+      endsAt: { gt: new Date(from.getTime() - day) },
+    };
+    const span = { startsAt: true, endsAt: true, lawyerId: true } as const;
+    const [hours, timeOff, bookings, holds] = await Promise.all([
       this.db.workingHours.findMany({ where: { lawyerId: { in: lawyerIds } } }),
       this.db.timeOff.findMany({
         where: { lawyerId: { in: lawyerIds }, startsAt: { lt: to }, endsAt: { gt: from } },
       }),
+      this.db.booking.findMany({
+        where: { ...near, status: { in: [...LIVE_STATUSES] } },
+        select: span,
+      }),
+      this.db.checkout.findMany({
+        where: { ...near, status: "open", expiresAt: { gt: question.now } },
+        select: span,
+      }),
     ]);
+    const taken = [...bookings, ...holds];
     const lawyers: SlotLawyer[] = lawyerIds.map((id) => ({
       id,
       hours: hours.filter((block) => block.lawyerId === id),
@@ -158,7 +176,9 @@ export class AvailabilityService {
         .filter((off) => off.lawyerId === id)
         .map((off) => ({ start: off.startsAt, end: off.endsAt })),
       calendarBusy: [],
-      bookings: [],
+      bookings: taken
+        .filter((booking) => booking.lawyerId === id)
+        .map((booking) => ({ start: booking.startsAt, end: booking.endsAt })),
     }));
     return freeSlots({
       now: question.now,

@@ -2,10 +2,13 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { LEGAL_KEYS, LEGAL_LABELS } from "@gal/shared";
+import { hashToken, linkToken } from "../bookings/booking-link.js";
 import { PasswordService } from "../auth/password.service.js";
 import { slugify } from "../common/slug.js";
 import { loadConfig, loadRootEnv } from "../config.js";
 import { PrismaClient } from "../generated/prisma/client.js";
+import { decideFee } from "../rules/fees.js";
+import { addDays, fromLondon, toLondon } from "../rules/london-time.js";
 import { TEST_REGISTER } from "../sra/sra.service.js";
 
 /**
@@ -227,6 +230,8 @@ async function main(): Promise<void> {
     db.auditLog.deleteMany(),
     db.message.deleteMany(),
     db.consent.deleteMany(),
+    db.booking.deleteMany(),
+    db.checkout.deleteMany(),
     db.firm.deleteMany(),
     db.user.deleteMany(),
     db.areaOfLaw.deleteMany(),
@@ -421,8 +426,139 @@ async function main(): Promise<void> {
       ],
     });
   }
+  const demoLink = await seedBookings(db, config.jwtSecret);
   await db.$disconnect();
   console.log(`Seeded ${FIRMS.length} firms. Every demo login uses the password in SEED_PASSWORD.`);
+  console.log(`Demo client booking link: ${config.publicUrl}/booking/${demoLink}`);
+}
+
+const CLIENTS = [
+  { name: "Dana Client", email: "dana.client@example.test", phone: "+447700900001" },
+  { name: "Imran Aziz", email: "imran.aziz@example.test", phone: "+447700900002" },
+  { name: "Grace Okafor", email: "grace.okafor@example.test", phone: "+447700900003" },
+  { name: "Tomasz Nowak", email: "tomasz.nowak@example.test", phone: "+447700900004" },
+];
+
+/**
+ * A few bookings per approved firm, so the bookings list, calendar and My day have something
+ * to show: two today, one tomorrow, one finished last week and one cancelled. Returns the
+ * secret of the demo client's booking link.
+ */
+async function seedBookings(db: PrismaClient, key: Uint8Array): Promise<string> {
+  const now = new Date();
+  const today = toLondon(now).date;
+  const at = (days: number, minute: number) =>
+    new Date(fromLondon(addDays(today, days)).getTime() + minute * 60_000);
+  // Later today: the next quarter hour plus half an hour, and two hours after that.
+  const soon = new Date(Math.ceil(now.getTime() / 900_000) * 900_000 + 30 * 60_000);
+  const firms = await db.firm.findMany({
+    where: { status: "approved" },
+    orderBy: { sraNumber: "asc" },
+    include: {
+      offices: { take: 1, orderBy: { createdAt: "asc" } },
+      services: {
+        where: { priceType: { not: "free" } },
+        orderBy: { sortOrder: "asc" },
+        include: { lawyers: { take: 1 } },
+      },
+    },
+  });
+  let counter = 0;
+  let demoReference = "";
+  for (const firm of firms) {
+    const consultation = firm.services.find((service) => service.priceType === "paid")!;
+    const review = firm.services.find((service) => service.priceType === "deposit")!;
+    const plan = [
+      { service: consultation, start: soon, mode: "video", status: "confirmed", client: 1 },
+      {
+        service: consultation,
+        start: new Date(soon.getTime() + 120 * 60_000),
+        mode: "phone",
+        status: "confirmed",
+        client: 2,
+      },
+      { service: review, start: at(1, 600), mode: "in_person", status: "confirmed", client: 0 },
+      { service: consultation, start: at(-6, 660), mode: "video", status: "completed", client: 3 },
+      { service: consultation, start: at(3, 840), mode: "phone", status: "cancelled", client: 3 },
+    ] as const;
+    const seen = new Set<number>();
+    for (const item of plan) {
+      const { service } = item;
+      const client = CLIENTS[item.client]!;
+      const source = item.client === 2 ? "firm_link" : "marketplace";
+      const chargedPence =
+        service.priceType === "deposit" ? (service.depositPence ?? 0) : service.pricePence;
+      const isNewClient = !seen.has(item.client);
+      seen.add(item.client);
+      const fee = decideFee({
+        source,
+        isNewClient,
+        priceType: service.priceType,
+        pricePence: service.pricePence,
+        chargedPence,
+        feePercent: 20,
+        feeMinimumPence: 2500,
+        processingFeePence: 100,
+      });
+      counter++;
+      const reference = `GAL-DEMO${String(counter).padStart(4, "0")}`;
+      if (item.client === 0 && !demoReference) demoReference = reference;
+      const [office] = firm.offices;
+      await db.booking.create({
+        data: {
+          reference,
+          firmId: firm.id,
+          lawyerId: service.lawyers[0]!.lawyerId,
+          serviceId: service.id,
+          type: "scheduled",
+          mode: item.mode,
+          status: item.status,
+          source,
+          startsAt: item.start,
+          endsAt: new Date(item.start.getTime() + service.durationMinutes * 60_000),
+          serviceName: service.name,
+          officeAddress:
+            item.mode === "in_person" && office
+              ? [office.line1, office.line2, office.town, office.postcode]
+                  .filter(Boolean)
+                  .join(", ")
+              : null,
+          clientName: client.name,
+          clientEmail: client.email,
+          clientPhone: client.phone,
+          summary: item.client === 0 ? "I would like someone to look at my papers." : null,
+          tokenHash: hashToken(linkToken(key, reference)),
+          isNewClient,
+          priceType: service.priceType,
+          pricePence: service.pricePence,
+          chargedPence,
+          feeType: fee.feeType,
+          feePence: fee.feePence,
+          applicationFeePence: fee.applicationFeePence,
+          invoiceFeePence: fee.invoicePence,
+          feeStatus:
+            fee.feeType === "none" || item.status === "cancelled"
+              ? "void"
+              : item.status === "completed"
+                ? "earned"
+                : "pending",
+          events: { create: { firmId: firm.id, type: "booked", note: "Demo booking" } },
+          payment: {
+            create: {
+              firmId: firm.id,
+              stripePaymentIntentId: `pi_standin_seed_${counter}`,
+              amountPence: chargedPence,
+              applicationFeePence: fee.applicationFeePence,
+              ...(item.status === "cancelled"
+                ? { refundedPence: chargedPence, status: "refunded" as const }
+                : {}),
+            },
+          },
+        },
+      });
+    }
+  }
+  return linkToken(key, demoReference);
 }
 
 main().catch((error: unknown) => {

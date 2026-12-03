@@ -1,4 +1,10 @@
-import type { DocumentStatus, FirmStatus, LawyerStatus } from "@gal/shared";
+import {
+  BOOKING_STATUS_LABELS,
+  type BookingStatus,
+  type DocumentStatus,
+  type FirmStatus,
+  type LawyerStatus,
+} from "@gal/shared";
 import { cn } from "@/lib/utils";
 
 const STYLES = {
@@ -54,4 +60,20 @@ export const DocumentStatusBadge = ({ status }: { status: DocumentStatus }) => (
 );
 export const DoneBadge = ({ done }: { done: boolean }) => (
   <Pill label={done ? "Done" : "To do"} tone={done ? "good" : "quiet"} />
+);
+
+const BOOKING: Record<BookingStatus, keyof typeof STYLES> = {
+  requested: "waiting",
+  confirmed: "good",
+  in_progress: "good",
+  completed: "quiet",
+  declined: "bad",
+  expired: "quiet",
+  cancelled: "bad",
+  no_show_client: "bad",
+  no_show_firm: "bad",
+  refunded: "quiet",
+};
+export const BookingStatusBadge = ({ status }: { status: BookingStatus }) => (
+  <Pill label={BOOKING_STATUS_LABELS[status]} tone={BOOKING[status]} />
 );

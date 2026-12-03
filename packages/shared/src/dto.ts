@@ -1,16 +1,21 @@
 import type {
+  BookingSource,
+  BookingStatus,
+  BookingType,
   DocumentStatus,
   DocumentType,
+  FeeStatus,
+  FeeType,
   FirmStatus,
   LawyerStatus,
   LegalKey,
   OnboardingStep,
   PriceType,
   Regulator,
+  Role,
   ServiceMode,
   Settings,
   TalkNowMinutes,
-  Role,
 } from "./enums.js";
 
 /** What every list endpoint returns. */
@@ -412,6 +417,8 @@ export interface PublicServiceDto {
   timescale: string | null;
   vatNote: string | null;
   lawyerIds: string[];
+  /** The area of law is a crisis area: the client ticks "not for emergencies" (PRD 5.11). */
+  crisis: boolean;
 }
 
 export interface FirmPageDto extends FirmCardDto {
@@ -459,4 +466,99 @@ export interface AdminDashboardDto {
   lawyers: { approved: number };
   /** Emails and texts written in the last 24 hours. */
   messagesToday: number;
+}
+
+/** The answer to starting a booking. */
+export interface CheckoutDto {
+  checkoutId: string;
+  /** Set when nothing is owed: the booking is made, and this opens its page. */
+  bookingToken: string | null;
+  /** What the card is charged now, in pence. 0 for a free service. */
+  payPence: number;
+  /** For Stripe's payment form. Null when nothing is owed or Stripe is not connected. */
+  clientSecret: string | null;
+  publishableKey: string | null;
+  /** Stripe is not connected on this machine: paying is a button. Never true in production. */
+  standIn: boolean;
+  /** The slot is held for the client until then. */
+  expiresAt: string;
+}
+
+export interface BookingTokenDto {
+  token: string;
+}
+
+/** What the client sees on their booking page. */
+export interface ClientBookingDto {
+  reference: string;
+  status: BookingStatus;
+  mode: ServiceMode;
+  startsAt: string;
+  endsAt: string;
+  serviceName: string;
+  firm: { name: string; slug: string; phone: string };
+  lawyerName: string;
+  /** In-person appointments only. */
+  officeAddress: string | null;
+  mapUrl: string | null;
+  clientName: string;
+  clientEmail: string;
+  clientPhone: string;
+  priceType: PriceType;
+  pricePence: number;
+  paidPence: number;
+  /** Deposit bookings: what is still to pay to the firm. */
+  remainingPence: number;
+}
+
+export interface BookingRowDto {
+  id: string;
+  reference: string;
+  status: BookingStatus;
+  type: BookingType;
+  mode: ServiceMode;
+  source: BookingSource;
+  startsAt: string;
+  endsAt: string;
+  serviceName: string;
+  clientName: string;
+  lawyer: { id: string; name: string };
+  priceType: PriceType;
+  pricePence: number;
+  chargedPence: number;
+}
+
+export interface BookingDetailDto extends BookingRowDto {
+  clientEmail: string;
+  clientPhone: string;
+  summary: string | null;
+  officeAddress: string | null;
+  isNewClient: boolean;
+  feeType: FeeType;
+  feePence: number;
+  /** Taken from the client's payment. */
+  applicationFeePence: number;
+  /** Goes on the monthly invoice. */
+  invoiceFeePence: number;
+  feeStatus: FeeStatus;
+  payment: { amountPence: number; refundedPence: number } | null;
+  timeline: { at: string; type: string; note: string | null }[];
+  createdAt: string;
+}
+
+/** Today's appointments, soonest first (P-23). */
+export interface MyDayDto {
+  /** The UK day, YYYY-MM-DD. */
+  date: string;
+  bookings: (BookingRowDto & {
+    clientPhone: string;
+    officeAddress: string | null;
+    mapUrl: string | null;
+  })[];
+}
+
+/** The firm's own booking link and the widget code (P-15). */
+export interface BookingLinkDto {
+  url: string;
+  widget: string;
 }

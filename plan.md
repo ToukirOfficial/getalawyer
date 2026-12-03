@@ -97,7 +97,7 @@ Real time: one Socket.IO gateway — lawyer room (requests, new bookings), booki
 - Home, directory, filters, firm card, firm page, service details, lawyer profile, area pages, next available — C-01 to C-09
 - Legal pages and cookie banner — C-26
 
-**Phase 4 — Book and pay for an appointment**
+**Phase 4 — Book and pay for an appointment** — done 3 Dec 2026
 
 - `nextStatus` and `decideFee` functions with tests — S-01, S-06
 - Booking steps, slot picker, pay / deposit / free through Stripe, fee line, double-booking constraint — C-17, C-18, C-19, C-20, S-07

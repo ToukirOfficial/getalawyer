@@ -60,6 +60,8 @@ export async function createTestApp(overrides: Partial<AppConfig> = {}): Promise
     db.auditLog.deleteMany(),
     db.message.deleteMany(),
     db.consent.deleteMany(),
+    db.booking.deleteMany(),
+    db.checkout.deleteMany(),
     db.firm.deleteMany(),
     db.user.deleteMany(),
     db.areaOfLaw.deleteMany(),

@@ -73,6 +73,53 @@ enum PriceType {
   deposit
 }
 
+enum BookingType {
+  instant
+  scheduled
+}
+
+enum BookingStatus {
+  requested
+  confirmed
+  in_progress
+  completed
+  declined
+  expired
+  cancelled
+  no_show_client
+  no_show_firm
+  refunded
+}
+
+enum BookingSource {
+  marketplace
+  firm_link
+}
+
+enum FeeType {
+  none
+  new_client
+  processing
+}
+
+enum FeeStatus {
+  pending
+  earned
+  void
+}
+
+enum CheckoutStatus {
+  open
+  completed
+  abandoned
+}
+
+enum PaymentStatus {
+  succeeded
+  refunded
+  partly_refunded
+}
+
 enum MessageChannel {
   email
   sms
@@ -182,6 +229,8 @@ model Firm {
   areas         FirmArea[]
   services      Service[]
   talkNowPrices TalkNowPrice[]
+  bookings      Booking[]
+  checkouts     Checkout[]
 
   @@index([status])
 }
@@ -222,6 +271,8 @@ model LawyerProfile {
   services  ServiceLawyer[]
   hours     WorkingHours[]
   timeOff   TimeOff[]
+  bookings  Booking[]
+  checkouts Checkout[]
 
   @@index([firmId])
   @@index([status])
@@ -454,9 +505,11 @@ model Service {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
-  firm    Firm            @relation(fields: [firmId], references: [id], onDelete: Cascade)
-  area    AreaOfLaw       @relation(fields: [areaId], references: [id], onDelete: Restrict)
-  lawyers ServiceLawyer[]
+  firm      Firm            @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  area      AreaOfLaw       @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  lawyers   ServiceLawyer[]
+  bookings  Booking[]
+  checkouts Checkout[]
 
   @@index([firmId])
   @@index([areaId])
@@ -529,4 +582,132 @@ model Setting {
   value     Int
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/// A slot held for a client while they pay (10 minutes). It becomes a Booking only once the
+/// payment has succeeded, or at once for a free service.
+model Checkout {
+  id                    String         @id @default(uuid(7)) @db.Uuid
+  firmId                String         @db.Uuid
+  serviceId             String         @db.Uuid
+  lawyerId              String         @db.Uuid
+  mode                  ServiceMode
+  startsAt              DateTime
+  endsAt                DateTime
+  source                BookingSource
+  status                CheckoutStatus @default(open)
+  expiresAt             DateTime
+  clientName            String
+  /// Lower case.
+  clientEmail           String
+  /// +44 form.
+  clientPhone           String
+  summary               String?
+  /// The fee decision and the amounts, fixed when the checkout starts.
+  isNewClient           Boolean
+  priceType             PriceType
+  pricePence            Int
+  chargedPence          Int
+  feeType               FeeType
+  feePence              Int
+  applicationFeePence   Int
+  invoiceFeePence       Int
+  stripePaymentIntentId String?        @unique
+  /// For the consent records written with the booking.
+  termsVersion          String
+  privacyVersion        String
+  crisisAccepted        Boolean        @default(false)
+  ip                    String
+  bookingId             String?        @unique @db.Uuid
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  firm    Firm          @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  service Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  lawyer  LawyerProfile @relation(fields: [lawyerId], references: [id], onDelete: Restrict)
+
+  @@index([lawyerId, status, expiresAt])
+  @@index([firmId])
+}
+
+/// One talk-now call or appointment. There is no client table: the client's details live here.
+/// A database constraint (see the migration) stops two live bookings overlapping for a lawyer.
+model Booking {
+  id                  String        @id @default(uuid(7)) @db.Uuid
+  /// Short code people can read out, e.g. GAL-7K2M9Q.
+  reference           String        @unique
+  firmId              String        @db.Uuid
+  lawyerId            String        @db.Uuid
+  serviceId           String?       @db.Uuid
+  type                BookingType
+  mode                ServiceMode
+  status              BookingStatus
+  source              BookingSource
+  startsAt            DateTime
+  endsAt              DateTime
+  /// What was booked, kept as it was on the day.
+  serviceName         String
+  /// Where to go, for an in-person appointment.
+  officeAddress       String?
+  clientName          String
+  clientEmail         String
+  clientPhone         String
+  summary             String?
+  /// Hash of the secret in the client's booking link. The link itself is never stored.
+  tokenHash           String        @unique
+  isNewClient         Boolean
+  priceType           PriceType
+  pricePence          Int
+  chargedPence        Int
+  feeType             FeeType
+  feePence            Int
+  applicationFeePence Int
+  invoiceFeePence     Int
+  feeStatus           FeeStatus     @default(pending)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  firm    Firm           @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  lawyer  LawyerProfile  @relation(fields: [lawyerId], references: [id], onDelete: Restrict)
+  service Service?       @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  events  BookingEvent[]
+  payment Payment?
+
+  @@index([firmId, startsAt])
+  @@index([lawyerId, startsAt])
+  @@index([firmId, clientEmail])
+  @@index([firmId, clientPhone])
+}
+
+/// The booking's timeline: what happened and when.
+model BookingEvent {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  bookingId String   @db.Uuid
+  firmId    String   @db.Uuid
+  type      String
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, createdAt])
+}
+
+/// The client's payment for one booking. The money goes to the firm's Stripe account.
+model Payment {
+  id                    String        @id @default(uuid(7)) @db.Uuid
+  bookingId             String        @unique @db.Uuid
+  firmId                String        @db.Uuid
+  stripePaymentIntentId String        @unique
+  amountPence           Int
+  applicationFeePence   Int
+  refundedPence         Int           @default(0)
+  status                PaymentStatus @default(succeeded)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([firmId])
 }
