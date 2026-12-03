@@ -13,12 +13,81 @@ import { TEST_REGISTER } from "../sra/sra.service.js";
  * tables first. Every login uses SEED_PASSWORD.
  */
 const AREAS = [
-  { name: "Immigration", crisis: false, blocked: false },
-  { name: "Family", crisis: true, blocked: false },
-  { name: "Employment", crisis: false, blocked: false },
-  { name: "Housing", crisis: false, blocked: false },
-  { name: "Criminal", crisis: true, blocked: false },
-  { name: "Personal injury", crisis: false, blocked: true },
+  {
+    name: "Immigration",
+    crisis: false,
+    blocked: false,
+    intro:
+      "Visas, settlement, citizenship and appeals. Talk to a regulated immigration lawyer about where you stand and what to do next.",
+  },
+  {
+    name: "Family",
+    crisis: true,
+    blocked: false,
+    intro:
+      "Divorce, children and money arrangements. Get clear advice from a regulated family lawyer, at a price you see first.",
+  },
+  {
+    name: "Employment",
+    crisis: false,
+    blocked: false,
+    intro:
+      "Dismissal, redundancy, pay and settlement agreements. Speak to a regulated employment lawyer before you decide anything.",
+  },
+  {
+    name: "Housing",
+    crisis: false,
+    blocked: false,
+    intro:
+      "Eviction notices, deposits, repairs and tenancy disputes. A regulated housing lawyer can tell you your options.",
+  },
+  {
+    name: "Criminal",
+    crisis: true,
+    blocked: false,
+    intro: "Police interviews, charges and court dates. Advice from a regulated criminal lawyer.",
+  },
+  { name: "Personal injury", crisis: false, blocked: true, intro: null },
+];
+
+/** Monday to Friday, 09:00–17:00 UK time, with lunch from 13:00 to 14:00. */
+const WEEK = [0, 1, 2, 3, 4].flatMap((weekday) => [
+  { weekday, startMinute: 9 * 60, endMinute: 13 * 60 },
+  { weekday, startMinute: 14 * 60, endMinute: 17 * 60 },
+]);
+
+/** The services every approved demo firm sells, once per area of law it covers. */
+const lawyerOf = (area: string) =>
+  `${/^[aeiou]/i.test(area) ? "an" : "a"} ${area.toLowerCase()} lawyer`;
+const servicesFor = (area: string) => [
+  {
+    name: `${area} first consultation`,
+    description: `Thirty minutes with ${lawyerOf(area)} to go through your situation and your options.`,
+    durationMinutes: 30,
+    modes: ["video", "phone"] as const,
+    priceType: "paid" as const,
+    pricePence: 6000,
+    depositPence: null,
+    included: "A 30-minute call, advice on your options and a short written summary by email.",
+    notIncluded: "Drafting documents, writing letters or representing you.",
+    keyStages: "1. You book and pay. 2. You talk to the lawyer. 3. You get a written summary.",
+    timescale: "Summary sent within two working days.",
+    vatNote: "Price includes VAT.",
+  },
+  {
+    name: `${area} full review`,
+    description: `One hour with ${lawyerOf(area)} who reads your papers before the meeting.`,
+    durationMinutes: 60,
+    modes: ["video", "phone", "in_person"] as const,
+    priceType: "deposit" as const,
+    pricePence: 18000,
+    depositPence: 5000,
+    included: "Review of up to 20 pages, a one-hour meeting and a written action plan.",
+    notIncluded: "Court or tribunal fees and any work after the meeting.",
+    keyStages: "1. You book and pay the deposit. 2. You send your papers. 3. You meet the lawyer.",
+    timescale: "Action plan sent within three working days.",
+    vatNote: "Price includes VAT.",
+  },
 ];
 
 interface SeedLawyer {
@@ -36,6 +105,8 @@ const FIRMS: {
   about: string;
   town: string;
   postcode: string;
+  lat: number;
+  lng: number;
   owner: { name: string; email: string };
   admin?: { name: string; email: string };
   lawyers: SeedLawyer[];
@@ -46,6 +117,8 @@ const FIRMS: {
       "A city firm helping people and small businesses with visas, work disputes and tenancy problems. Fixed prices, plain English.",
     town: "London",
     postcode: "EC1A 1BB",
+    lat: 51.5246,
+    lng: -0.0983,
     owner: { name: "Olivia Harbour", email: "owner@harbourfinch.example" },
     admin: { name: "Farah Desk", email: "admin@harbourfinch.example" },
     lawyers: [
@@ -71,6 +144,8 @@ const FIRMS: {
       "Employment and housing lawyers in central Manchester. We explain where you stand and what to do next, in one call.",
     town: "Manchester",
     postcode: "M1 1AE",
+    lat: 53.4807,
+    lng: -2.2364,
     owner: { name: "Nadia Northgate", email: "owner@northgate.example" },
     lawyers: [
       {
@@ -88,6 +163,8 @@ const FIRMS: {
       "A small family law practice in Leeds: divorce, children and money arrangements, handled calmly and clearly.",
     town: "Leeds",
     postcode: "LS1 4DY",
+    lat: 53.7965,
+    lng: -1.5478,
     owner: { name: "Grace Calder", email: "owner@calderfamily.example" },
     lawyers: [
       {
@@ -106,6 +183,8 @@ const FIRMS: {
       "Immigration advice in Cardiff for families, students and workers. This made-up firm is waiting in the verification queue.",
     town: "Cardiff",
     postcode: "CF10 1EP",
+    lat: 51.4816,
+    lng: -3.1791,
     owner: { name: "Rhys Rivers", email: "owner@riverside.example" },
     lawyers: [
       {
@@ -133,6 +212,9 @@ const PDF = Buffer.from(
   "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
 );
 
+const unique = (id: string, index: number, all: string[]) => all.indexOf(id) === index;
+const asLawyer = (lawyerId: string) => ({ lawyerId });
+
 async function main(): Promise<void> {
   loadRootEnv();
   const config = loadConfig();
@@ -150,6 +232,7 @@ async function main(): Promise<void> {
     db.areaOfLaw.deleteMany(),
     db.legalDocument.deleteMany(),
     db.webhookEvent.deleteMany(),
+    db.setting.deleteMany(),
   ]);
   await db.legalDocument.createMany({
     data: LEGAL_KEYS.map((key) => ({
@@ -215,7 +298,13 @@ async function main(): Promise<void> {
         cardBrand: "visa",
         cardLast4: "4242",
         offices: {
-          create: { line1: "1 Example Street", town: seed.town, postcode: seed.postcode },
+          create: {
+            line1: "1 Example Street",
+            town: seed.town,
+            postcode: seed.postcode,
+            lat: seed.lat,
+            lng: seed.lng,
+          },
         },
         areas: {
           create: [...new Set(seed.lawyers.flatMap((lawyer) => lawyer.areas))].map((name) => ({
@@ -256,6 +345,7 @@ async function main(): Promise<void> {
     };
     await addMember(seed.owner, "owner");
     if (seed.admin) await addMember(seed.admin, "admin");
+    const lawyerIdsByArea = new Map<string, string[]>();
     for (const lawyer of seed.lawyers) {
       const member = await addMember(lawyer, "lawyer");
       const profile = await db.lawyerProfile.create({
@@ -284,7 +374,52 @@ async function main(): Promise<void> {
           status: approved ? "approved" : "pending",
         },
       });
+      for (const area of lawyer.areas) {
+        lawyerIdsByArea.set(area, [...(lawyerIdsByArea.get(area) ?? []), profile.id]);
+      }
+      await db.workingHours.createMany({
+        data: WEEK.map((block) => ({ ...block, firmId: firm.id, lawyerId: profile.id })),
+      });
     }
+    // A firm still waiting for review has not set up what it sells.
+    if (!approved) continue;
+    let sortOrder = 0;
+    await db.service.create({
+      data: {
+        firmId: firm.id,
+        areaId: areas.get(seed.lawyers[0]!.areas[0]!)!,
+        name: "Free introduction call",
+        description: "Fifteen minutes to tell us what has happened and hear how we can help.",
+        durationMinutes: 15,
+        modes: ["phone"],
+        priceType: "free",
+        pricePence: 0,
+        included: "A 15-minute phone call. No legal advice is given on this call.",
+        sortOrder: sortOrder++,
+        lawyers: { create: [...lawyerIdsByArea.values()].flat().filter(unique).map(asLawyer) },
+      },
+    });
+    for (const [area, lawyerIds] of lawyerIdsByArea) {
+      for (const service of servicesFor(area)) {
+        await db.service.create({
+          data: {
+            ...service,
+            modes: [...service.modes],
+            firmId: firm.id,
+            areaId: areas.get(area)!,
+            sortOrder: sortOrder++,
+            lawyers: { create: lawyerIds.map(asLawyer) },
+          },
+        });
+      }
+    }
+    await db.talkNowPrice.createMany({
+      data: [
+        { firmId: firm.id, minutes: 15, pricePence: 3500, enabled: true },
+        { firmId: firm.id, minutes: 30, pricePence: 6000, enabled: true },
+        { firmId: firm.id, minutes: 60, pricePence: 11000, enabled: seed.sraNumber === "500001" },
+      ],
+    });
   }
   await db.$disconnect();
   console.log(`Seeded ${FIRMS.length} firms. Every demo login uses the password in SEED_PASSWORD.`);

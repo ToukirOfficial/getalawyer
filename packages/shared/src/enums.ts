@@ -64,11 +64,22 @@ export const DOCUMENT_STATUSES = ["pending", "approved", "rejected", "expired"] 
 export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
 
 /** Legal documents. Each has numbered versions; the newest is the one in force. */
-export const LEGAL_KEYS = ["terms", "privacy", "dpa", "firm_terms"] as const;
+export const LEGAL_KEYS = [
+  "terms",
+  "privacy",
+  "cookies",
+  "complaints",
+  "fees",
+  "dpa",
+  "firm_terms",
+] as const;
 export type LegalKey = (typeof LEGAL_KEYS)[number];
 export const LEGAL_LABELS: Record<LegalKey, string> = {
   terms: "Terms of use",
   privacy: "Privacy policy",
+  cookies: "Cookies",
+  complaints: "Complaints",
+  fees: "How fees work",
   dpa: "Data Processing Agreement",
   firm_terms: "Firm terms",
 };
@@ -87,3 +98,104 @@ export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 export const TOO_MANY_TRIES = "Too many tries. Please wait a minute and try again.";
 export const MAX_UPLOAD_MB = 10;
+
+export const SERVICE_MODES = ["video", "phone", "in_person"] as const;
+export type ServiceMode = (typeof SERVICE_MODES)[number];
+export const SERVICE_MODE_LABELS: Record<ServiceMode, string> = {
+  video: "Video call",
+  phone: "Phone call",
+  in_person: "In person",
+};
+
+export const PRICE_TYPES = ["paid", "free", "deposit"] as const;
+export type PriceType = (typeof PRICE_TYPES)[number];
+
+/** Talk-now blocks a firm can sell (PRD 5.2). */
+export const TALK_NOW_MINUTES = [15, 30, 60] as const;
+export type TalkNowMinutes = (typeof TALK_NOW_MINUTES)[number];
+
+export const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
+
+/** Distances a visitor can search within. */
+export const SEARCH_MILES = [5, 10, 25, 50] as const;
+
+/** Platform settings an admin can change, with the PRD's defaults (section 14). */
+export const SETTINGS = {
+  feePercent: { label: "New-client fee", unit: "%", default: 20, min: 0, max: 50 },
+  feeMinimumPence: {
+    label: "New-client fee, minimum",
+    unit: "£",
+    default: 2500,
+    min: 0,
+    max: 100_000,
+  },
+  processingFeePence: {
+    label: "Processing fee on firm-link bookings",
+    unit: "£",
+    default: 100,
+    min: 0,
+    max: 10_000,
+  },
+  priceMinPence: {
+    label: "Lowest price a firm can set",
+    unit: "£",
+    default: 0,
+    min: 0,
+    max: 100_000,
+  },
+  priceMaxPence: {
+    label: "Highest price a firm can set",
+    unit: "£",
+    default: 50_000,
+    min: 100,
+    max: 1_000_000,
+  },
+  acceptSeconds: {
+    label: "Time a lawyer has to accept a talk-now request",
+    unit: "seconds",
+    default: 60,
+    min: 20,
+    max: 300,
+  },
+  joinMinutes: {
+    label: "Time both sides have to join a talk-now call",
+    unit: "minutes",
+    default: 3,
+    min: 1,
+    max: 15,
+  },
+  noShowMinutes: {
+    label: "Video appointment: wait before a no-show",
+    unit: "minutes",
+    default: 10,
+    min: 5,
+    max: 30,
+  },
+  outcomeHours: {
+    label: "Phone or in-person: marked attended after",
+    unit: "hours",
+    default: 48,
+    min: 1,
+    max: 168,
+  },
+} as const satisfies Record<
+  string,
+  {
+    label: string;
+    unit: "%" | "£" | "seconds" | "minutes" | "hours";
+    default: number;
+    min: number;
+    max: number;
+  }
+>;
+export type SettingKey = keyof typeof SETTINGS;
+export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
+export type Settings = Record<SettingKey, number>;

@@ -30,7 +30,7 @@ const DOCUMENT: Record<DocumentStatus, [string, keyof typeof STYLES]> = {
   expired: ["Expired", "bad"],
 };
 
-function Pill({ label, tone }: { label: string; tone: keyof typeof STYLES }) {
+export function Pill({ label, tone }: { label: string; tone: keyof typeof STYLES }) {
   return (
     <span
       className={cn(

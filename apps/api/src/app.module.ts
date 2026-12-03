@@ -12,6 +12,16 @@ import { AdminController } from "./admin/admin.controller.js";
 import { AreasController } from "./admin/areas.controller.js";
 import { VerificationController } from "./admin/verification.controller.js";
 import { VerificationService } from "./admin/verification.service.js";
+import { AvailabilityController } from "./availability/availability.controller.js";
+import { AvailabilityService } from "./availability/availability.service.js";
+import { DirectoryController } from "./directory/directory.controller.js";
+import { DirectoryService } from "./directory/directory.service.js";
+import { GeoService } from "./directory/geo.service.js";
+import { PresenceService } from "./directory/presence.service.js";
+import { SellingController } from "./selling/selling.controller.js";
+import { SellingService } from "./selling/selling.service.js";
+import { SettingsController } from "./settings/settings.controller.js";
+import { SettingsService } from "./settings/settings.service.js";
 import { BillingController } from "./billing/billing.controller.js";
 import { BillingService } from "./billing/billing.service.js";
 import { DocumentsController } from "./documents/documents.controller.js";
@@ -89,6 +99,10 @@ export class AppModule {
         BillingController,
         VerificationController,
         AreasController,
+        SettingsController,
+        SellingController,
+        AvailabilityController,
+        DirectoryController,
       ],
       providers: [
         QueueService,
@@ -108,6 +122,12 @@ export class AppModule {
         DocumentsService,
         BillingService,
         VerificationService,
+        SettingsService,
+        SellingService,
+        AvailabilityService,
+        PresenceService,
+        GeoService,
+        DirectoryService,
         // Order matters: rate limit, then login and role.
         { provide: APP_FILTER, useClass: UploadErrorsFilter },
         { provide: APP_GUARD, useClass: ThrottlerGuard },

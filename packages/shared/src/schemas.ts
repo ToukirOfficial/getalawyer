@@ -5,7 +5,14 @@ import {
   LANGUAGES,
   LAWYER_STATUSES,
   LEGAL_KEYS,
+  PRICE_TYPES,
   REGULATORS,
+  SEARCH_MILES,
+  SERVICE_MODES,
+  type SettingKey,
+  SETTING_KEYS,
+  SETTINGS,
+  TALK_NOW_MINUTES,
 } from "./enums.js";
 
 const text = (max: number) => z.string().trim().min(1, "This is required").max(max);
@@ -258,3 +265,180 @@ export type AreaInput = z.infer<typeof areaSchema>;
 
 export const areaOrderSchema = z.object({ ids: z.array(z.uuid()).min(1).max(200) });
 export type AreaOrderInput = z.infer<typeof areaOrderSchema>;
+
+const pence = z.number("Enter a price").int("Enter a price in whole pence").min(0).max(10_000_000);
+
+/** A service (PRD 5.2). The price limits are checked by the API against the admin settings. */
+export const serviceSchema = z
+  .object({
+    name: text(100),
+    areaId: z.uuid("Pick an area of law"),
+    description: text(500),
+    durationMinutes: z
+      .number()
+      .int()
+      .min(15, "At least 15 minutes")
+      .max(120, "At most 120 minutes")
+      .refine((value) => value % 15 === 0, "Use steps of 15 minutes"),
+    modes: z.array(z.enum(SERVICE_MODES)).min(1, "Pick at least one way to meet").max(3),
+    priceType: z.enum(PRICE_TYPES),
+    pricePence: pence,
+    depositPence: pence.nullish().transform((value) => value ?? null),
+    lawyerIds: z.array(z.uuid()).min(1, "Pick at least one lawyer").max(100),
+    included: text(1000),
+    notIncluded: optionalText(1000),
+    keyStages: optionalText(1000),
+    timescale: optionalText(300),
+    vatNote: optionalText(200),
+    hidden: z.boolean().default(false),
+  })
+  .superRefine((service, ctx) => {
+    const issue = (path: string, message: string) =>
+      ctx.addIssue({ code: "custom", path: [path], message });
+    if (service.priceType === "free" && service.pricePence !== 0) {
+      issue("pricePence", "A free service has no price");
+    }
+    if (service.priceType !== "free" && service.pricePence <= 0) {
+      issue("pricePence", "Enter a price above £0");
+    }
+    if (service.priceType === "deposit") {
+      const deposit = service.depositPence;
+      if (deposit === null || deposit <= 0 || deposit >= service.pricePence) {
+        issue("depositPence", "The deposit must be more than £0 and less than the price");
+      }
+    } else if (service.depositPence !== null) {
+      issue("depositPence", "Only a deposit service has a deposit");
+    }
+  });
+export type ServiceInput = z.infer<typeof serviceSchema>;
+
+export const idsSchema = z.object({ ids: z.array(z.uuid()).min(1).max(200) });
+export type IdsInput = z.infer<typeof idsSchema>;
+
+export const talkNowPricesSchema = z.object({
+  prices: z
+    .array(
+      z.object({
+        minutes: z.union(TALK_NOW_MINUTES.map((minutes) => z.literal(minutes))),
+        enabled: z.boolean(),
+        pricePence: pence,
+      }),
+    )
+    .length(TALK_NOW_MINUTES.length)
+    .refine(
+      (prices) => new Set(prices.map((price) => price.minutes)).size === prices.length,
+      "Each block once",
+    ),
+});
+export type TalkNowPricesInput = z.infer<typeof talkNowPricesSchema>;
+
+/** PRD W3 step 4. */
+export const bookingSettingsSchema = z.object({
+  cutoffHours: z.number().int().min(2, "At least 2 hours").max(48, "At most 48 hours"),
+  bufferMinutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(120, "At most 120 minutes")
+    .refine((value) => value % 5 === 0, "Use steps of 5 minutes"),
+  windowDays: z.number().int().min(1, "At least 1 day").max(365, "At most 365 days"),
+  minNoticeHours: z.number().int().min(0).max(168, "At most 7 days"),
+});
+export type BookingSettingsInput = z.infer<typeof bookingSettingsSchema>;
+
+const clock = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):(00|15|30|45)$/, "Use a time on the quarter hour")
+  .transform((value) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3)));
+
+/** A lawyer's whole working week, replaced in one go. Times are UK time. */
+export const workingHoursSchema = z.object({
+  hours: z
+    .array(
+      z
+        .object({ weekday: z.number().int().min(0).max(6), start: clock, end: clock })
+        .refine((block) => block.start < block.end, {
+          path: ["end"],
+          message: "The end must be after the start",
+        }),
+    )
+    .max(21)
+    .refine(
+      (blocks) =>
+        blocks.every((a, i) =>
+          blocks.every(
+            (b, j) => i === j || a.weekday !== b.weekday || a.end <= b.start || b.end <= a.start,
+          ),
+        ),
+      "Two blocks on the same day overlap",
+    ),
+});
+export type WorkingHoursInput = z.infer<typeof workingHoursSchema>;
+
+/** Whole days off, first and last day included. */
+export const timeOffSchema = z
+  .object({
+    from: z.iso.date("Enter a date"),
+    to: z.iso.date("Enter a date"),
+    note: optionalText(100),
+  })
+  .refine((value) => value.from <= value.to, {
+    path: ["to"],
+    message: "The last day must be on or after the first day",
+  });
+export type TimeOffInput = z.infer<typeof timeOffSchema>;
+
+export const lawyerTimeOffParamSchema = z.object({ id: z.uuid(), timeOffId: z.uuid() });
+export type LawyerTimeOffParam = z.infer<typeof lawyerTimeOffParamSchema>;
+
+export const settingsSchema = z.object(
+  Object.fromEntries(
+    SETTING_KEYS.map((key) => [
+      key,
+      z
+        .number("Enter a number")
+        .int("Enter a whole number")
+        .min(SETTINGS[key].min, "Too low")
+        .max(SETTINGS[key].max, "Too high"),
+    ]),
+  ) as Record<SettingKey, z.ZodNumber>,
+);
+export type SettingsInput = z.infer<typeof settingsSchema>;
+
+export const slugParamSchema = z.object({
+  slug: z
+    .string()
+    .max(120)
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+});
+export type SlugParam = z.infer<typeof slugParamSchema>;
+
+const flag = z
+  .enum(["1", "true"])
+  .optional()
+  .transform((value) => value !== undefined);
+
+/** Directory filters. They live in the page's address, so a search can be shared. */
+export const directoryQuerySchema = z.object({
+  area: slugParamSchema.shape.slug.optional(),
+  language: z.enum(LANGUAGES).optional(),
+  near: z.string().trim().max(60).optional(),
+  miles: z.coerce
+    .number()
+    .refine((value) => (SEARCH_MILES as readonly number[]).includes(value))
+    .optional(),
+  online: flag,
+  mode: z.enum(SERVICE_MODES).optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+export type DirectoryQuery = z.infer<typeof directoryQuerySchema>;
+
+export const slotsQuerySchema = z.object({
+  serviceId: z.uuid(),
+  /** Left out = any lawyer. */
+  lawyerId: z.uuid().optional(),
+  /** First UK day to show. Left out = today. */
+  from: z.iso.date().optional(),
+  days: z.coerce.number().int().min(1).max(14).default(7),
+});
+export type SlotsQuery = z.infer<typeof slotsQuerySchema>;

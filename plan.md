@@ -90,7 +90,7 @@ Real time: one Socket.IO gateway — lawyer room (requests, new bookings), booki
 - Stripe Express payouts and card on file — P-17, P-18
 - Admin: verification queue, firms, lawyers, areas of law, suspend — A-03, A-04, A-05, A-11
 
-**Phase 3 — Services, availability and the public site**
+**Phase 3 — Services, availability and the public site** — done 3 Dec 2026
 
 - Services, talk-now prices, booking settings, admin settings — P-10, P-11, P-14, A-12
 - Weekly hours and time off; `freeSlots` function with tests — P-12, S-05

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
+import { LEGAL_KEYS } from "@gal/shared";
 import request from "supertest";
 import { AppModule } from "../src/app.module.js";
 import { setupApp } from "../src/app.setup.js";
@@ -42,6 +43,7 @@ export async function createTestApp(overrides: Partial<AppConfig> = {}): Promise
     stripeSecretKey: null,
     stripePublishableKey: null,
     stripeWebhookSecret: null,
+    postcodeLookup: false,
     rateLimitEnabled: false,
     schedulerEnabled: false,
     ...overrides,
@@ -62,10 +64,11 @@ export async function createTestApp(overrides: Partial<AppConfig> = {}): Promise
     db.user.deleteMany(),
     db.areaOfLaw.deleteMany(),
     db.legalDocument.deleteMany(),
+    db.setting.deleteMany(),
     db.webhookEvent.deleteMany(),
   ]);
   await db.legalDocument.createMany({
-    data: (["terms", "privacy", "dpa", "firm_terms"] as const).map((key) => ({
+    data: LEGAL_KEYS.map((key) => ({
       key,
       version: 1,
       title: key,

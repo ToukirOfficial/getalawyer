@@ -61,6 +61,18 @@ enum DocumentStatus {
   expired
 }
 
+enum ServiceMode {
+  video
+  phone
+  in_person
+}
+
+enum PriceType {
+  paid
+  free
+  deposit
+}
+
 enum MessageChannel {
   email
   sms
@@ -153,16 +165,23 @@ model Firm {
   stripePaymentMethodId String?
   cardBrand             String?
   cardLast4             String?
+  /// Booking settings (PRD W3 step 4).
+  cutoffHours           Int        @default(24)
+  bufferMinutes         Int        @default(0)
+  windowDays            Int        @default(60)
+  minNoticeMinutes      Int        @default(120)
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt
 
-  members   FirmMember[]
-  lawyers   LawyerProfile[]
-  invites   Invite[]
-  documents Document[]
-  files     StoredFile[]
-  offices   Office[]
-  areas     FirmArea[]
+  members       FirmMember[]
+  lawyers       LawyerProfile[]
+  invites       Invite[]
+  documents     Document[]
+  files         StoredFile[]
+  offices       Office[]
+  areas         FirmArea[]
+  services      Service[]
+  talkNowPrices TalkNowPrice[]
 
   @@index([status])
 }
@@ -196,10 +215,13 @@ model LawyerProfile {
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
-  firm      Firm         @relation(fields: [firmId], references: [id], onDelete: Cascade)
-  member    FirmMember   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  firm      Firm            @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  member    FirmMember      @relation(fields: [memberId], references: [id], onDelete: Cascade)
   areas     LawyerArea[]
   documents Document[]
+  services  ServiceLawyer[]
+  hours     WorkingHours[]
+  timeOff   TimeOff[]
 
   @@index([firmId])
   @@index([status])
@@ -219,8 +241,9 @@ model AreaOfLaw {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  lawyers LawyerArea[]
-  firms   FirmArea[]
+  lawyers  LawyerArea[]
+  firms    FirmArea[]
+  services Service[]
 }
 
 model FirmArea {
@@ -405,4 +428,105 @@ model WebhookEvent {
   updatedAt DateTime @updatedAt
 
   @@unique([provider, eventId])
+}
+
+/// Something a client can book (PRD 5.2), with the SRA price-transparency fields.
+model Service {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  firmId          String        @db.Uuid
+  areaId          String        @db.Uuid
+  name            String
+  description     String
+  durationMinutes Int
+  modes           ServiceMode[]
+  priceType       PriceType
+  /// The full price in pence. 0 for a free service.
+  pricePence      Int
+  /// Paid at booking for a deposit service; the rest is paid to the firm directly.
+  depositPence    Int?
+  included        String
+  notIncluded     String?
+  keyStages       String?
+  timescale       String?
+  vatNote         String?
+  hidden          Boolean       @default(false)
+  sortOrder       Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  firm    Firm            @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  area    AreaOfLaw       @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  lawyers ServiceLawyer[]
+
+  @@index([firmId])
+  @@index([areaId])
+}
+
+model ServiceLawyer {
+  serviceId String   @db.Uuid
+  lawyerId  String   @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  service Service       @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  lawyer  LawyerProfile @relation(fields: [lawyerId], references: [id], onDelete: Cascade)
+
+  @@id([serviceId, lawyerId])
+  @@index([lawyerId])
+}
+
+/// The firm's price for a 15, 30 or 60-minute talk-now block, the same for all its lawyers.
+model TalkNowPrice {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  firmId     String   @db.Uuid
+  minutes    Int
+  pricePence Int
+  enabled    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  firm Firm @relation(fields: [firmId], references: [id], onDelete: Cascade)
+
+  @@unique([firmId, minutes])
+}
+
+/// One block of a lawyer's working week, in UK time. Weekday 0 is Monday.
+model WorkingHours {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  firmId      String   @db.Uuid
+  lawyerId    String   @db.Uuid
+  weekday     Int
+  startMinute Int
+  endMinute   Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lawyer LawyerProfile @relation(fields: [lawyerId], references: [id], onDelete: Cascade)
+
+  @@index([lawyerId])
+  @@index([firmId])
+}
+
+model TimeOff {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  firmId    String   @db.Uuid
+  lawyerId  String   @db.Uuid
+  startsAt  DateTime
+  endsAt    DateTime
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lawyer LawyerProfile @relation(fields: [lawyerId], references: [id], onDelete: Cascade)
+
+  @@index([lawyerId, endsAt])
+  @@index([firmId])
+}
+
+/// Platform settings an admin can change: fees, price limits, timers. Whole numbers only.
+model Setting {
+  key       String   @id
+  value     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

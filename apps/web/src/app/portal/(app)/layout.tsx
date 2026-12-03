@@ -1,7 +1,10 @@
 "use client";
 
 import {
+  BadgePoundSterling,
+  Briefcase,
   Building2,
+  CalendarClock,
   ClipboardCheck,
   CreditCard,
   FileText,
@@ -30,6 +33,14 @@ const NAV: NavItem[] = [
     when: (me) => me.firm?.status === "pending" || me.firm?.status === "suspended",
   },
   { href: "/portal/firm", label: "Firm profile", icon: Building2, roles: FIRM_MANAGERS },
+  { href: "/portal/services", label: "Services", icon: Briefcase, roles: FIRM_MANAGERS },
+  {
+    href: "/portal/talk-now-prices",
+    label: "Prices and rules",
+    icon: BadgePoundSterling,
+    roles: FIRM_MANAGERS,
+  },
+  { href: "/portal/availability", label: "Availability", icon: CalendarClock, roles: FIRM_ROLES },
   { href: "/portal/team", label: "Team", icon: Users, roles: FIRM_MANAGERS },
   { href: "/portal/documents", label: "Documents", icon: FileText, roles: FIRM_ROLES },
   { href: "/portal/payouts", label: "Payouts", icon: Landmark, roles: ["owner"] },

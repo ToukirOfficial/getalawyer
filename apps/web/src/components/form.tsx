@@ -22,7 +22,7 @@ export function TextField({
 }: FieldShellProps & React.ComponentProps<"input">) {
   const id = useId();
   return (
-    <div className="grid gap-1.5">
+    <div className="grid content-start gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
@@ -53,7 +53,7 @@ export function TextAreaField({
 }: FieldShellProps & React.ComponentProps<"textarea">) {
   const id = useId();
   return (
-    <div className="grid gap-1.5">
+    <div className="grid content-start gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <Textarea
         id={id}
@@ -62,6 +62,44 @@ export function TextAreaField({
         className={cn("min-h-28 text-base md:text-base", className)}
         {...input}
       />
+      {error ? (
+        <p id={`${id}-error`} className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** A labelled drop-down, the same height as the text inputs. */
+export function SelectField({
+  label,
+  hint,
+  error,
+  className,
+  children,
+  ...select
+}: FieldShellProps & React.ComponentProps<"select">) {
+  const id = useId();
+  return (
+    <div className="grid content-start gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <select
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        className={cn(
+          "h-11 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30",
+          className,
+        )}
+        {...select}
+      >
+        {children}
+      </select>
       {error ? (
         <p id={`${id}-error`} className="text-sm text-destructive">
           {error}

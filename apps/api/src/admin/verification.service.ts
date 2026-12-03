@@ -29,7 +29,7 @@ import type { SraOffice } from "../sra/sra.service.js";
 const PAGE_SIZE = 25;
 
 /** The public registers an admin checks a firm or lawyer against. */
-const REGISTERS: Record<Regulator, string> = {
+export const REGISTERS: Record<Regulator, string> = {
   sra: "https://www.sra.org.uk/consumers/register/",
   bsb: "https://www.barstandardsboard.org.uk/",
   cilex: "https://cilexregulation.org.uk/",

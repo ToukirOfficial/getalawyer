@@ -84,7 +84,7 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 
 ## Seed data
 
-51. Seed: one platform admin, one support user, three approved made-up firms with their owners and lawyers, plus a fourth firm waiting in the verification queue so the queue is not empty, the four pilot areas plus Criminal (crisis flag) and personal injury (blocked). Services and hours are added to the seed in Phase 3, the client booking link in Phase 4. No real people.
+51. Seed: one platform admin, one support user, three approved made-up firms with their owners and lawyers, plus a fourth firm waiting in the verification queue so the queue is not empty, the four pilot areas plus Criminal (crisis flag) and personal injury (blocked). Approved firms have services, talk-now prices and Monday–Friday hours; the client booking link is added in Phase 4. No real people.
 
 ## Decided while building Phase 1
 
@@ -121,6 +121,28 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 79. An area's web address (slug) does not change when it is renamed. Areas cannot be deleted, only blocked.
 80. Office postcodes are stored as `EC1A 1BB`. Map position is looked up in Phase 3 with the directory.
 81. Until legal documents existed, consents were recorded against `2026-12-03`; from now on they record the document's version number (replaces 63).
+
+## Decided while building Phase 3
+
+82. Working hours are UK time all year (09:00 means 09:00 in winter and summer). Weekday blocks are on the quarter hour and may not overlap; up to three blocks a day.
+83. Time off is whole UK days, first and last day included.
+84. Booking settings: cut-off 2–48 hours, gap 0–120 minutes in steps of 5, booking window 1–365 days, shortest notice 0–168 hours.
+85. Services can be hidden but not deleted, so later bookings always have their service.
+86. A free service skips the price limits. A talk-now block that is switched off keeps its typed price and is not checked.
+87. A service is shown to clients only if it is not hidden and at least one approved lawyer delivers it. Only approved firms and approved lawyers appear on the public site.
+88. "From £X" on a firm card is the lowest of its paid service prices and its switched-on talk-now prices. For a deposit service the full price is used, not the deposit.
+89. "Next free" on a firm card is the first free time for the firm's shortest service, looking two weeks ahead.
+90. The directory shows 12 firms a page: firms with someone online first, then nearest (when a place is given), then by name. Without a distance choice the search uses 25 miles. A place that cannot be found shows all firms with a note.
+91. Nobody can be online yet: the online switch arrives with talk now (Phase 6). The "Online now" filter, the badge and the home-page count are built and show nothing until then.
+92. Ratings show as "No reviews yet" until reviews arrive in Phase 5.
+93. The firm page shows prices, full service details and free times. The Book and Talk now buttons are added with their flows (Phases 4 and 6), so there are no dead buttons now.
+94. Area pages are `/immigration-lawyer`, `/family-lawyer` and so on, made from the area's web address. A blocked area has no page.
+95. Public legal pages: terms, privacy, cookies, how fees work, complaints (`/legal/...`). Three new placeholder documents were added for cookies, fees and complaints; an admin edits them like the others.
+96. The cookie banner offers "Essential only" and "Accept all" and remembers the answer for six months. Only essential cookies exist today; no analytics is loaded.
+97. Admin settings hold the fee %, fee minimum, processing fee, price limits and four timers, with the PRD's defaults. Fees and timers are stored now and used from Phase 4 on. Every change is in the audit log.
+98. Platform settings are whole numbers (pence, percent, seconds, minutes, hours).
+99. Booking settings sit on the same portal screen as talk-now prices ("Prices and rules").
+100.  The phone number on a firm's public page is the firm's own number from sign-up.
 
 ## Demo logins (local only)
 

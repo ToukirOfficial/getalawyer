@@ -5,7 +5,11 @@ import type {
   LawyerStatus,
   LegalKey,
   OnboardingStep,
+  PriceType,
   Regulator,
+  ServiceMode,
+  Settings,
+  TalkNowMinutes,
   Role,
 } from "./enums.js";
 
@@ -274,4 +278,176 @@ export interface VerificationQueueDto {
   lawyers: AdminLawyerRowDto[];
   /** New documents from firms and lawyers that are already approved. */
   documents: (DocumentDto & { firm: { id: string; name: string } })[];
+}
+
+export interface ServiceDto {
+  id: string;
+  name: string;
+  area: { id: string; name: string };
+  description: string;
+  durationMinutes: number;
+  modes: ServiceMode[];
+  priceType: PriceType;
+  pricePence: number;
+  depositPence: number | null;
+  lawyerIds: string[];
+  included: string;
+  notIncluded: string | null;
+  keyStages: string | null;
+  timescale: string | null;
+  vatNote: string | null;
+  hidden: boolean;
+}
+
+export interface FirmLawyerDto {
+  id: string;
+  name: string;
+  status: LawyerStatus;
+}
+
+/** Everything the services screen needs in one answer. */
+export interface ServicesDto {
+  services: ServiceDto[];
+  lawyers: FirmLawyerDto[];
+  /** The firm's own areas of law. */
+  areas: { id: string; name: string }[];
+  limits: { minPence: number; maxPence: number };
+}
+
+export interface TalkNowPriceDto {
+  minutes: TalkNowMinutes;
+  enabled: boolean;
+  pricePence: number;
+}
+
+export interface TalkNowPricesDto {
+  prices: TalkNowPriceDto[];
+  limits: { minPence: number; maxPence: number };
+}
+
+export interface BookingSettingsDto {
+  cutoffHours: number;
+  bufferMinutes: number;
+  windowDays: number;
+  minNoticeHours: number;
+}
+
+export interface AvailabilityDto {
+  lawyer: FirmLawyerDto;
+  /** UK time, "HH:MM". Weekday 0 = Monday. */
+  hours: { weekday: number; start: string; end: string }[];
+  timeOff: { id: string; from: string; to: string; note: string | null }[];
+}
+
+export type SettingsDto = Settings;
+
+/** What a visitor sees of a firm in a list (C-04). */
+export interface FirmCardDto {
+  slug: string;
+  name: string;
+  logoFileId: string | null;
+  areas: string[];
+  languages: string[];
+  town: string | null;
+  /** Average of the firm's reviews, 1–5. Null until it has one. */
+  rating: number | null;
+  reviews: number;
+  /** The lowest price a client can pay this firm. Null if it sells nothing yet. */
+  fromPence: number | null;
+  /** How many of its lawyers are online now. */
+  online: number;
+  /** The next free appointment, when nobody is online. */
+  nextAvailable: string | null;
+  miles: number | null;
+}
+
+export interface LawyerCardDto {
+  id: string;
+  name: string;
+  photoFileId: string | null;
+  firm: { slug: string; name: string };
+  areas: string[];
+  languages: string[];
+  online: boolean;
+}
+
+export interface PublicAreaDto {
+  name: string;
+  slug: string;
+  intro: string | null;
+  crisis: boolean;
+}
+
+export interface HomeDto {
+  onlineLawyers: number;
+  firms: number;
+  areas: PublicAreaDto[];
+}
+
+export interface DirectoryDto {
+  /** Lawyers who can take a call right now, shown first. */
+  onlineLawyers: LawyerCardDto[];
+  firms: FirmCardDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+  /** What "near" was understood as. Null if no place was given or it was not found. */
+  place: string | null;
+  placeNotFound: boolean;
+}
+
+export interface PublicServiceDto {
+  id: string;
+  name: string;
+  area: string;
+  description: string;
+  durationMinutes: number;
+  modes: ServiceMode[];
+  priceType: PriceType;
+  pricePence: number;
+  depositPence: number | null;
+  included: string;
+  notIncluded: string | null;
+  keyStages: string | null;
+  timescale: string | null;
+  vatNote: string | null;
+  lawyerIds: string[];
+}
+
+export interface FirmPageDto extends FirmCardDto {
+  about: string | null;
+  website: string | null;
+  phone: string;
+  vatNote: string | null;
+  sraNumber: string;
+  sraRegisterUrl: string;
+  offices: {
+    line1: string;
+    line2: string | null;
+    town: string;
+    postcode: string;
+    mapUrl: string;
+  }[];
+  services: PublicServiceDto[];
+  talkNow: { minutes: TalkNowMinutes; pricePence: number }[];
+  lawyers: LawyerCardDto[];
+}
+
+export interface LawyerPageDto extends LawyerCardDto {
+  regulator: Regulator;
+  regulatorNumber: string;
+  registerUrl: string;
+  services: {
+    id: string;
+    name: string;
+    durationMinutes: number;
+    pricePence: number;
+    priceType: PriceType;
+  }[];
+}
+
+export interface SlotDto {
+  start: string;
+  end: string;
+  lawyerId: string;
 }

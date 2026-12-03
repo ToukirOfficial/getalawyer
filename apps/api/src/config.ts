@@ -28,6 +28,8 @@ export interface AppConfig {
   stripeSecretKey: string | null;
   stripePublishableKey: string | null;
   stripeWebhookSecret: string | null;
+  /** Off in tests: places are not looked up, so no test calls another service. */
+  postcodeLookup: boolean;
   /** Off only in tests that are not about rate limits. */
   rateLimitEnabled: boolean;
   /** Off in tests: no scheduled job is registered. */
@@ -95,6 +97,7 @@ export function loadConfig(): AppConfig {
     stripeSecretKey,
     stripePublishableKey: optional("STRIPE_PUBLISHABLE_KEY"),
     stripeWebhookSecret: optional("STRIPE_WEBHOOK_SECRET"),
+    postcodeLookup: true,
     rateLimitEnabled: true,
     schedulerEnabled: true,
   };

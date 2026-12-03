@@ -20,6 +20,7 @@ import type { StoredFile } from "../generated/prisma/client.js";
 import { LegalService } from "../legal/legal.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.module.js";
+import { QueueService } from "../queue/queue.service.js";
 
 export const startOfToday = (): Date =>
   new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
@@ -33,6 +34,7 @@ export class OnboardingService {
     @Inject(LegalService) private readonly legal: LegalService,
     @Inject(NotificationsService) private readonly notify: NotificationsService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(QueueService) private readonly queue: QueueService,
   ) {}
 
   async profile(user: FirmUser): Promise<FirmProfileDto> {
@@ -113,7 +115,8 @@ export class OnboardingService {
       for (const { id, ...office } of input.offices) {
         // An id from another firm is treated as a new office: it can never touch theirs.
         if (id && mine.has(id)) {
-          await tx.office.update({ where: { id }, data: office });
+          // The map position is looked up again, in case the postcode changed.
+          await tx.office.update({ where: { id }, data: { ...office, lat: null, lng: null } });
           kept.add(id);
         } else {
           await tx.office.create({ data: { ...office, firmId: user.firmId } });
@@ -127,6 +130,7 @@ export class OnboardingService {
         data: areaIds.map((areaId) => ({ firmId: user.firmId, areaId })),
       });
     });
+    await this.queue.add("offices.locate", { firmId: user.firmId });
     return this.profile(user);
   }
 

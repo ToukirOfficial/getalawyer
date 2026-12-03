@@ -8,6 +8,7 @@ import {
   Mail,
   Scale,
   ScrollText,
+  SlidersHorizontal,
   Tags,
 } from "lucide-react";
 import { PLATFORM_ROLES } from "@gal/shared";
@@ -25,6 +26,7 @@ const NAV: NavItem[] = [
   { href: "/admin/lawyers", label: "Lawyers", icon: Scale, roles: PLATFORM_ROLES },
   { href: "/admin/areas", label: "Areas of law", icon: Tags, roles: PLATFORM_ROLES },
   { href: "/admin/legal", label: "Legal documents", icon: FileText, roles: PLATFORM_ROLES },
+  { href: "/admin/settings", label: "Settings", icon: SlidersHorizontal, roles: PLATFORM_ROLES },
   { href: "/admin/messages", label: "Email and SMS log", icon: Mail, roles: PLATFORM_ROLES },
   { href: "/admin/audit", label: "Audit log", icon: ScrollText, roles: PLATFORM_ROLES },
 ];
