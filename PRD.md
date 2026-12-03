@@ -3,13 +3,13 @@
 > One place where UK law firms show their services and prices, take bookings and instant video calls, and pay **only when we bring them a new client**.
 
 Owner: SETS Tech · Version: 1.0 · Date: 3 December 2026
-Related files: `features.md` (every feature, with "done when"), `CLAUDE.md` (how we build).
+Related files: `features.md` (every feature with "done when"), `CLAUDE.md` (how we build). Claude writes `plan.md` and `ASSUMPTIONS.md` from these.
 
 ---
 
 ## 1. What we are building
 
-Get A Lawyer is a **marketplace and booking system for law firms**. It is **not a law firm** and never gives legal advice itself (the AI in Phase 3 gives general legal information only — see section 13).
+Get A Lawyer is a **marketplace and booking system for law firms**. It is **not a law firm** and never gives legal advice itself (the AI in Stage 3 gives general legal information only — see section 13).
 
 - A **member of the public** finds a verified firm, then either **talks now** (instant video call with a lawyer who is online) or **books an appointment** (video, phone or in person).
 - A **law firm** gets a polished page with its services and fixed prices, a booking system, a lawyer app with alerts, and a booking link for its own website.
@@ -27,15 +27,15 @@ flowchart LR
 
 ---
 
-## 2. Phases
+## 2. Stages
 
-| Phase | Name | What it adds |
+| Stage | Name | What it adds |
 |---|---|---|
 | **1 · MVP** | Firm hub pilot | Firm accounts, verified firm pages, services and prices, talk now, bookings, fee engine, admin |
 | **2 · Growth** | After the pilot | Pro plan (own domain, branding, reports), intake forms, documents, follow-up work, client accounts, integrations, native apps |
 | **3 · AI Lawyer** | AI Legal Help | 24/7 AI legal information with official sources, hand-off to a real firm, AI summaries for firms |
 
-**Build Phase 1 only** until told otherwise. Phase 2 and 3 are here so the design leaves room for them.
+**Build Stage 1 only.** Stages 2 and 3 are here so the data model leaves room for them — don't build them.
 
 ---
 
@@ -335,7 +335,7 @@ flowchart TD
 | Monthly invoice | — | — | Email | — |
 | Fee appeal decided | — | — | Email | — |
 
-Without email/SMS/push keys the system **logs** messages and stores them in the database (fake mode), so everything works locally.
+Until go-live, email and SMS go to the log (and a `messages` table admin can read). Real sending is added at go-live.
 
 ---
 
@@ -367,7 +367,7 @@ Without email/SMS/push keys the system **logs** messages and stores them in the 
 - Video works on the latest Safari (iOS) and Chrome (Android, desktop).
 - No payment captured unless the call started (talk now).
 - No double bookings, ever (database constraint + lock).
-- Every rule in section 5 has an automated test.
+- Every money, fee, booking and permission rule in section 5 has a test.
 
 ---
 
@@ -383,7 +383,7 @@ Without email/SMS/push keys the system **logs** messages and stores them in the 
 
 ---
 
-## 13. Phase 3: AI Legal Help (do not build in Phase 1)
+## 13. Stage 3: AI Legal Help (do not build in Stage 1)
 
 **What it does:** a 24/7 chat that explains a person's situation, rights, options, deadlines and next steps in plain English (and community languages), with links to official sources, and hands them to a real firm (talk now or book) with a summary.
 
