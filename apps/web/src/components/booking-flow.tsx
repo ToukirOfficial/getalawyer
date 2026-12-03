@@ -452,11 +452,12 @@ export function BookingFlow({
         {step === "time" && service ? (
           <>
             <SlotPicker
-              slug={firm.slug}
-              serviceId={service.id}
-              lawyerId={
-                answers.lawyerId && answers.lawyerId !== "any" ? answers.lawyerId : undefined
-              }
+              path={`/public/firms/${firm.slug}/slots?${new URLSearchParams({
+                serviceId: service.id,
+                ...(answers.lawyerId && answers.lawyerId !== "any"
+                  ? { lawyerId: answers.lawyerId }
+                  : {}),
+              })}`}
               value={answers.slot}
               onPick={(slot) => set({ slot })}
             />

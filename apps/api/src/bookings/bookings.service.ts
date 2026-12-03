@@ -20,6 +20,7 @@ import {
   FEE_DISCLOSURE,
   type MyDayDto,
   type Page,
+  type ReviewDto,
   SERVICE_MODE_LABELS,
 } from "@gal/shared";
 import { AvailabilityService } from "../availability/availability.service.js";
@@ -31,11 +32,13 @@ import { LegalService } from "../legal/legal.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.module.js";
 import { NOT_A_CLIENT_STATUSES } from "../rules/booking-status.js";
+import { decideCancel, freeUntil } from "../rules/cancellation.js";
 import { decideFee } from "../rules/fees.js";
 import { addDays, fromLondon, toLondon } from "../rules/london-time.js";
 import { SettingsService } from "../settings/settings.service.js";
 import { StripeService } from "../stripe/stripe.service.js";
 import { hashToken, linkToken } from "./booking-link.js";
+import { pounds, when as formatWhen } from "./text.js";
 
 /** How long a slot is held while the client pays. */
 const HOLD_MINUTES = 10;
@@ -43,28 +46,18 @@ const PAGE_SIZE = 20;
 const NO_ONE = "00000000-0000-0000-0000-000000000000";
 /** No 0, O, 1, I or L: the reference is read out over the phone. */
 const REFERENCE_LETTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-const SLOT_TAKEN = "That time has just been taken. Please pick another time.";
+export const SLOT_TAKEN = "That time has just been taken. Please pick another time.";
 
-const WHEN = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Europe/London",
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-const pounds = (pence: number): string => `£${(pence / 100).toFixed(2)}`;
 const minutesBetween = (start: Date, end: Date): number =>
   Math.round((end.getTime() - start.getTime()) / 60_000);
 
-const lawyerName = {
+export const lawyerName = {
   select: { id: true, member: { select: { user: { select: { name: true } } } } },
 };
-const rowInclude = { lawyer: lawyerName } satisfies Prisma.BookingInclude;
+export const rowInclude = { lawyer: lawyerName } satisfies Prisma.BookingInclude;
 type Row = Prisma.BookingGetPayload<{ include: typeof rowInclude }>;
 
-const toRow = (booking: Row): BookingRowDto => ({
+export const toRow = (booking: Row): BookingRowDto => ({
   id: booking.id,
   reference: booking.reference,
   status: booking.status,
@@ -81,11 +74,70 @@ const toRow = (booking: Row): BookingRowDto => ({
   chargedPence: booking.chargedPence,
 });
 
-const mapUrl = (address: string | null): string | null =>
+export const mapUrl = (address: string | null): string | null =>
   address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : null;
 
+export const toReview = (
+  review: { rating: number; comment: string | null; createdAt: Date } | null,
+): ReviewDto | null =>
+  review
+    ? { rating: review.rating, comment: review.comment, at: review.createdAt.toISOString() }
+    : null;
+
+export const detailInclude = {
+  ...rowInclude,
+  payment: true,
+  refunds: { orderBy: { createdAt: "asc" } },
+  review: true,
+  events: { orderBy: { createdAt: "asc" } },
+  disputes: { select: { id: true, status: true, createdAt: true }, orderBy: { createdAt: "desc" } },
+} satisfies Prisma.BookingInclude;
+export type DetailRow = Prisma.BookingGetPayload<{ include: typeof detailInclude }>;
+
+/** Everything the firm (and the platform team) sees about one booking. */
+export function toDetail(booking: DetailRow): BookingDetailDto {
+  return {
+    ...toRow(booking),
+    clientEmail: booking.clientEmail,
+    clientPhone: booking.clientPhone,
+    summary: booking.summary,
+    officeAddress: booking.officeAddress,
+    isNewClient: booking.isNewClient,
+    feeType: booking.feeType,
+    feePence: booking.feePence,
+    applicationFeePence: booking.applicationFeePence,
+    invoiceFeePence: booking.invoiceFeePence,
+    feeStatus: booking.feeStatus,
+    payment: booking.payment
+      ? {
+          amountPence: booking.payment.amountPence,
+          refundedPence: booking.payment.refundedPence,
+          feeReversedPence: booking.payment.feeReversedPence,
+        }
+      : null,
+    refunds: booking.refunds.map((refund) => ({
+      at: refund.createdAt.toISOString(),
+      amountPence: refund.amountPence,
+      reason: refund.reason,
+      automatic: refund.byUserId === null,
+    })),
+    timeline: booking.events.map((event) => ({
+      at: event.createdAt.toISOString(),
+      type: event.type,
+      note: event.note,
+    })),
+    createdAt: booking.createdAt.toISOString(),
+    cancelledBy: booking.cancelledBy,
+    cancelReason: booking.cancelReason,
+    review: toReview(booking.review),
+    canCancel: booking.status === "confirmed",
+    canMarkOutcome: booking.status === "confirmed" && booking.startsAt <= new Date(),
+    disputeOpen: booking.disputes.some((dispute) => dispute.status !== "resolved"),
+  };
+}
+
 /** The database refused a second live booking over the same time for a lawyer. */
-const isOverlap = (error: unknown): boolean => {
+export const isOverlap = (error: unknown): boolean => {
   const text = `${(error as Error)?.message ?? ""} ${JSON.stringify((error as { meta?: unknown })?.meta ?? "")}`;
   return text.includes("Booking_no_overlap") || text.includes("23P01");
 };
@@ -336,7 +388,9 @@ export class BookingsService {
           where: { id: checkoutId },
           include: {
             service: { select: { name: true } },
-            firm: { select: { offices: { orderBy: { createdAt: "asc" }, take: 1 } } },
+            firm: {
+              select: { cutoffHours: true, offices: { orderBy: { createdAt: "asc" }, take: 1 } },
+            },
           },
         });
         const reference = `GAL-${Array.from({ length: 8 }, () => REFERENCE_LETTERS[randomInt(REFERENCE_LETTERS.length)]).join("")}`;
@@ -374,6 +428,7 @@ export class BookingsService {
             applicationFeePence: checkout.applicationFeePence,
             invoiceFeePence: checkout.invoiceFeePence,
             feeStatus: checkout.feeType === "none" ? "void" : "pending",
+            cutoffHours: checkout.firm.cutoffHours,
           },
         });
         await tx.checkout.update({ where: { id: checkoutId }, data: { bookingId: booking.id } });
@@ -474,7 +529,7 @@ export class BookingsService {
   }
 
   /** Confirmation by email and SMS to the client (C-21), and a note to the lawyer and firm. */
-  private async announce(bookingId: string): Promise<void> {
+  async announce(bookingId: string, kind: "booked" | "moved" = "booked"): Promise<void> {
     const booking = await this.db.booking.findUniqueOrThrow({
       where: { id: bookingId },
       include: {
@@ -485,7 +540,7 @@ export class BookingsService {
       },
     });
     const lawyer = booking.lawyer.member.user;
-    const when = WHEN.format(booking.startsAt);
+    const when = formatWhen(booking.startsAt);
     const url = this.bookingUrl(booking.reference);
     const how =
       booking.mode === "video"
@@ -502,11 +557,16 @@ export class BookingsService {
     await this.notifications.email({
       to: booking.clientEmail,
       firmId: booking.firmId,
-      subject: `Your appointment with ${booking.firm.name} is confirmed (${booking.reference})`,
+      subject:
+        kind === "moved"
+          ? `Your appointment with ${booking.firm.name} has moved (${booking.reference})`
+          : `Your appointment with ${booking.firm.name} is confirmed (${booking.reference})`,
       text: [
         `Hi ${booking.clientName},`,
         "",
-        "Your appointment is booked.",
+        kind === "moved"
+          ? "Your appointment has been moved. Here are the new details."
+          : "Your appointment is booked.",
         "",
         `What: ${booking.serviceName} (${minutesBetween(booking.startsAt, booking.endsAt)} minutes)`,
         `When: ${when} (UK time)`,
@@ -528,14 +588,14 @@ export class BookingsService {
     await this.notifications.sms({
       to: booking.clientPhone,
       firmId: booking.firmId,
-      text: `Get A Lawyer: your appointment with ${booking.firm.name} is confirmed for ${when} (UK time). Details: ${url}`,
+      text: `Get A Lawyer: your appointment with ${booking.firm.name} is ${kind === "moved" ? "now" : "confirmed for"} ${when} (UK time). Details: ${url}`,
     });
     const managers = await this.notifications.firmManagers(booking.firmId);
     await this.notifications.emailAll([lawyer.email, ...managers], {
       firmId: booking.firmId,
-      subject: `New booking: ${booking.serviceName}, ${when}`,
+      subject: `${kind === "moved" ? "Booking moved" : "New booking"}: ${booking.serviceName}, ${when}`,
       text: [
-        `${booking.clientName} booked ${booking.serviceName} with ${lawyer.name}.`,
+        `${booking.clientName} ${kind === "moved" ? "moved" : "booked"} ${booking.serviceName} with ${lawyer.name}.`,
         "",
         `When: ${when} (UK time)`,
         `How: ${SERVICE_MODE_LABELS[booking.mode]}`,
@@ -548,13 +608,16 @@ export class BookingsService {
 
   // ── Client: the booking page ──────────────────────────────────────────────────────────────
 
-  private async byToken(token: string) {
+  async byToken(token: string) {
     const booking = await this.db.booking.findUnique({
       where: { tokenHash: hashToken(token) },
       include: {
         firm: { select: { name: true, slug: true, phone: true } },
         lawyer: lawyerName,
-        payment: { select: { amountPence: true, refundedPence: true } },
+        payment: true,
+        review: true,
+        rescheduledTo: { select: { reference: true } },
+        disputes: { where: { status: { not: "resolved" } }, select: { id: true } },
       },
     });
     if (!booking) throw new NotFoundException("Booking not found");
@@ -563,6 +626,9 @@ export class BookingsService {
 
   async clientBooking(token: string): Promise<ClientBookingDto> {
     const booking = await this.byToken(token);
+    const now = new Date();
+    const until = freeUntil(booking.startsAt, booking.cutoffHours);
+    const live = booking.status === "confirmed" && now < booking.startsAt;
     const paidPence = booking.payment
       ? booking.payment.amountPence - booking.payment.refundedPence
       : 0;
@@ -585,6 +651,23 @@ export class BookingsService {
       paidPence,
       remainingPence:
         booking.priceType === "deposit" ? booking.pricePence - booking.chargedPence : 0,
+      refundedPence: booking.payment?.refundedPence ?? 0,
+      freeUntil: until.toISOString(),
+      canCancel: live,
+      cancelRefundPence: decideCancel({
+        by: "client",
+        now,
+        startsAt: booking.startsAt,
+        cutoffHours: booking.cutoffHours,
+        paidPence,
+        feeHeldPence: 0,
+      }).refundPence,
+      canReschedule: live && now <= until && booking.serviceId !== null,
+      cancelledBy: booking.cancelledBy,
+      movedToToken: booking.rescheduledTo ? this.linkToken(booking.rescheduledTo.reference) : null,
+      canReview: booking.status === "completed" && !booking.review,
+      review: toReview(booking.review),
+      reported: booking.disputes.length > 0,
     };
   }
 
@@ -621,7 +704,7 @@ export class BookingsService {
   // ── Portal ────────────────────────────────────────────────────────────────────────────────
 
   /** A lawyer sees their own bookings; the owner and firm admins see the whole firm's. */
-  private scope(user: FirmUser): Prisma.BookingWhereInput {
+  scope(user: FirmUser): Prisma.BookingWhereInput {
     return user.role === "lawyer"
       ? { firmId: user.firmId, lawyerId: user.lawyerId ?? NO_ONE }
       : { firmId: user.firmId };
@@ -674,33 +757,10 @@ export class BookingsService {
   async detail(user: FirmUser, id: string): Promise<BookingDetailDto> {
     const booking = await this.db.booking.findFirst({
       where: { ...this.scope(user), id },
-      include: {
-        ...rowInclude,
-        payment: { select: { amountPence: true, refundedPence: true } },
-        events: { orderBy: { createdAt: "asc" } },
-      },
+      include: detailInclude,
     });
     if (!booking) throw new NotFoundException("Booking not found");
-    return {
-      ...toRow(booking),
-      clientEmail: booking.clientEmail,
-      clientPhone: booking.clientPhone,
-      summary: booking.summary,
-      officeAddress: booking.officeAddress,
-      isNewClient: booking.isNewClient,
-      feeType: booking.feeType,
-      feePence: booking.feePence,
-      applicationFeePence: booking.applicationFeePence,
-      invoiceFeePence: booking.invoiceFeePence,
-      feeStatus: booking.feeStatus,
-      payment: booking.payment,
-      timeline: booking.events.map((event) => ({
-        at: event.createdAt.toISOString(),
-        type: event.type,
-        note: event.note,
-      })),
-      createdAt: booking.createdAt.toISOString(),
-    };
+    return toDetail(booking);
   }
 
   async myDay(user: FirmUser): Promise<MyDayDto> {

@@ -2,6 +2,7 @@ import type {
   BookingSource,
   BookingStatus,
   BookingType,
+  DisputeStatus,
   DocumentStatus,
   DocumentType,
   FeeStatus,
@@ -421,7 +422,17 @@ export interface PublicServiceDto {
   crisis: boolean;
 }
 
+/** A review as the public sees it: no client name, so nobody can be recognised. */
+export interface PublicReviewDto {
+  rating: number;
+  comment: string | null;
+  at: string;
+  lawyerName: string;
+}
+
 export interface FirmPageDto extends FirmCardDto {
+  /** The newest reviews. */
+  reviewList: PublicReviewDto[];
   about: string | null;
   website: string | null;
   phone: string;
@@ -441,6 +452,9 @@ export interface FirmPageDto extends FirmCardDto {
 }
 
 export interface LawyerPageDto extends LawyerCardDto {
+  rating: number | null;
+  reviews: number;
+  reviewList: PublicReviewDto[];
   regulator: Regulator;
   regulatorNumber: string;
   registerUrl: string;
@@ -509,6 +523,27 @@ export interface ClientBookingDto {
   paidPence: number;
   /** Deposit bookings: what is still to pay to the firm. */
   remainingPence: number;
+  refundedPence: number;
+  /** Free to cancel or move until then (the firm's cut-off). */
+  freeUntil: string;
+  canCancel: boolean;
+  /** What comes back if the client cancels now. */
+  cancelRefundPence: number;
+  canReschedule: boolean;
+  /** client, firm or admin. */
+  cancelledBy: string | null;
+  /** The appointment was moved: the link to the new booking's page. */
+  movedToToken: string | null;
+  canReview: boolean;
+  review: ReviewDto | null;
+  /** The client has reported a problem that is not yet resolved. */
+  reported: boolean;
+}
+
+export interface ReviewDto {
+  rating: number;
+  comment: string | null;
+  at: string;
 }
 
 export interface BookingRowDto {
@@ -541,9 +576,19 @@ export interface BookingDetailDto extends BookingRowDto {
   /** Goes on the monthly invoice. */
   invoiceFeePence: number;
   feeStatus: FeeStatus;
-  payment: { amountPence: number; refundedPence: number } | null;
+  payment: { amountPence: number; refundedPence: number; feeReversedPence: number } | null;
+  refunds: { at: string; amountPence: number; reason: string; automatic: boolean }[];
   timeline: { at: string; type: string; note: string | null }[];
   createdAt: string;
+  cancelledBy: string | null;
+  cancelReason: string | null;
+  review: ReviewDto | null;
+  /** The firm can still cancel it (full refund to the client). */
+  canCancel: boolean;
+  /** The start time has passed and nobody has said what happened. */
+  canMarkOutcome: boolean;
+  /** A problem with this booking is with the platform team. */
+  disputeOpen: boolean;
 }
 
 /** Today's appointments, soonest first (P-23). */
@@ -561,4 +606,37 @@ export interface MyDayDto {
 export interface BookingLinkDto {
   url: string;
   widget: string;
+}
+
+export interface AdminBookingRowDto extends BookingRowDto {
+  firm: { id: string; name: string };
+}
+
+export interface AdminBookingDetailDto extends BookingDetailDto {
+  firm: { id: string; name: string };
+  /** What the client has paid and not had back: the most that can be refunded. */
+  refundablePence: number;
+  disputes: { id: string; status: DisputeStatus; createdAt: string }[];
+}
+
+export interface DisputeRowDto {
+  id: string;
+  status: DisputeStatus;
+  /** client or admin. */
+  openedBy: string;
+  message: string;
+  createdAt: string;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+  /** Answer within 24 hours, settle within five working days (PRD 5.9). */
+  acknowledgeBy: string;
+  resolveBy: string;
+  booking: { id: string; reference: string; clientName: string; serviceName: string };
+  firm: { id: string; name: string };
+}
+
+export interface DisputeDetailDto extends DisputeRowDto {
+  resolution: string | null;
+  client: { email: string; phone: string };
+  notes: { id: string; at: string; author: string; body: string }[];
 }

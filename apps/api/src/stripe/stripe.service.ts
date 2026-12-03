@@ -155,14 +155,33 @@ export class StripeService {
     await this.client.paymentIntents.cancel(paymentIntentId);
   }
 
-  /** Gives the client everything back, takes it back from the firm and returns our fee. */
-  async refundPayment(paymentIntentId: string): Promise<void> {
+  /**
+   * Gives money back to the client: taken back from the firm, with the same share of our fee
+   * returned (Stripe works the share out). No amount = everything that is left.
+   */
+  async refundPayment(paymentIntentId: string, amountPence?: number): Promise<void> {
     if (!this.client) return;
     await this.client.refunds.create({
       payment_intent: paymentIntentId,
+      ...(amountPence === undefined ? {} : { amount: amountPence }),
       reverse_transfer: true,
       refund_application_fee: true,
     });
+  }
+
+  /** Gives our fee back to the firm when it keeps the client's money but owes us nothing. */
+  async returnFee(paymentIntentId: string): Promise<void> {
+    if (!this.client) return;
+    const intent = await this.client.paymentIntents.retrieve(paymentIntentId, {
+      expand: ["latest_charge"],
+    });
+    const charge = intent.latest_charge;
+    if (!charge || typeof charge === "string" || !charge.application_fee) return;
+    const fee =
+      typeof charge.application_fee === "string"
+        ? charge.application_fee
+        : charge.application_fee.id;
+    await this.client.applicationFees.createRefund(fee);
   }
 
   /** Checks the signature on the exact bytes Stripe sent. Throws if it does not match. */

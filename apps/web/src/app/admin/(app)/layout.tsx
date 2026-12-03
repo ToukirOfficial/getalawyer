@@ -1,10 +1,13 @@
 "use client";
 
 import {
+  BookOpen,
   Building2,
+  CalendarCheck,
   ClipboardCheck,
   FileText,
   LayoutDashboard,
+  LifeBuoy,
   Mail,
   Scale,
   ScrollText,
@@ -31,6 +34,27 @@ const NAV: NavItem[] = [
   },
   { href: "/admin/firms", group: "Checks", label: "Firms", icon: Building2, roles: PLATFORM_ROLES },
   { href: "/admin/lawyers", group: "Checks", label: "Lawyers", icon: Scale, roles: PLATFORM_ROLES },
+  {
+    href: "/admin/bookings",
+    group: "Support",
+    label: "Bookings",
+    icon: CalendarCheck,
+    roles: PLATFORM_ROLES,
+  },
+  {
+    href: "/admin/disputes",
+    group: "Support",
+    label: "Disputes",
+    icon: LifeBuoy,
+    roles: PLATFORM_ROLES,
+  },
+  {
+    href: "/admin/playbook",
+    group: "Support",
+    label: "Playbook",
+    icon: BookOpen,
+    roles: PLATFORM_ROLES,
+  },
   {
     href: "/admin/areas",
     group: "Content",

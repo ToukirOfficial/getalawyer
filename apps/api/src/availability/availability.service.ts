@@ -22,6 +22,8 @@ export interface SlotQuestion {
   from: Date;
   to: Date;
   now: Date;
+  /** A booking being moved does not block its own new time. */
+  ignoreBookingId?: string;
 }
 
 /** Weekly hours and time off per lawyer (P-12), and the free slots that follow from them. */
@@ -160,7 +162,11 @@ export class AvailabilityService {
         where: { lawyerId: { in: lawyerIds }, startsAt: { lt: to }, endsAt: { gt: from } },
       }),
       this.db.booking.findMany({
-        where: { ...near, status: { in: [...LIVE_STATUSES] } },
+        where: {
+          ...near,
+          status: { in: [...LIVE_STATUSES] },
+          ...(question.ignoreBookingId ? { id: { not: question.ignoreBookingId } } : {}),
+        },
         select: span,
       }),
       this.db.checkout.findMany({

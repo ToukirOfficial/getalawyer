@@ -477,9 +477,11 @@ async function seedBookings(db: PrismaClient, key: Uint8Array): Promise<string> 
         status: "confirmed",
         client: 2,
       },
-      { service: review, start: at(1, 600), mode: "in_person", status: "confirmed", client: 0 },
+      { service: review, start: at(4, 600), mode: "in_person", status: "confirmed", client: 0 },
       { service: consultation, start: at(-6, 660), mode: "video", status: "completed", client: 3 },
       { service: consultation, start: at(3, 840), mode: "phone", status: "cancelled", client: 3 },
+      // Yesterday, and nobody has said what happened yet.
+      { service: consultation, start: at(-1, 600), mode: "phone", status: "confirmed", client: 1 },
     ] as const;
     const seen = new Set<number>();
     for (const item of plan) {
@@ -504,11 +506,14 @@ async function seedBookings(db: PrismaClient, key: Uint8Array): Promise<string> 
       const reference = `GAL-DEMO${String(counter).padStart(4, "0")}`;
       if (item.client === 0 && !demoReference) demoReference = reference;
       const [office] = firm.offices;
-      await db.booking.create({
+      const cancelled = item.status === "cancelled";
+      const completed = item.status === "completed";
+      const lawyerId = service.lawyers[0]!.lawyerId;
+      const booked = await db.booking.create({
         data: {
           reference,
           firmId: firm.id,
-          lawyerId: service.lawyers[0]!.lawyerId,
+          lawyerId,
           serviceId: service.id,
           type: "scheduled",
           mode: item.mode,
@@ -542,6 +547,8 @@ async function seedBookings(db: PrismaClient, key: Uint8Array): Promise<string> 
               : item.status === "completed"
                 ? "earned"
                 : "pending",
+          cutoffHours: firm.cutoffHours,
+          ...(cancelled ? { cancelledBy: "client" } : {}),
           events: { create: { firmId: firm.id, type: "booked", note: "Demo booking" } },
           payment: {
             create: {
@@ -549,13 +556,61 @@ async function seedBookings(db: PrismaClient, key: Uint8Array): Promise<string> 
               stripePaymentIntentId: `pi_standin_seed_${counter}`,
               amountPence: chargedPence,
               applicationFeePence: fee.applicationFeePence,
-              ...(item.status === "cancelled"
-                ? { refundedPence: chargedPence, status: "refunded" as const }
+              ...(cancelled
+                ? {
+                    refundedPence: chargedPence,
+                    feeReversedPence: fee.applicationFeePence,
+                    status: "refunded" as const,
+                  }
                 : {}),
             },
           },
+          ...(cancelled
+            ? {
+                refunds: {
+                  create: {
+                    firmId: firm.id,
+                    amountPence: chargedPence,
+                    feeReversedPence: fee.applicationFeePence,
+                    reason: "The client cancelled in time",
+                  },
+                },
+              }
+            : {}),
+          ...(completed
+            ? {
+                review: {
+                  create: {
+                    firmId: firm.id,
+                    lawyerId,
+                    rating: counter % 2 === 0 ? 5 : 4,
+                    comment: "Clear advice in plain words. I knew what to do next.",
+                  },
+                },
+              }
+            : {}),
         },
       });
+      // One open problem for the platform team to work on.
+      if (completed && firm.id === firms[0]!.id) {
+        await db.dispute.create({
+          data: {
+            bookingId: booked.id,
+            firmId: firm.id,
+            openedBy: "client",
+            message:
+              "The lawyer joined fifteen minutes late and we ran out of time before my questions were answered.",
+          },
+        });
+        await db.bookingEvent.create({
+          data: {
+            bookingId: booked.id,
+            firmId: firm.id,
+            type: "reported",
+            note: "The client reported a problem",
+          },
+        });
+      }
     }
   }
   return linkToken(key, demoReference);

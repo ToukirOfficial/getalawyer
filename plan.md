@@ -104,7 +104,7 @@ Real time: one Socket.IO gateway — lawyer room (requests, new bookings), booki
 - Confirmation screen, email, SMS, `.ics`; booking link and widget (`firm_link`) — C-21, P-15
 - Portal bookings list and calendar, booking detail, My day — P-23, P-24, P-25
 
-**Phase 5 — Change, cancel, outcome, disputes**
+**Phase 5 — Change, cancel, outcome, disputes** — done 3 Dec 2026
 
 - My booking page, cancel and reschedule with cut-off and refunds — C-22, C-23
 - Firm cancel and mark outcome; 24 h / 1 h reminders, auto "attended" after 48 h — P-26, S-10

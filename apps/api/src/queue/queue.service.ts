@@ -43,6 +43,13 @@ export class QueueService implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
 
+  private readonly repeating = new Map<string, number>();
+
+  /** Runs a registered job again and again. Nothing repeats in tests or with no Redis. */
+  every(name: string, minutes: number): void {
+    this.repeating.set(name, minutes);
+  }
+
   private async run(name: string, data: unknown): Promise<void> {
     const handler = this.handlers.get(name);
     if (!handler) throw new Error(`No queue handler for "${name}"`);
@@ -61,6 +68,18 @@ export class QueueService implements OnApplicationBootstrap, OnModuleDestroy {
     this.worker.on("failed", (job, error) =>
       this.logger.error(`Job ${job?.name ?? "?"} failed: ${error.message}`),
     );
+    if (!this.config.schedulerEnabled) return;
+    for (const [name, minutes] of this.repeating) {
+      void this.queue
+        .upsertJobScheduler(
+          name,
+          { every: minutes * 60_000 },
+          { name, opts: { removeOnComplete: 50, removeOnFail: 200 } },
+        )
+        .catch((error: unknown) =>
+          this.logger.error(`Could not schedule ${name}: ${(error as Error).message}`),
+        );
+    }
   }
 
   async onModuleDestroy(): Promise<void> {

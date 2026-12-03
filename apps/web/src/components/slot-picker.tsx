@@ -13,30 +13,24 @@ const WEEK = 7;
 /** How far ahead the weeks go. The API still decides what is really free. */
 const LAST_WEEK = 9;
 
-/** C-18: a week of days, and the free times of the chosen day, in UK time. */
+/**
+ * C-18: a week of days, and the free times of the chosen day, in UK time. `path` is the slots
+ * address with its own filters; the picker adds the week.
+ */
 export function SlotPicker({
-  slug,
-  serviceId,
-  lawyerId,
+  path,
   value,
   onPick,
 }: {
-  slug: string;
-  serviceId: string;
-  lawyerId: string | undefined;
+  path: string;
   value: SlotDto | undefined;
   onPick: (slot: SlotDto) => void;
 }) {
   const [week, setWeek] = useState(0);
   const [today] = useState(() => ukDay(new Date()));
   const first = shiftDay(today, week * WEEK);
-  const query = new URLSearchParams({
-    serviceId,
-    from: first,
-    days: String(WEEK),
-    ...(lawyerId ? { lawyerId } : {}),
-  });
-  const slots = useApi<SlotDto[]>(`/public/firms/${slug}/slots?${query}`);
+  const query = new URLSearchParams({ from: first, days: String(WEEK) });
+  const slots = useApi<SlotDto[]>(`${path}${path.includes("?") ? "&" : "?"}${query}`);
   const [picked, setPicked] = useState<string>();
 
   const days = Array.from({ length: WEEK }, (_, index) => shiftDay(first, index));

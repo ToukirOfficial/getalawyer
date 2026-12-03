@@ -10,6 +10,8 @@ import {
 } from "@gal/shared";
 import { formatLongDay, formatPounds, formatTime } from "@/lib/format";
 import { publicApi } from "@/lib/server-api";
+import { BookingActions } from "@/components/booking-actions";
+import { Stars } from "@/components/booking-detail";
 import { buttonVariants } from "@/components/ui/button";
 
 type Props = { params: Promise<{ token: string }> };
@@ -41,35 +43,73 @@ export default async function BookingPage({ params }: Props) {
       : booking.mode === "phone"
         ? `${booking.lawyerName} will call you on ${booking.clientPhone}.`
         : (booking.officeAddress ?? "At the firm's office.");
+  const refunded =
+    booking.refundedPence > 0 ? ` ${formatPounds(booking.refundedPence)} refunded.` : "";
   const money =
     booking.priceType === "free"
       ? "Free. Nothing to pay."
       : booking.priceType === "deposit"
-        ? `${formatPounds(booking.paidPence)} deposit paid. ${formatPounds(booking.remainingPence)} is still to pay, to the firm directly.`
-        : `${formatPounds(booking.paidPence)} paid.`;
+        ? `${formatPounds(booking.paidPence)} deposit paid.${refunded}${confirmed ? ` ${formatPounds(booking.remainingPence)} is still to pay, to the firm directly.` : ""}`
+        : `${formatPounds(booking.paidPence)} paid.${refunded}`;
+  const cancelled = booking.status === "cancelled";
+  const title = confirmed
+    ? "You are booked"
+    : booking.movedToToken
+      ? "This appointment was moved"
+      : cancelled
+        ? "This appointment is cancelled"
+        : booking.status === "completed"
+          ? "Your appointment has taken place"
+          : `Booking: ${BOOKING_STATUS_LABELS[booking.status].toLowerCase()}`;
+  const lead = confirmed
+    ? `We have sent the details to ${booking.clientEmail} and a text to ${booking.clientPhone}.`
+    : booking.movedToToken
+      ? "You moved it to a new time. This page shows the old one."
+      : cancelled
+        ? `${booking.cancelledBy === "firm" ? `${booking.firm.name} cancelled it.` : "You cancelled it."} ${
+            booking.refundedPence > 0
+              ? `${formatPounds(booking.refundedPence)} is on its way back to your card, usually within 5 to 10 working days.`
+              : booking.paidPence > 0
+                ? "It was after the free cancellation time, so the payment is not refunded."
+                : "Nothing was paid."
+          }`
+        : `Reference ${booking.reference}.`;
 
   return (
     <div className="mx-auto grid max-w-2xl gap-6 py-8 sm:py-12">
       <header className="grid gap-3">
         {confirmed ? <CircleCheck className="size-10 text-ok" aria-hidden /> : null}
-        <h1 className="text-3xl font-bold tracking-tight">
-          {confirmed
-            ? "You are booked"
-            : `Booking: ${BOOKING_STATUS_LABELS[booking.status].toLowerCase()}`}
-        </h1>
-        <p className="text-muted-foreground">
-          {confirmed
-            ? `We have sent the details to ${booking.clientEmail} and a text to ${booking.clientPhone}.`
-            : `Reference ${booking.reference}.`}
-        </p>
+        <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+        <p className="text-muted-foreground">{lead}</p>
+        {booking.movedToToken ? (
+          <Link
+            href={`/booking/${booking.movedToToken}`}
+            className={buttonVariants({ size: "touch", className: "w-fit" })}
+          >
+            Open your new booking
+          </Link>
+        ) : cancelled ? (
+          <Link
+            href={`/firms/${booking.firm.slug}`}
+            className={buttonVariants({ size: "touch", className: "w-fit" })}
+          >
+            Book another time
+          </Link>
+        ) : null}
       </header>
 
       <section aria-label="Appointment" className="overflow-hidden rounded-2xl border bg-card">
-        <div className="grid gap-1 bg-primary p-5 text-primary-foreground">
+        <div
+          className={
+            confirmed || booking.status === "completed"
+              ? "grid gap-1 bg-primary p-5 text-primary-foreground"
+              : "grid gap-1 bg-muted p-5"
+          }
+        >
           <p className="font-heading text-2xl font-semibold">{formatLongDay(booking.startsAt)}</p>
           <p className="text-lg">
             {formatTime(booking.startsAt)} to {formatTime(booking.endsAt)}{" "}
-            <span className="text-primary-foreground/80">UK time, {minutes} minutes</span>
+            <span className="opacity-80">UK time, {minutes} minutes</span>
           </p>
         </div>
         <dl className="divide-y text-sm">
@@ -117,25 +157,40 @@ export default async function BookingPage({ params }: Props) {
         </dl>
       </section>
 
-      <div className="flex flex-wrap gap-3">
-        <a
-          href={`/api/public/bookings/${token}/calendar`}
-          className={buttonVariants({ size: "touch" })}
-        >
-          <CalendarPlus aria-hidden /> Add to calendar
-        </a>
-        <a
-          href={`tel:${booking.firm.phone.replaceAll(" ", "")}`}
-          className={buttonVariants({ variant: "outline", size: "touch" })}
-        >
-          <Phone aria-hidden /> Call the firm
-        </a>
-      </div>
+      {confirmed ? (
+        <div className="flex flex-wrap gap-3">
+          <a
+            href={`/api/public/bookings/${token}/calendar`}
+            className={buttonVariants({ size: "touch" })}
+          >
+            <CalendarPlus aria-hidden /> Add to calendar
+          </a>
+          <a
+            href={`tel:${booking.firm.phone.replaceAll(" ", "")}`}
+            className={buttonVariants({ variant: "outline", size: "touch" })}
+          >
+            <Phone aria-hidden /> Call the firm
+          </a>
+        </div>
+      ) : null}
 
-      <p className="text-sm text-muted-foreground">
-        Keep the link in your email: it opens this page again. Need to change something? Call{" "}
-        {booking.firm.name} on {booking.firm.phone}.
-      </p>
+      {booking.review ? (
+        <section aria-label="Your review" className="grid gap-2 rounded-2xl border p-5 text-sm">
+          <h2 className="font-sans text-base font-semibold">Your review</h2>
+          <Stars rating={booking.review.rating} />
+          {booking.review.comment ? (
+            <p className="whitespace-pre-line">{booking.review.comment}</p>
+          ) : null}
+        </section>
+      ) : null}
+
+      <BookingActions token={token} booking={booking} />
+
+      {confirmed ? (
+        <p className="text-sm text-muted-foreground">
+          Keep the link in your email: it opens this page again.
+        </p>
+      ) : null}
       <p className="border-t pt-4 text-sm text-muted-foreground">
         Get A Lawyer is a marketplace, not a law firm. Your advice comes from {booking.firm.name},
         and your contract is with them. {FEE_DISCLOSURE}

@@ -8,7 +8,10 @@ import {
 import { APP_FILTER, APP_GUARD, APP_PIPE } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { TOO_MANY_TRIES } from "@gal/shared";
+import { AdminBookingsController } from "./admin/admin-bookings.controller.js";
+import { AdminBookingsService } from "./admin/admin-bookings.service.js";
 import { AdminController } from "./admin/admin.controller.js";
+import { DisputesService } from "./admin/disputes.service.js";
 import { AreasController } from "./admin/areas.controller.js";
 import { VerificationController } from "./admin/verification.controller.js";
 import { VerificationService } from "./admin/verification.service.js";
@@ -24,6 +27,7 @@ import { SettingsController } from "./settings/settings.controller.js";
 import { SettingsService } from "./settings/settings.service.js";
 import { BookingsController } from "./bookings/bookings.controller.js";
 import { BookingsService } from "./bookings/bookings.service.js";
+import { ChangesService } from "./bookings/changes.service.js";
 import { BillingController } from "./billing/billing.controller.js";
 import { BillingService } from "./billing/billing.service.js";
 import { DocumentsController } from "./documents/documents.controller.js";
@@ -95,6 +99,7 @@ export class AppModule {
         MembersController,
         FilesController,
         AdminController,
+        AdminBookingsController,
         OnboardingController,
         DocumentsController,
         LegalController,
@@ -132,6 +137,9 @@ export class AppModule {
         GeoService,
         DirectoryService,
         BookingsService,
+        ChangesService,
+        AdminBookingsService,
+        DisputesService,
         // Order matters: rate limit, then login and role.
         { provide: APP_FILTER, useClass: UploadErrorsFilter },
         { provide: APP_GUARD, useClass: ThrottlerGuard },

@@ -161,6 +161,23 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 116.  The crisis tick is recorded as a consent (`crisis_notice`) next to the terms and privacy versions the client accepted.
 117.  The app frame (portal and admin) has a grouped menu in a floating side panel; headings use Manrope. The admin dashboard shows live counts, the verification queue and the latest audit entries.
 
+## Decided while building Phase 5
+
+118. The cut-off that counts is the firm's cut-off on the day the booking was made. It is stored on the booking, so a firm changing its rule later does not change bookings already sold.
+119. A client can cancel until the start time. After the cut-off they are told first that there is no refund. Moving the appointment is only offered before the cut-off; after it the page says to call the firm.
+120. Moving keeps the same lawyer, service, length and price. The new booking gets a new reference and a new link; the old link shows "moved" with a button to the new one. Moving again from the new booking works the same way.
+121. The firm can cancel any booking that has not been marked, including one whose time has passed (for example the lawyer could not make it). The client is refunded in full and the reason the firm types is sent to the client.
+122. Any firm role can cancel or mark an outcome on a booking they can see: a lawyer their own, owner and firm admin any in the firm. An outcome can be marked once the start time has passed and cannot be changed afterwards; a mistake goes through a dispute.
+123. "Client did not come" on a free booking earns no fee, as no money was kept.
+124. Reminders go by email and text about 24 hours and 1 hour before, checked every 5 minutes. Someone who booked inside that window has just had their confirmation, so that reminder is skipped. The 48-hour "attended" rule is checked every 30 minutes and counts from the booked end time.
+125. A refund by hand is for platform admins only, needs a reason, and is only possible once the appointment has ended or been cancelled. For one still to come the firm cancels, which refunds in full. After `completed` or a client no-show the status becomes `refunded`; a cancelled booking stays `cancelled`. The fee stays owed while the firm keeps any of the client's money and is void on a full refund. Only the part of our fee taken from the payment is returned in proportion; a fee part on the monthly invoice is settled in Phase 7.
+126. Our records are written first and Stripe is called after. If Stripe refuses a refund the booking timeline shows "Refund needs attention" so it can be finished by hand in Stripe.
+127. A dispute holds the client's message, a status, team notes and a resolution. The 24-hour timer stops at the first note or status change; the 5-day timer counts Monday to Friday and does not know bank holidays. The firm sees that a dispute is open on the booking, not the client's words. One open dispute per booking. Support can work disputes; they are not emailed to the firm automatically.
+128. "Report a problem" is on the booking page at any time, also after the appointment. The client gets an email saying a person will reply within 24 hours, and platform admins are emailed.
+129. A review is 1 to 5 stars and an optional comment, once per booking, only after `completed`. Reviews are published at once with no client name, on the firm page and the lawyer's profile, and the average shows on firm cards. The firm cannot reply or remove one (P-36 is later); a bad-faith review goes through a dispute. A later refund does not remove the review.
+130. The playbook is a fixed page in the admin panel, not editable content.
+131. The demo client's booking is four days ahead so it can be moved or cancelled with a refund. The seed also adds a completed booking with a review per firm, one open dispute, and one of yesterday's bookings still waiting for its outcome.
+
 ## Demo logins (local only)
 
 Every login uses the password in `SEED_PASSWORD` in `.env` (default in `.env.example`).

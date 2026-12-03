@@ -10,15 +10,21 @@ export const MODE_ICONS = { video: Video, phone: Phone, in_person: MapPin } as c
 export function BookingRow({
   booking,
   showDay = true,
+  base = "/portal/bookings",
+  firmName,
 }: {
   booking: BookingRowDto;
   showDay?: boolean;
+  /** Where the row leads: the portal or the admin panel. */
+  base?: string;
+  /** Shown in the admin panel, where bookings of every firm are listed. */
+  firmName?: string;
 }) {
   const Icon = MODE_ICONS[booking.mode];
   return (
     <li>
       <Link
-        href={`/portal/bookings/${booking.id}`}
+        href={`${base}/${booking.id}`}
         className="flex min-h-16 items-center gap-3 px-4 py-3 outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted/60"
       >
         <span className="w-28 shrink-0 text-sm font-medium tabular-nums sm:w-36">
@@ -31,6 +37,7 @@ export function BookingRow({
             <span className="sr-only">{SERVICE_MODE_LABELS[booking.mode]}:</span>
             <span className="truncate">
               {booking.serviceName}, {booking.lawyer.name}
+              {firmName ? `, ${firmName}` : ""}
             </span>
           </span>
         </span>

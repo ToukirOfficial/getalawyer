@@ -6,6 +6,7 @@ import { type LawyerPageDto, REGULATOR_LABELS } from "@gal/shared";
 import { formatDuration, formatPounds } from "@/lib/format";
 import { publicApi } from "@/lib/server-api";
 import { OnlineBadge, Picture } from "@/components/firm-card";
+import { ReviewList } from "@/components/review-list";
 import { buttonVariants } from "@/components/ui/button";
 
 type Props = { params: Promise<{ id: string }> };
@@ -101,14 +102,12 @@ export default async function LawyerPage({ params }: Props) {
         </Link>
       </section>
 
-      <section aria-labelledby="reviews-heading" className="grid gap-2">
-        <h2 id="reviews-heading" className="text-xl font-semibold tracking-tight">
-          Reviews
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          No reviews yet. Only clients who have had a call or appointment can leave one.
-        </p>
-      </section>
+      <ReviewList
+        rating={lawyer.rating}
+        count={lawyer.reviews}
+        reviews={lawyer.reviewList}
+        showLawyer={false}
+      />
     </div>
   );
 }

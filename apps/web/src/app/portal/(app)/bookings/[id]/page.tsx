@@ -1,66 +1,59 @@
 "use client";
 
-import { use } from "react";
+import { use, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Mail, Phone } from "lucide-react";
-import {
-  BOOKING_SOURCE_LABELS,
-  type BookingDetailDto,
-  FEE_TYPE_LABELS,
-  SERVICE_MODE_LABELS,
-} from "@gal/shared";
-import { formatDateTime, formatLongDay, formatPounds, formatTime } from "@/lib/format";
+import { ArrowLeft, CircleCheck, UserX, X } from "lucide-react";
+import type { BookingDetailDto } from "@gal/shared";
+import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import { MODE_ICONS } from "@/components/booking-rows";
+import { type AdminAction, ActionDialog } from "@/components/action-dialog";
+import { BookingCards } from "@/components/booking-detail";
 import { ErrorState, LoadingBlock } from "@/components/states";
-import { BookingStatusBadge, Pill } from "@/components/status-badge";
-import { buttonVariants } from "@/components/ui/button";
-
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="overflow-hidden rounded-xl border bg-card">
-      <h2 className="border-b bg-muted/50 px-4 py-2.5 font-sans text-sm font-semibold">{title}</h2>
-      <dl className="divide-y text-sm">{children}</dl>
-    </section>
-  );
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex gap-4 px-4 py-3">
-      <dt className="w-28 shrink-0 text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 flex-1 break-words">{children}</dd>
-    </div>
-  );
-}
-
-const EVENTS: Record<string, string> = { booked: "Booked" };
-
-/** How the fee reaches us, in the firm's words. */
-function feeNote(booking: BookingDetailDto): string {
-  if (booking.feeType === "none") {
-    return booking.source === "firm_link"
-      ? "Free bookings through your own link carry no fee."
-      : "This client has booked your firm before, so there is no fee.";
-  }
-  const parts = [
-    booking.applicationFeePence > 0
-      ? `${formatPounds(booking.applicationFeePence)} taken from the client's payment`
-      : null,
-    booking.invoiceFeePence > 0
-      ? `${formatPounds(booking.invoiceFeePence)} on your monthly invoice`
-      : null,
-  ].filter(Boolean);
-  return `${parts.join(", ")}. Only charged if the appointment goes ahead.`;
-}
+import { BookingStatusBadge } from "@/components/status-badge";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 export default function BookingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const state = useApi<BookingDetailDto>(`/portal/bookings/${id}`);
+  const [action, setAction] = useState<AdminAction>();
   if (state.error) return <ErrorState error={state.error} onRetry={state.reload} />;
   if (!state.data) return <LoadingBlock rows={6} />;
   const booking = state.data;
-  const Icon = MODE_ICONS[booking.mode];
+  const post = (path: string, json: unknown) =>
+    api(`/portal/bookings/${id}/${path}`, { method: "POST", json });
+  const paid = booking.payment ? booking.payment.amountPence - booking.payment.refundedPence : 0;
+
+  const cancel: AdminAction = {
+    title: "Cancel this booking?",
+    description:
+      paid > 0
+        ? `${booking.clientName} is refunded in full straight away and gets an email with a link to book again. You pay no fee.`
+        : `${booking.clientName} gets an email with a link to book again.`,
+    confirmLabel: "Cancel booking",
+    destructive: true,
+    reason: true,
+    reasonHint: "The client reads this in their email.",
+    done: "Booking cancelled.",
+    run: ({ reason }) => post("cancel", { reason }),
+  };
+  const attended: AdminAction = {
+    title: "The client attended?",
+    description: "The booking is marked completed. This cannot be changed afterwards.",
+    confirmLabel: "Mark attended",
+    done: "Marked attended.",
+    run: () => post("outcome", { outcome: "attended" }),
+  };
+  const noShow: AdminAction = {
+    title: "The client did not come?",
+    description:
+      paid > 0
+        ? "The booking is marked as a no-show. You keep the payment. This cannot be changed afterwards."
+        : "The booking is marked as a no-show, with no fee. This cannot be changed afterwards.",
+    confirmLabel: "Mark no-show",
+    destructive: true,
+    done: "Marked as a no-show.",
+    run: () => post("outcome", { outcome: "client_no_show" }),
+  };
 
   return (
     <>
@@ -81,100 +74,46 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
         <BookingStatusBadge status={booking.status} />
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Card title="Appointment">
-          <Row label="When">
-            <span className="font-medium">{formatLongDay(booking.startsAt)}</span>
-            <br />
-            {formatTime(booking.startsAt)} to {formatTime(booking.endsAt)} UK time
-          </Row>
-          <Row label="How">
-            <span className="inline-flex items-center gap-1.5">
-              <Icon className="size-4 text-primary" aria-hidden />
-              {SERVICE_MODE_LABELS[booking.mode]}
-            </span>
-            {booking.officeAddress ? (
-              <span className="block text-muted-foreground">{booking.officeAddress}</span>
-            ) : null}
-          </Row>
-          <Row label="Lawyer">{booking.lawyer.name}</Row>
-          <Row label="Came from">{BOOKING_SOURCE_LABELS[booking.source]}</Row>
-          <Row label="Booked on">{formatDateTime(booking.createdAt)}</Row>
-        </Card>
+      {booking.canMarkOutcome ? (
+        <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+          <div className="min-w-0">
+            <h2 className="font-sans text-base font-semibold">What happened?</h2>
+            <p className="text-sm text-muted-foreground">
+              Say whether the client came. If you say nothing for 48 hours it counts as attended.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button className="h-11" onClick={() => setAction(attended)}>
+              <CircleCheck aria-hidden /> Client attended
+            </Button>
+            <Button variant="outline" className="h-11" onClick={() => setAction(noShow)}>
+              <UserX aria-hidden /> Client did not come
+            </Button>
+          </div>
+        </section>
+      ) : null}
+      {booking.disputeOpen ? (
+        <p className="mb-4 rounded-xl border border-warn/40 bg-warn-soft px-4 py-3 text-sm text-warn">
+          A problem with this booking is with the Get A Lawyer team. They will be in touch with you.
+        </p>
+      ) : null}
 
-        <Card title="Client">
-          <Row label="Name">
-            <span className="mr-2 font-medium">{booking.clientName}</span>
-            <Pill
-              label={booking.isNewClient ? "New client" : "Returning client"}
-              tone={booking.isNewClient ? "good" : "quiet"}
-            />
-          </Row>
-          <Row label="Phone">
-            <a
-              href={`tel:${booking.clientPhone}`}
-              className="inline-flex items-center gap-1.5 underline underline-offset-4"
-            >
-              <Phone className="size-3.5" aria-hidden />
-              {booking.clientPhone}
-            </a>
-          </Row>
-          <Row label="Email">
-            <a
-              href={`mailto:${booking.clientEmail}`}
-              className="inline-flex items-center gap-1.5 underline underline-offset-4"
-            >
-              <Mail className="size-3.5" aria-hidden />
-              {booking.clientEmail}
-            </a>
-          </Row>
-          <Row label="About">
-            {booking.summary ? (
-              <span className="whitespace-pre-line">{booking.summary}</span>
-            ) : (
-              <span className="text-muted-foreground">The client did not add a note.</span>
-            )}
-          </Row>
-        </Card>
+      <BookingCards booking={booking} />
 
-        <Card title="Payment and fee">
-          <Row label="Price">
-            {booking.priceType === "free" ? "Free" : formatPounds(booking.pricePence)}
-          </Row>
-          {booking.payment ? (
-            <Row label="Paid online">
-              {formatPounds(booking.payment.amountPence)}
-              {booking.priceType === "deposit" ? " deposit" : ""}
-              {booking.payment.refundedPence > 0
-                ? `, ${formatPounds(booking.payment.refundedPence)} refunded`
-                : ""}
-            </Row>
-          ) : null}
-          {booking.priceType === "deposit" ? (
-            <Row label="Still to pay">
-              {formatPounds(booking.pricePence - booking.chargedPence)}, to your firm directly
-            </Row>
-          ) : null}
-          <Row label="Our fee">
-            <span className="font-medium">
-              {FEE_TYPE_LABELS[booking.feeType]}
-              {booking.feePence > 0 ? `: ${formatPounds(booking.feePence)}` : ""}
-            </span>
-            <span className="block text-muted-foreground">{feeNote(booking)}</span>
-          </Row>
-        </Card>
+      {booking.canCancel ? (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-5">
+          <p className="max-w-prose text-sm text-muted-foreground">
+            {booking.canMarkOutcome
+              ? "Did it not go ahead on your side? Cancelling refunds the client in full."
+              : "Cannot make it? Cancelling refunds the client in full, whenever you do it."}
+          </p>
+          <Button variant="outline" className="h-11" onClick={() => setAction(cancel)}>
+            <X aria-hidden /> Cancel booking
+          </Button>
+        </div>
+      ) : null}
 
-        <Card title="Timeline">
-          {booking.timeline.map((event) => (
-            <Row key={event.at + event.type} label={formatDateTime(event.at)}>
-              <span className="font-medium">{EVENTS[event.type] ?? event.type}</span>
-              {event.note ? (
-                <span className="block text-muted-foreground">{event.note}</span>
-              ) : null}
-            </Row>
-          ))}
-        </Card>
-      </div>
+      <ActionDialog action={action} onClose={() => setAction(undefined)} onDone={state.reload} />
     </>
   );
 }

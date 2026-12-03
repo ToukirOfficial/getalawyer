@@ -252,3 +252,19 @@ export type FeeStatus = (typeof FEE_STATUSES)[number];
 export const FEE_DISCLOSURE =
   "Get A Lawyer is paid a fee by the firm when it gets a new client through this site.";
 export const CRISIS_NOTICE = "I understand this service is not for emergencies.";
+
+export const DISPUTE_STATUSES = ["open", "waiting", "resolved"] as const;
+export type DisputeStatus = (typeof DISPUTE_STATUSES)[number];
+export const DISPUTE_STATUS_LABELS: Record<DisputeStatus, string> = {
+  open: "Open",
+  waiting: "Waiting for an answer",
+  resolved: "Resolved",
+};
+
+/** What the firm can say happened (PRD 5.5.7). */
+export const OUTCOMES = ["attended", "client_no_show"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+
+/** PRD 5.9: a dispute is answered within a day and settled within five working days. */
+export const DISPUTE_ACK_HOURS = 24;
+export const DISPUTE_RESOLVE_WORKING_DAYS = 5;

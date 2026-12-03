@@ -7,6 +7,7 @@ import { formatDayTime, formatDuration, formatPounds, priceLine } from "@/lib/fo
 import { publicApi } from "@/lib/server-api";
 import { LawyerCard, OnlineBadge, Picture } from "@/components/firm-card";
 import { FreeTimes } from "@/components/free-times";
+import { ReviewList } from "@/components/review-list";
 import { buttonVariants } from "@/components/ui/button";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -212,16 +213,7 @@ export default async function FirmPage({ params }: Props) {
         </section>
       ) : null}
 
-      <section aria-labelledby="reviews-heading" className="grid gap-2">
-        <h2 id="reviews-heading" className="text-xl font-semibold tracking-tight">
-          Reviews
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {firm.reviews === 0
-            ? "No reviews yet. Only clients who have had a call or appointment can leave one."
-            : `${firm.rating?.toFixed(1)} out of 5 from ${firm.reviews} reviews.`}
-        </p>
-      </section>
+      <ReviewList rating={firm.rating} count={firm.reviews} reviews={firm.reviewList} />
 
       <section aria-labelledby="offices-heading" className="grid gap-3">
         <h2 id="offices-heading" className="text-xl font-semibold tracking-tight">

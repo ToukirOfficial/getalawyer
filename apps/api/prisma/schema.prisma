@@ -120,6 +120,12 @@ enum PaymentStatus {
   partly_refunded
 }
 
+enum DisputeStatus {
+  open
+  waiting
+  resolved
+}
+
 enum MessageChannel {
   email
   sms
@@ -142,9 +148,10 @@ model User {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
-  sessions Session[]
-  tokens   UserToken[]
-  member   FirmMember?
+  sessions     Session[]
+  tokens       UserToken[]
+  member       FirmMember?
+  disputeNotes DisputeNote[]
 }
 
 /// One row per refresh token. A family is one login; reusing an old token revokes the family.
@@ -664,16 +671,31 @@ model Booking {
   applicationFeePence Int
   invoiceFeePence     Int
   feeStatus           FeeStatus     @default(pending)
+  /// The firm's cut-off when the booking was made: free to cancel or move until then.
+  cutoffHours         Int           @default(24)
+  /// client, firm or admin.
+  cancelledBy         String?
+  cancelReason        String?
+  /// The booking this one replaced when the client moved the appointment.
+  rescheduledFromId   String?       @unique @db.Uuid
+  reminder24SentAt    DateTime?
+  reminder1SentAt     DateTime?
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 
-  firm    Firm           @relation(fields: [firmId], references: [id], onDelete: Cascade)
-  lawyer  LawyerProfile  @relation(fields: [lawyerId], references: [id], onDelete: Restrict)
-  service Service?       @relation(fields: [serviceId], references: [id], onDelete: SetNull)
-  events  BookingEvent[]
-  payment Payment?
+  firm            Firm           @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  lawyer          LawyerProfile  @relation(fields: [lawyerId], references: [id], onDelete: Restrict)
+  service         Service?       @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  events          BookingEvent[]
+  payment         Payment?
+  refunds         Refund[]
+  review          Review?
+  disputes        Dispute[]
+  rescheduledFrom Booking?       @relation("Moved", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
+  rescheduledTo   Booking?       @relation("Moved")
 
   @@index([firmId, startsAt])
+  @@index([status, startsAt])
   @@index([lawyerId, startsAt])
   @@index([firmId, clientEmail])
   @@index([firmId, clientPhone])
@@ -703,6 +725,8 @@ model Payment {
   amountPence           Int
   applicationFeePence   Int
   refundedPence         Int           @default(0)
+  /// Our fee given back so far, with refunds or to the firm.
+  feeReversedPence      Int           @default(0)
   status                PaymentStatus @default(succeeded)
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
@@ -710,4 +734,77 @@ model Payment {
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   @@index([firmId])
+}
+
+/// Money given back to the client. Automatic ones have no person behind them.
+model Refund {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  bookingId        String   @db.Uuid
+  firmId           String   @db.Uuid
+  amountPence      Int
+  feeReversedPence Int
+  reason           String
+  /// The admin who made it. Null = the rules did it.
+  byUserId         String?  @db.Uuid
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@index([firmId])
+}
+
+/// One per booking, only after it is completed.
+model Review {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  bookingId String   @unique @db.Uuid
+  firmId    String   @db.Uuid
+  lawyerId  String   @db.Uuid
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([firmId])
+  @@index([lawyerId])
+}
+
+/// A problem with a booking for the platform team to sort out.
+model Dispute {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  bookingId      String        @db.Uuid
+  firmId         String        @db.Uuid
+  status         DisputeStatus @default(open)
+  /// client or admin.
+  openedBy       String
+  message        String
+  /// First time the team answered. Due within 24 hours.
+  acknowledgedAt DateTime?
+  resolvedAt     DateTime?
+  resolution     String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  booking Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  notes   DisputeNote[]
+
+  @@index([status, createdAt])
+  @@index([bookingId])
+}
+
+model DisputeNote {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  disputeId String   @db.Uuid
+  authorId  String   @db.Uuid
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  dispute Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  author  User    @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([disputeId, createdAt])
 }

@@ -7,6 +7,7 @@ import {
   type HomeDto,
   type LawyerCardDto,
   type LawyerPageDto,
+  type PublicReviewDto,
   type PublicAreaDto,
   type SlotDto,
   type SlotsQuery,
@@ -181,9 +182,7 @@ export class DirectoryService {
       areas: firm.areas.map((link) => link.area.name),
       languages: firm.languages,
       town: firm.offices[0]?.town ?? null,
-      // Reviews arrive with completed bookings.
-      rating: null,
-      reviews: 0,
+      ...(await this.rating({ firmId: firm.id })),
       fromPence: prices.length > 0 ? Math.min(...prices) : null,
       online: onlineCount,
       nextAvailable,
@@ -302,6 +301,7 @@ export class DirectoryService {
     ]);
     return {
       ...card,
+      reviewList: await this.newestReviews({ firmId: firm.id }),
       about: firm.about,
       website: firm.website,
       phone: firm.phone,
@@ -342,6 +342,41 @@ export class DirectoryService {
     };
   }
 
+  private async rating(where: { firmId: string } | { lawyerId: string }) {
+    const { _avg, _count } = await this.db.review.aggregate({
+      where,
+      _avg: { rating: true },
+      _count: true,
+    });
+    return {
+      rating: _avg.rating === null ? null : Math.round(_avg.rating * 10) / 10,
+      reviews: _count,
+    };
+  }
+
+  /** The client's name is left out on purpose. */
+  private async newestReviews(
+    where: { firmId: string } | { lawyerId: string },
+  ): Promise<PublicReviewDto[]> {
+    const reviews = await this.db.review.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      select: { rating: true, comment: true, createdAt: true, lawyerId: true },
+    });
+    const lawyers = await this.db.lawyerProfile.findMany({
+      where: { id: { in: [...new Set(reviews.map((review) => review.lawyerId))] } },
+      select: { id: true, member: { select: { user: { select: { name: true } } } } },
+    });
+    const names = new Map(lawyers.map((lawyer) => [lawyer.id, lawyer.member.user.name]));
+    return reviews.map((review) => ({
+      rating: review.rating,
+      comment: review.comment,
+      at: review.createdAt.toISOString(),
+      lawyerName: names.get(review.lawyerId) ?? "",
+    }));
+  }
+
   async lawyer(id: string): Promise<LawyerPageDto> {
     const lawyer = await this.db.lawyerProfile.findFirst({
       where: { id, ...listedLawyer, firm: listedFirm },
@@ -358,6 +393,8 @@ export class DirectoryService {
     ]);
     return {
       ...toLawyerCard(lawyer, online),
+      ...(await this.rating({ lawyerId: id })),
+      reviewList: await this.newestReviews({ lawyerId: id }),
       regulator: lawyer.regulator,
       regulatorNumber: lawyer.regulatorNumber,
       registerUrl: REGISTERS[lawyer.regulator],

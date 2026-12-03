@@ -21,6 +21,8 @@ export interface AdminAction {
   destructive?: boolean;
   /** Ask for a reason the firm will read. */
   reason?: boolean;
+  /** Who reads the reason, when it is not the firm. */
+  reasonHint?: string;
   /** A statement the admin must tick before confirming. */
   tick?: string;
   done: string;
@@ -75,7 +77,7 @@ export function ActionDialog({
               name="reason"
               required
               maxLength={1000}
-              hint="The firm reads this in its email and in the portal."
+              hint={action.reasonHint ?? "The firm reads this in its email and in the portal."}
               error={form.fields.reason}
             />
           ) : null}

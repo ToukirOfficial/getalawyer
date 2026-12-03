@@ -2,11 +2,13 @@ import { z } from "zod";
 import {
   BOOKING_SOURCES,
   BOOKING_STATUSES,
+  DISPUTE_STATUSES,
   DOCUMENT_TYPES,
   FIRM_STATUSES,
   LANGUAGES,
   LAWYER_STATUSES,
   LEGAL_KEYS,
+  OUTCOMES,
   PRICE_TYPES,
   REGULATORS,
   SEARCH_MILES,
@@ -483,3 +485,65 @@ export const bookingCalendarQuerySchema = z.object({
   lawyerId: z.uuid().optional(),
 });
 export type BookingCalendarQuery = z.infer<typeof bookingCalendarQuerySchema>;
+
+/** Moving an appointment to another free time. */
+export const rescheduleSchema = z.object({ start: z.iso.datetime() });
+export type RescheduleInput = z.infer<typeof rescheduleSchema>;
+
+export const bookingSlotsQuerySchema = z.object({
+  from: z.iso.date().optional(),
+  days: z.coerce.number().int().min(1).max(14).default(7),
+});
+export type BookingSlotsQuery = z.infer<typeof bookingSlotsQuerySchema>;
+
+export const reportSchema = z.object({
+  message: z.string().trim().min(10, "Tell us what happened in a sentence or two").max(2000),
+});
+export type ReportInput = z.infer<typeof reportSchema>;
+
+export const reviewSchema = z.object({
+  rating: z.coerce.number().int().min(1, "Choose 1 to 5 stars").max(5),
+  comment: z.string().trim().max(1000).optional(),
+});
+export type ReviewInput = z.infer<typeof reviewSchema>;
+
+export const outcomeSchema = z.object({ outcome: z.enum(OUTCOMES) });
+export type OutcomeInput = z.infer<typeof outcomeSchema>;
+
+export const adminBookingQuerySchema = pageQuerySchema.extend({
+  status: z.enum(BOOKING_STATUSES).optional(),
+  firmId: z.uuid().optional(),
+});
+export type AdminBookingQuery = z.infer<typeof adminBookingQuerySchema>;
+
+/** Left out = everything the client has paid and not had back. */
+export const refundSchema = z.object({
+  amountPence: z.number().int().positive().max(10_000_000).optional(),
+  reason: z.string().trim().min(5, "Say why, for the record").max(1000),
+});
+export type RefundInput = z.infer<typeof refundSchema>;
+
+export const disputeQuerySchema = pageQuerySchema.extend({
+  status: z.enum(DISPUTE_STATUSES).optional(),
+});
+export type DisputeQuery = z.infer<typeof disputeQuerySchema>;
+
+export const disputeCreateSchema = z.object({
+  bookingId: z.uuid(),
+  message: z.string().trim().min(10, "Describe the problem").max(2000),
+});
+export type DisputeCreateInput = z.infer<typeof disputeCreateSchema>;
+
+export const disputeUpdateSchema = z
+  .object({
+    status: z.enum(DISPUTE_STATUSES),
+    resolution: z.string().trim().max(2000).optional(),
+  })
+  .refine((value) => value.status !== "resolved" || (value.resolution?.length ?? 0) >= 5, {
+    path: ["resolution"],
+    message: "Say how it was resolved",
+  });
+export type DisputeUpdateInput = z.infer<typeof disputeUpdateSchema>;
+
+export const noteSchema = z.object({ body: z.string().trim().min(2, "Write a note").max(2000) });
+export type NoteInput = z.infer<typeof noteSchema>;

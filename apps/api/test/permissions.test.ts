@@ -75,6 +75,8 @@ const READS: [string, Who[]][] = [
   ["/api/admin/legal", ["platform_admin", "support"]],
   ["/api/admin/audit", ["platform_admin", "support"]],
   ["/api/admin/messages", ["platform_admin", "support"]],
+  ["/api/admin/bookings", ["platform_admin", "support"]],
+  ["/api/admin/disputes", ["platform_admin", "support"]],
 ];
 
 describe("who can read what", () => {

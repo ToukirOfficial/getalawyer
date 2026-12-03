@@ -15,6 +15,7 @@ export function AdminList<T extends { id: string }>({
   path,
   searchLabel,
   statuses,
+  statusLabels,
   row,
 }: {
   title: string;
@@ -22,6 +23,8 @@ export function AdminList<T extends { id: string }>({
   path: string;
   searchLabel: string;
   statuses: readonly string[];
+  /** Plain words for the statuses, when the raw value is not one. */
+  statusLabels?: Record<string, string>;
   row: (item: T) => React.ReactNode;
 }) {
   const [page, setPage] = useState(1);
@@ -52,7 +55,7 @@ export function AdminList<T extends { id: string }>({
               <NativeSelectOption value="">Any status</NativeSelectOption>
               {statuses.map((s) => (
                 <NativeSelectOption key={s} value={s}>
-                  {s}
+                  {statusLabels?.[s] ?? s}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
