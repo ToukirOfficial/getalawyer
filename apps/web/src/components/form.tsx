@@ -4,6 +4,7 @@ import { useId } from "react";
 import { cn } from "@/lib/utils";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
+import { Textarea } from "./ui/textarea";
 
 interface FieldShellProps {
   label: string;
@@ -39,6 +40,54 @@ export function TextField({
           {hint}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+export function TextAreaField({
+  label,
+  hint,
+  error,
+  className,
+  ...input
+}: FieldShellProps & React.ComponentProps<"textarea">) {
+  const id = useId();
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Textarea
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        className={cn("min-h-28 text-base md:text-base", className)}
+        {...input}
+      />
+      {error ? (
+        <p id={`${id}-error`} className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** One tick box with its sentence, big enough to tap. */
+export function TickField({
+  children,
+  error,
+  ...input
+}: { children: React.ReactNode; error?: string } & Omit<React.ComponentProps<"input">, "type">) {
+  return (
+    <div className="grid gap-1">
+      <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 text-sm">
+        <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" {...input} />
+        <span>{children}</span>
+      </label>
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
     </div>
   );
 }

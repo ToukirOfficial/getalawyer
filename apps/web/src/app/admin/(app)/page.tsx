@@ -1,12 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Mail, ScrollText } from "lucide-react";
+import { ArrowRight, Building2, ClipboardCheck, Mail, Scale, ScrollText } from "lucide-react";
 import { ROLE_LABELS } from "@gal/shared";
 import { PageHeader, useMe } from "@/components/app-shell";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const LINKS = [
+  {
+    href: "/admin/verification",
+    icon: ClipboardCheck,
+    title: "Verification queue",
+    text: "Firms, lawyers and documents waiting for a check.",
+  },
+  {
+    href: "/admin/firms",
+    icon: Building2,
+    title: "Firms",
+    text: "Search every firm, see its details, suspend or lift a suspension.",
+  },
+  {
+    href: "/admin/lawyers",
+    icon: Scale,
+    title: "Lawyers",
+    text: "Search lawyers across all firms.",
+  },
   {
     href: "/admin/messages",
     icon: Mail,
@@ -17,7 +35,7 @@ const LINKS = [
     href: "/admin/audit",
     icon: ScrollText,
     title: "Audit log",
-    text: "Who did what and when: sign-ups, role changes, removals.",
+    text: "Who did what and when: approvals, suspensions, role changes.",
   },
 ];
 

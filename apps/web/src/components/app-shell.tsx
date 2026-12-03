@@ -21,6 +21,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Who sees the link. The API still decides who may open the page's data. */
   roles: readonly Role[];
+  /** Extra condition, for links that only matter in some states. */
+  when?: (me: MeDto) => boolean;
 }
 
 const MeContext = createContext<MeDto | null>(null);
@@ -79,6 +81,7 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { data: me, error, reload } = useApi<MeDto>("/auth/me");
   const [menuOpen, setMenuOpen] = useState(false);
   const loginPath = `/${area}/login`;
@@ -103,7 +106,7 @@ export function AppShell({
     );
   }
 
-  const items = nav.filter((item) => item.roles.includes(me.role));
+  const items = nav.filter((item) => item.roles.includes(me.role) && (item.when?.(me) ?? true));
   const logout = async () => {
     await api("/auth/logout", { method: "POST" }).catch(() => undefined);
     router.replace(loginPath);
@@ -162,6 +165,24 @@ export function AppShell({
             </div>
           </header>
           <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:py-10">
+            {me.firm?.needsLegal && pathname !== "/portal/legal" ? (
+              <p
+                role="status"
+                className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn/40 bg-warn-soft px-4 py-3 text-sm"
+              >
+                <span>
+                  {me.role === "owner"
+                    ? "We have updated our firm terms. Please read and accept the new version."
+                    : "We have updated our firm terms. Your firm's owner needs to accept the new version."}
+                </span>
+                <Link
+                  href="/portal/legal"
+                  className="font-medium text-primary underline underline-offset-4"
+                >
+                  Read the new version
+                </Link>
+              </p>
+            ) : null}
             {children}
           </main>
           <footer className="border-t px-4 py-4 sm:px-6">

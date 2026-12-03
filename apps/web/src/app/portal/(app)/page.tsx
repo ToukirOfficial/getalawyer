@@ -10,10 +10,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 const FIRM_NOTE: Record<FirmStatus, string> = {
   draft:
-    "Your firm account is open. We confirm every firm with the contact details on the SRA register before it goes live.",
+    "Finish the five set-up steps and send the firm for review. We confirm every firm with the contact details on the SRA register before it goes live.",
   pending: "We are confirming your firm with the contact details on the SRA register.",
   approved: "Your firm is verified.",
-  rejected: "Your firm was not approved. Contact us if you think this is wrong.",
+  rejected: "Your firm was not approved yet. See the reason, fix it and send it again.",
   suspended: "Your firm is suspended: it is hidden and cannot take new bookings.",
 };
 
@@ -36,8 +36,17 @@ export default function PortalHome() {
               {firm.name} <FirmStatusBadge status={firm.status} />
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
+          <CardContent className="grid gap-3 text-sm text-muted-foreground">
             {FIRM_NOTE[firm.status]}
+            {manages && firm.status !== "approved" ? (
+              <Link
+                href={firm.status === "draft" ? "/portal/onboarding" : "/portal/waiting"}
+                className={buttonVariants({ className: "h-10 w-fit" })}
+              >
+                {firm.status === "draft" ? "Continue set-up" : "See the review"}{" "}
+                <ArrowRight aria-hidden />
+              </Link>
+            ) : null}
           </CardContent>
         </Card>
 

@@ -4,11 +4,12 @@ import {
   Injectable,
   UnprocessableEntityException,
 } from "@nestjs/common";
-import { type FirmSignupInput, LEGAL_VERSION } from "@gal/shared";
+import type { FirmSignupInput } from "@gal/shared";
 import { AuthService, type SessionTokens } from "../auth/auth.service.js";
 import { PasswordService } from "../auth/password.service.js";
 import { AuditService } from "../common/audit.service.js";
 import { slugify } from "../common/slug.js";
+import { LegalService } from "../legal/legal.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.module.js";
 import { SraService } from "../sra/sra.service.js";
@@ -29,6 +30,7 @@ export class FirmsService {
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(NotificationsService) private readonly notify: NotificationsService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(LegalService) private readonly legal: LegalService,
   ) {}
 
   /** PRD W1 steps 1–2: check the SRA number, then create the firm with its owner. */
@@ -57,6 +59,10 @@ export class FirmsService {
 
     const passwordHash = await this.passwords.hash(input.password);
     const slug = await this.freeSlug(input.firmName);
+    const accepted = [
+      { documentKey: "firm_terms", version: await this.legal.currentVersion("firm_terms") },
+      { documentKey: "privacy", version: await this.legal.currentVersion("privacy") },
+    ];
     const { session, firmId } = await this.db.$transaction(async (tx) => {
       const firm = await tx.firm.create({
         data: {
@@ -75,9 +81,8 @@ export class FirmsService {
       });
       await tx.firmMember.create({ data: { firmId: firm.id, userId: user.id, role: "owner" } });
       await tx.consent.createMany({
-        data: ["firm_terms", "privacy"].map((documentKey) => ({
-          documentKey,
-          version: LEGAL_VERSION,
+        data: accepted.map((consent) => ({
+          ...consent,
           userId: user.id,
           firmId: firm.id,
           ip,

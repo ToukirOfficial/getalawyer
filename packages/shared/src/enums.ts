@@ -53,8 +53,37 @@ export const LANGUAGES = [
 ] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-/** The version of the terms a person accepts, until legal documents get their own versions. */
-export const LEGAL_VERSION = "2026-12-03";
+export const DOCUMENT_TYPES = ["insurance", "practising_certificate"] as const;
+export type DocumentType = (typeof DOCUMENT_TYPES)[number];
+export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
+  insurance: "Professional indemnity insurance",
+  practising_certificate: "Practising certificate",
+};
+
+export const DOCUMENT_STATUSES = ["pending", "approved", "rejected", "expired"] as const;
+export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
+
+/** Legal documents. Each has numbered versions; the newest is the one in force. */
+export const LEGAL_KEYS = ["terms", "privacy", "dpa", "firm_terms"] as const;
+export type LegalKey = (typeof LEGAL_KEYS)[number];
+export const LEGAL_LABELS: Record<LegalKey, string> = {
+  terms: "Terms of use",
+  privacy: "Privacy policy",
+  dpa: "Data Processing Agreement",
+  firm_terms: "Firm terms",
+};
+/** What a firm's owner must have accepted, in its newest version. */
+export const FIRM_LEGAL_KEYS = ["firm_terms", "dpa"] as const satisfies readonly LegalKey[];
+
+export const ONBOARDING_STEPS = [
+  "profile",
+  "offices",
+  "insurance",
+  "legal",
+  "card",
+  "payouts",
+] as const;
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 export const TOO_MANY_TRIES = "Too many tries. Please wait a minute and try again.";
 export const MAX_UPLOAD_MB = 10;

@@ -12,7 +12,6 @@ import {
   type InviteDto,
   type InvitePreviewDto,
   type LawyerDetailsInput,
-  LEGAL_VERSION,
   lawyerDetailsSchema,
   type MemberDto,
   type Role,
@@ -26,6 +25,7 @@ import type { FirmUser } from "../common/decorators.js";
 import { APP_CONFIG, type AppConfig } from "../config.js";
 import { DOCUMENT_TYPES, FilesService, IMAGE_TYPES } from "../files/files.service.js";
 import type { FirmRole, Prisma, StoredFile } from "../generated/prisma/client.js";
+import { LegalService } from "../legal/legal.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.module.js";
 
@@ -52,6 +52,7 @@ export class MembersService {
     @Inject(NotificationsService) private readonly notify: NotificationsService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(LegalService) private readonly legal: LegalService,
   ) {}
 
   async team(user: FirmUser): Promise<TeamDto> {
@@ -231,10 +232,14 @@ export class MembersService {
             written,
           });
         }
+        const versions = {
+          member_terms: await this.legal.currentVersion("terms", tx),
+          privacy: await this.legal.currentVersion("privacy", tx),
+        };
         await tx.consent.createMany({
-          data: ["member_terms", "privacy"].map((documentKey) => ({
+          data: (["member_terms", "privacy"] as const).map((documentKey) => ({
             documentKey,
-            version: LEGAL_VERSION,
+            version: versions[documentKey],
             userId: user.id,
             firmId: invite.firmId,
             ip,

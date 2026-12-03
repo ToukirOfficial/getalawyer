@@ -24,6 +24,10 @@ export interface AppConfig {
   sraApiKey: string | null;
   /** Null = Turnstile not checked (tests only; refused in production). */
   turnstileSecret: string | null;
+  /** Null = Stripe is not connected: payouts and the card use a local stand-in (never in production). */
+  stripeSecretKey: string | null;
+  stripePublishableKey: string | null;
+  stripeWebhookSecret: string | null;
   /** Off only in tests that are not about rate limits. */
   rateLimitEnabled: boolean;
   /** Off in tests: no scheduled job is registered. */
@@ -55,6 +59,15 @@ export function loadConfig(): AppConfig {
   const turnstileSecret = optional("TURNSTILE_SECRET_KEY");
   if (isProduction && !turnstileSecret) throw new Error("TURNSTILE_SECRET_KEY is required.");
 
+  const stripeSecretKey = optional("STRIPE_SECRET_KEY");
+  if (isProduction && !stripeSecretKey) throw new Error("STRIPE_SECRET_KEY is required.");
+  if (isProduction && !optional("STRIPE_WEBHOOK_SECRET")) {
+    throw new Error("STRIPE_WEBHOOK_SECRET is required.");
+  }
+  if (!isProduction && stripeSecretKey && !stripeSecretKey.startsWith("sk_test_")) {
+    throw new Error("Use a Stripe test key (sk_test_…) outside production.");
+  }
+
   const localWeb = "http://localhost:8031";
   const storage = process.env.STORAGE_DIR?.trim() || "./storage";
   return {
@@ -79,6 +92,9 @@ export function loadConfig(): AppConfig {
     mailFrom: process.env.MAIL_FROM?.trim() || "Get A Lawyer <hello@getalawyer.example>",
     sraApiKey: optional("SRA_API_KEY"),
     turnstileSecret,
+    stripeSecretKey,
+    stripePublishableKey: optional("STRIPE_PUBLISHABLE_KEY"),
+    stripeWebhookSecret: optional("STRIPE_WEBHOOK_SECRET"),
     rateLimitEnabled: true,
     schedulerEnabled: true,
   };

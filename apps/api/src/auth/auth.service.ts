@@ -5,6 +5,7 @@ import { roleOf } from "../common/auth.guard.js";
 import type { AuthUser } from "../common/decorators.js";
 import { APP_CONFIG, type AppConfig } from "../config.js";
 import type { Prisma } from "../generated/prisma/client.js";
+import { LegalService } from "../legal/legal.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.module.js";
 import { PasswordService } from "./password.service.js";
@@ -28,6 +29,7 @@ export class AuthService {
     @Inject(TokenService) private readonly tokens: TokenService,
     @Inject(NotificationsService) private readonly notify: NotificationsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(LegalService) private readonly legal: LegalService,
   ) {}
 
   async login(email: string, password: string): Promise<SessionTokens> {
@@ -192,13 +194,19 @@ export class AuthService {
       },
     });
     const isFirm = user.firmId !== null;
+    const firm = isFirm ? (row.member?.firm ?? null) : null;
+    // A firm still setting up accepts the documents as an onboarding step instead.
+    const pastSetUp = firm !== null && firm.status !== "draft" && firm.status !== "rejected";
     return {
       id: row.id,
       name: row.name,
       email: row.email,
       role: user.role,
       area: isFirm ? "portal" : "admin",
-      firm: isFirm ? (row.member?.firm ?? null) : null,
+      firm: firm && {
+        ...firm,
+        needsLegal: pastSetUp && (await this.legal.needsAcceptance(firm.id)),
+      },
       lawyer: isFirm ? (row.member?.lawyer ?? null) : null,
     };
   }

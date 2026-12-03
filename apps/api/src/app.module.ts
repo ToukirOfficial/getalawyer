@@ -9,6 +9,18 @@ import { APP_FILTER, APP_GUARD, APP_PIPE } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { TOO_MANY_TRIES } from "@gal/shared";
 import { AdminController } from "./admin/admin.controller.js";
+import { AreasController } from "./admin/areas.controller.js";
+import { VerificationController } from "./admin/verification.controller.js";
+import { VerificationService } from "./admin/verification.service.js";
+import { BillingController } from "./billing/billing.controller.js";
+import { BillingService } from "./billing/billing.service.js";
+import { DocumentsController } from "./documents/documents.controller.js";
+import { DocumentsService } from "./documents/documents.service.js";
+import { OnboardingController } from "./firms/onboarding.controller.js";
+import { OnboardingService } from "./firms/onboarding.service.js";
+import { LegalController } from "./legal/legal.controller.js";
+import { LegalService } from "./legal/legal.service.js";
+import { StripeService } from "./stripe/stripe.service.js";
 import { AuthController } from "./auth/auth.controller.js";
 import { AuthService } from "./auth/auth.service.js";
 import { PasswordService } from "./auth/password.service.js";
@@ -71,6 +83,12 @@ export class AppModule {
         MembersController,
         FilesController,
         AdminController,
+        OnboardingController,
+        DocumentsController,
+        LegalController,
+        BillingController,
+        VerificationController,
+        AreasController,
       ],
       providers: [
         QueueService,
@@ -84,6 +102,12 @@ export class AppModule {
         FilesService,
         FirmsService,
         MembersService,
+        LegalService,
+        StripeService,
+        OnboardingService,
+        DocumentsService,
+        BillingService,
+        VerificationService,
         // Order matters: rate limit, then login and role.
         { provide: APP_FILTER, useClass: UploadErrorsFilter },
         { provide: APP_GUARD, useClass: ThrottlerGuard },

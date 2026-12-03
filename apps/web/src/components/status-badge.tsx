@@ -1,4 +1,4 @@
-import type { FirmStatus, LawyerStatus } from "@gal/shared";
+import type { DocumentStatus, FirmStatus, LawyerStatus } from "@gal/shared";
 import { cn } from "@/lib/utils";
 
 const STYLES = {
@@ -23,6 +23,13 @@ const LAWYER: Record<LawyerStatus, [string, keyof typeof STYLES]> = {
   suspended: ["Suspended", "bad"],
 };
 
+const DOCUMENT: Record<DocumentStatus, [string, keyof typeof STYLES]> = {
+  pending: ["Waiting for check", "waiting"],
+  approved: ["Accepted", "good"],
+  rejected: ["Not accepted", "bad"],
+  expired: ["Expired", "bad"],
+};
+
 function Pill({ label, tone }: { label: string; tone: keyof typeof STYLES }) {
   return (
     <span
@@ -41,4 +48,10 @@ export const FirmStatusBadge = ({ status }: { status: FirmStatus }) => (
 );
 export const LawyerStatusBadge = ({ status }: { status: LawyerStatus }) => (
   <Pill label={LAWYER[status][0]} tone={LAWYER[status][1]} />
+);
+export const DocumentStatusBadge = ({ status }: { status: DocumentStatus }) => (
+  <Pill label={DOCUMENT[status][0]} tone={DOCUMENT[status][1]} />
+);
+export const DoneBadge = ({ done }: { done: boolean }) => (
+  <Pill label={done ? "Done" : "To do"} tone={done ? "good" : "quiet"} />
 );

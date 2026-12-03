@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { LANGUAGES, REGULATORS } from "./enums.js";
+import {
+  DOCUMENT_TYPES,
+  FIRM_STATUSES,
+  LANGUAGES,
+  LAWYER_STATUSES,
+  LEGAL_KEYS,
+  REGULATORS,
+} from "./enums.js";
 
 const text = (max: number) => z.string().trim().min(1, "This is required").max(max);
 
@@ -134,3 +141,120 @@ export const messageQuerySchema = pageQuerySchema.extend({
   channel: z.enum(["email", "sms"]).optional(),
 });
 export type MessageQuery = z.infer<typeof messageQuerySchema>;
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((value) => value || null)
+    .nullish()
+    .transform((value) => value ?? null);
+
+const languagesList = jsonList(z.enum(LANGUAGES)).pipe(
+  z.array(z.enum(LANGUAGES)).min(1, "Pick at least one language").max(LANGUAGES.length),
+);
+
+/** Step 1 of onboarding and the firm profile page. Sent as a multipart form (optional logo). */
+export const firmProfileSchema = z.object({
+  about: z
+    .string()
+    .trim()
+    .min(40, "Write at least a couple of sentences about the firm")
+    .max(2000, "Use 2,000 characters or fewer"),
+  phone: phoneSchema,
+  website: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+    z
+      .string()
+      .trim()
+      .max(200)
+      .regex(/^https:\/\/[^\s/]+\.[^\s]+$/i, "Enter the full address, starting with https://")
+      .nullish()
+      .transform((value) => value ?? null),
+  ),
+  vatNote: optionalText(200),
+  languages: languagesList,
+});
+export type FirmProfileInput = z.infer<typeof firmProfileSchema>;
+
+export const postcodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .transform((value) => value.replace(/\s+/g, ""))
+  .pipe(z.string().regex(/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/, "Enter a UK postcode"))
+  .transform((value) => `${value.slice(0, -3)} ${value.slice(-3)}`);
+
+export const officeSchema = z.object({
+  /** Set for an office that already exists, so it keeps its id. */
+  id: z.uuid().optional(),
+  line1: text(120),
+  line2: optionalText(120),
+  town: text(80),
+  postcode: postcodeSchema,
+});
+export type OfficeInput = z.infer<typeof officeSchema>;
+
+/** Step 2 of onboarding: where the firm is and what it does. */
+export const firmOfficesSchema = z.object({
+  offices: z.array(officeSchema).min(1, "Add at least one office").max(10),
+  areaIds: z.array(z.uuid()).min(1, "Pick at least one area").max(20),
+});
+export type FirmOfficesInput = z.infer<typeof firmOfficesSchema>;
+
+/** A new insurance document or practising certificate. Sent as a multipart form with `file`. */
+export const documentUploadSchema = z.object({
+  type: z.enum(DOCUMENT_TYPES),
+  expiresOn: futureDate,
+  /** Whose certificate. Left out by a lawyer uploading their own. */
+  lawyerId: z.uuid().optional(),
+});
+export type DocumentUploadInput = z.infer<typeof documentUploadSchema>;
+
+export const legalKeyParamSchema = z.object({ key: z.enum(LEGAL_KEYS) });
+export type LegalKeyParam = z.infer<typeof legalKeyParamSchema>;
+
+export const legalPublishSchema = z.object({
+  title: text(120),
+  body: z.string().trim().min(20, "The document is too short").max(100_000),
+});
+export type LegalPublishInput = z.infer<typeof legalPublishSchema>;
+
+export const cardConfirmSchema = z.object({ setupIntentId: z.string().min(5).max(200) });
+export type CardConfirmInput = z.infer<typeof cardConfirmSchema>;
+
+export const reasonSchema = z.object({
+  reason: z.string().trim().min(5, "Give a reason the firm can act on").max(1000),
+});
+export type ReasonInput = z.infer<typeof reasonSchema>;
+
+/** Approving a firm: the admin has confirmed it through the contact details on the register. */
+export const firmApproveSchema = z.object({
+  registerConfirmed: z.literal(
+    true,
+    "Confirm the firm through the contact details on the SRA register first",
+  ),
+});
+export type FirmApproveInput = z.infer<typeof firmApproveSchema>;
+
+export const adminFirmQuerySchema = pageQuerySchema.extend({
+  status: z.enum(FIRM_STATUSES).optional(),
+});
+export type AdminFirmQuery = z.infer<typeof adminFirmQuerySchema>;
+
+export const adminLawyerQuerySchema = pageQuerySchema.extend({
+  status: z.enum(LAWYER_STATUSES).optional(),
+});
+export type AdminLawyerQuery = z.infer<typeof adminLawyerQuerySchema>;
+
+export const areaSchema = z.object({
+  name: text(60),
+  intro: optionalText(600),
+  crisis: z.boolean().default(false),
+  blocked: z.boolean().default(false),
+});
+export type AreaInput = z.infer<typeof areaSchema>;
+
+export const areaOrderSchema = z.object({ ids: z.array(z.uuid()).min(1).max(200) });
+export type AreaOrderInput = z.infer<typeof areaOrderSchema>;

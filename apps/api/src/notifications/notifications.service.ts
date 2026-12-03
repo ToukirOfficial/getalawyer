@@ -48,6 +48,28 @@ export class NotificationsService implements OnModuleInit {
     return `${this.config.publicUrl}${path}`;
   }
 
+  /** The owner and firm admins of a firm: who hears about approvals, documents and money. */
+  async firmManagers(firmId: string): Promise<string[]> {
+    const members = await this.db.firmMember.findMany({
+      where: { firmId, removedAt: null, role: { in: ["owner", "admin"] } },
+      select: { user: { select: { email: true } } },
+    });
+    return members.map((member) => member.user.email);
+  }
+
+  async platformAdmins(): Promise<string[]> {
+    const admins = await this.db.user.findMany({
+      where: { platformRole: "admin", status: "active" },
+      select: { email: true },
+    });
+    return admins.map((admin) => admin.email);
+  }
+
+  /** The same email to several people, one message each. */
+  async emailAll(to: string[], email: Omit<Email, "to">): Promise<void> {
+    for (const address of new Set(to)) await this.email({ ...email, to: address });
+  }
+
   private async enqueue(name: "email" | "sms", data: Email | Sms): Promise<void> {
     try {
       await this.queue.add(name, data);

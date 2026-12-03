@@ -84,7 +84,7 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 
 ## Seed data
 
-51. Seed: one platform admin, one support user, three approved made-up firms with their owners and lawyers, the four pilot areas plus Criminal (crisis flag) and personal injury (blocked). Services and hours are added to the seed in Phase 3, the client booking link in Phase 4. No real people.
+51. Seed: one platform admin, one support user, three approved made-up firms with their owners and lawyers, plus a fourth firm waiting in the verification queue so the queue is not empty, the four pilot areas plus Criminal (crisis flag) and personal injury (blocked). Services and hours are added to the seed in Phase 3, the client booking link in Phase 4. No real people.
 
 ## Decided while building Phase 1
 
@@ -102,6 +102,26 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 63. Until legal documents get versions in Phase 2, consent is recorded against version `2026-12-03`.
 64. Colours: one deep teal for actions on a near-white page, with a matching dark mode. Buttons and inputs on forms are 44 px high for thumbs.
 
+## Decided while building Phase 2
+
+65. **No Stripe test keys were given for this project**, and another project's keys were not reused. With `STRIPE_SECRET_KEY` empty, payouts and the card use a local stand-in: "Set up payouts" completes at once and "Add a card" saves a test Visa ending 4242. Production refuses to start without Stripe keys, and a live key is refused outside production.
+66. The card form is Stripe's own Payment Element loaded with `@stripe/stripe-js`; no card number reaches our server. Only the brand and last four digits are stored.
+67. The firm's name comes from sign-up and cannot be edited in the portal, because it is what was checked against the register.
+68. A firm's website must start with `https://`.
+69. Step 3 of the wizard holds insurance, the two agreements and the card, so the wizard has the five steps in `features.md`.
+70. The firm admin can fill in the profile, offices and insurance. Agreements, card, payouts and "send for review" are the owner's.
+71. Approving a firm also accepts the insurance document the admin has just looked at; approving a lawyer accepts their practising certificate. A firm cannot be approved without an in-date insurance document, nor a lawyer without an in-date certificate.
+72. Documents uploaded later (renewals) wait in the verification queue as "New documents" and do not change the firm's or lawyer's status. Expiry reminders and automatic suspension come with the compliance job in Phase 9.
+73. A document is valid through its expiry date and shows as expired from the next day.
+74. The admin panel links to the SRA register's search page. For BSB and CILEx it links to the regulator's home page; deep links to their registers are added when confirmed.
+75. A lawyer's suspension reason is stored in the same field as a rejection reason.
+76. Lawyers of a firm that has not been sent for review yet are not shown in the verification queue.
+77. A new version of the firm terms or the DPA emails every owner (firms past set-up) and shows a notice in the portal until the owner accepts. It does not block the portal.
+78. Legal documents are plain text for now. The seeded text is a placeholder until the reviewed wording arrives.
+79. An area's web address (slug) does not change when it is renamed. Areas cannot be deleted, only blocked.
+80. Office postcodes are stored as `EC1A 1BB`. Map position is looked up in Phase 3 with the directory.
+81. Until legal documents existed, consents were recorded against `2026-12-03`; from now on they record the document's version number (replaces 63).
+
 ## Demo logins (local only)
 
 Every login uses the password in `SEED_PASSWORD` in `.env` (default in `.env.example`).
@@ -115,4 +135,6 @@ Every login uses the password in `SEED_PASSWORD` in `.env` (default in `.env.exa
 | Lawyer           | `lawyer@harbourfinch.example`                       | `/portal/login` |
 | Client           | no login; the demo booking link is added in Phase 4 | —               |
 
-Other firms: `owner@northgate.example`, `owner@calderfamily.example`.
+Other firms: `owner@northgate.example`, `owner@calderfamily.example`. Waiting in the verification queue: `owner@riverside.example` (Riverside Immigration Law).
+
+To try sign-up, use SRA number `500004` or `500005` (unused), `500009` (not authorised) or `999999` (not found).

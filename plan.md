@@ -83,7 +83,7 @@ Real time: one Socket.IO gateway — lawyer room (requests, new bookings), booki
 - Firm sign-up with SRA look-up, consent records, email and SMS written to the log — P-01, S-11, S-14, S-15, S-17, A-17
 - Invite and accept invite (certificate upload to private storage), team page — P-04, P-05, P-06
 
-**Phase 2 — Firm onboarding and verification**
+**Phase 2 — Firm onboarding and verification** — done 3 Dec 2026
 
 - Onboarding wizard, firm profile, waiting-for-approval screen — P-02, P-03, P-09
 - Documents with expiry dates; legal documents with versions and re-acceptance — P-16, A-13

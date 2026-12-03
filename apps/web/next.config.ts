@@ -8,15 +8,15 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const isDev = process.env.NODE_ENV !== "production";
 
-/** Security headers on every page. Turnstile is the only outside source so far. */
+/** Security headers on every page. Outside sources: Turnstile and Stripe's card form. */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com https://js.stripe.com`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self'${isDev ? " ws:" : ""}`,
-  "frame-src https://challenges.cloudflare.com",
+  `connect-src 'self' https://api.stripe.com${isDev ? " ws:" : ""}`,
+  "frame-src https://challenges.cloudflare.com https://js.stripe.com https://hooks.stripe.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

@@ -122,26 +122,47 @@ model UserToken {
 }
 
 model Firm {
-  id              String     @id @default(uuid(7)) @db.Uuid
-  name            String
-  slug            String     @unique
-  sraNumber       String     @unique
-  status          FirmStatus @default(draft)
-  phone           String
+  id                    String     @id @default(uuid(7)) @db.Uuid
+  name                  String
+  slug                  String     @unique
+  sraNumber             String     @unique
+  status                FirmStatus @default(draft)
+  phone                 String
   /// What the SRA register said at the last look-up.
-  sraName         String
-  sraAuthorised   Boolean
-  sraData         Json
-  sraCheckedAt    DateTime
-  rejectionReason String?
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
+  sraName               String
+  sraAuthorised         Boolean
+  sraData               Json
+  sraCheckedAt          DateTime
+  rejectionReason       String?
+  suspendedReason       String?
+  about                 String?
+  website               String?
+  vatNote               String?
+  languages             String[]
+  logoFileId            String?    @db.Uuid
+  submittedAt           DateTime?
+  approvedAt            DateTime?
+  /// Admin confirmed the firm through the contact details on the SRA register (PRD 5.10).
+  registerConfirmedAt   DateTime?
+  registerConfirmedById String?    @db.Uuid
+  /// Stripe Connect (Express) account that receives client payments.
+  stripeAccountId       String?    @unique
+  payoutsReady          Boolean    @default(false)
+  /// Stripe customer and card used for the monthly fee invoice.
+  stripeCustomerId      String?    @unique
+  stripePaymentMethodId String?
+  cardBrand             String?
+  cardLast4             String?
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
 
   members   FirmMember[]
   lawyers   LawyerProfile[]
   invites   Invite[]
   documents Document[]
   files     StoredFile[]
+  offices   Office[]
+  areas     FirmArea[]
 
   @@index([status])
 }
@@ -188,6 +209,8 @@ model AreaOfLaw {
   id        String   @id @default(uuid(7)) @db.Uuid
   name      String   @unique
   slug      String   @unique
+  /// Opening text of the area's public page.
+  intro     String?
   /// Shows the "not for emergencies" tick before payment.
   crisis    Boolean  @default(false)
   /// Cannot be offered at all (personal injury: referral fee ban).
@@ -197,6 +220,38 @@ model AreaOfLaw {
   updatedAt DateTime @updatedAt
 
   lawyers LawyerArea[]
+  firms   FirmArea[]
+}
+
+model FirmArea {
+  firmId    String   @db.Uuid
+  areaId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  firm Firm      @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  area AreaOfLaw @relation(fields: [areaId], references: [id], onDelete: Restrict)
+
+  @@id([firmId, areaId])
+  @@index([areaId])
+}
+
+model Office {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  firmId    String   @db.Uuid
+  line1     String
+  line2     String?
+  town      String
+  postcode  String
+  /// Filled in from the postcode for the distance search.
+  lat       Float?
+  lng       Float?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  firm Firm @relation(fields: [firmId], references: [id], onDelete: Cascade)
+
+  @@index([firmId])
 }
 
 model LawyerArea {
@@ -253,15 +308,18 @@ model StoredFile {
 }
 
 model Document {
-  id        String         @id @default(uuid(7)) @db.Uuid
-  firmId    String         @db.Uuid
-  lawyerId  String?        @db.Uuid
-  type      DocumentType
-  fileId    String         @db.Uuid
-  expiresOn DateTime       @db.Date
-  status    DocumentStatus @default(pending)
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  id              String         @id @default(uuid(7)) @db.Uuid
+  firmId          String         @db.Uuid
+  lawyerId        String?        @db.Uuid
+  type            DocumentType
+  fileId          String         @db.Uuid
+  expiresOn       DateTime       @db.Date
+  status          DocumentStatus @default(pending)
+  rejectionReason String?
+  reviewedAt      DateTime?
+  reviewedById    String?        @db.Uuid
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
   firm   Firm           @relation(fields: [firmId], references: [id], onDelete: Cascade)
   lawyer LawyerProfile? @relation(fields: [lawyerId], references: [id], onDelete: Cascade)
@@ -321,4 +379,30 @@ model AuditLog {
   @@index([createdAt])
   @@index([firmId])
   @@index([actorId])
+}
+
+/// Terms, privacy, DPA and firm terms. Each change is a new version; old ones are kept.
+model LegalDocument {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  key           String
+  version       Int
+  title         String
+  body          String
+  publishedById String?  @db.Uuid
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([key, version])
+}
+
+/// Webhook events already handled, so a repeat is dropped.
+model WebhookEvent {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  provider  String
+  eventId   String
+  type      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([provider, eventId])
 }

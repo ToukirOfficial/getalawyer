@@ -39,6 +39,9 @@ export async function createTestApp(overrides: Partial<AppConfig> = {}): Promise
     mailFrom: "Get A Lawyer <no-reply@example.test>",
     sraApiKey: null,
     turnstileSecret: null,
+    stripeSecretKey: null,
+    stripePublishableKey: null,
+    stripeWebhookSecret: null,
     rateLimitEnabled: false,
     schedulerEnabled: false,
     ...overrides,
@@ -58,7 +61,17 @@ export async function createTestApp(overrides: Partial<AppConfig> = {}): Promise
     db.firm.deleteMany(),
     db.user.deleteMany(),
     db.areaOfLaw.deleteMany(),
+    db.legalDocument.deleteMany(),
+    db.webhookEvent.deleteMany(),
   ]);
+  await db.legalDocument.createMany({
+    data: (["terms", "privacy", "dpa", "firm_terms"] as const).map((key) => ({
+      key,
+      version: 1,
+      title: key,
+      body: `The ${key} document, version one, for tests.`,
+    })),
+  });
   await db.areaOfLaw.createMany({
     data: [
       { name: "Immigration", slug: "immigration" },
