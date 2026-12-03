@@ -28,6 +28,9 @@ import { SettingsService } from "./settings/settings.service.js";
 import { BookingsController } from "./bookings/bookings.controller.js";
 import { BookingsService } from "./bookings/bookings.service.js";
 import { ChangesService } from "./bookings/changes.service.js";
+import { DailyService } from "./video/daily.service.js";
+import { VideoController } from "./video/video.controller.js";
+import { VideoService } from "./video/video.service.js";
 import { BillingController } from "./billing/billing.controller.js";
 import { BillingService } from "./billing/billing.service.js";
 import { DocumentsController } from "./documents/documents.controller.js";
@@ -111,6 +114,7 @@ export class AppModule {
         AvailabilityController,
         DirectoryController,
         BookingsController,
+        VideoController,
       ],
       providers: [
         QueueService,
@@ -138,6 +142,8 @@ export class AppModule {
         DirectoryService,
         BookingsService,
         ChangesService,
+        DailyService,
+        VideoService,
         AdminBookingsService,
         DisputesService,
         // Order matters: rate limit, then login and role.

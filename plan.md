@@ -111,7 +111,7 @@ Real time: one Socket.IO gateway — lawyer room (requests, new bookings), booki
 - Report a problem; admin bookings with timeline, refunds, disputes, playbook — C-24, A-06, A-07, A-08, A-16
 - Reviews after `completed` — C-25
 
-**Phase 6 — Video calls**
+**Phase 6 — Video calls** — done 3 Dec 2026
 
 - Daily rooms, join tokens, join / leave webhooks on the timeline — S-09
 - Call room for client and lawyer: timer, 2-minute warning, controls, rejoin, auto-end — C-16, P-22

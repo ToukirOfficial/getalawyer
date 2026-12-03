@@ -8,14 +8,20 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const isDev = process.env.NODE_ENV !== "production";
 
-/** Security headers on every page. Outside sources: Turnstile and Stripe's card form. */
+/** Daily (video calls): its call code, signalling and media servers. */
+const daily = "https://*.daily.co https://*.dailywebrtc.com https://*.dailywebrtc.net";
+const dailySockets = "wss://*.daily.co wss://*.dailywebrtc.com wss://*.dailywebrtc.net";
+
+/** Security headers on every page. Outside sources: Turnstile, Stripe's card form and Daily. */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com https://js.stripe.com`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com https://js.stripe.com ${daily}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self' https://api.stripe.com${isDev ? " ws:" : ""}`,
+  `connect-src 'self' https://api.stripe.com ${daily} https://*.pluot.blue ${dailySockets}${isDev ? " ws:" : ""}`,
+  "worker-src 'self' blob:",
+  "media-src 'self' blob:",
   "frame-src https://challenges.cloudflare.com https://js.stripe.com https://hooks.stripe.com",
   "object-src 'none'",
   "base-uri 'self'",

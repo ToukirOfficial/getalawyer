@@ -34,6 +34,7 @@ import { PrismaService } from "../prisma/prisma.module.js";
 import { NOT_A_CLIENT_STATUSES } from "../rules/booking-status.js";
 import { decideCancel, freeUntil } from "../rules/cancellation.js";
 import { decideFee } from "../rules/fees.js";
+import { CALL_OPENS_MINUTES } from "../rules/video-call.js";
 import { addDays, fromLondon, toLondon } from "../rules/london-time.js";
 import { SettingsService } from "../settings/settings.service.js";
 import { StripeService } from "../stripe/stripe.service.js";
@@ -131,7 +132,11 @@ export function toDetail(booking: DetailRow): BookingDetailDto {
     cancelReason: booking.cancelReason,
     review: toReview(booking.review),
     canCancel: booking.status === "confirmed",
-    canMarkOutcome: booking.status === "confirmed" && booking.startsAt <= new Date(),
+    // A video call marks itself, from who joined the room.
+    canMarkOutcome:
+      booking.status === "confirmed" && booking.mode !== "video" && booking.startsAt <= new Date(),
+    clientJoinedAt: booking.clientJoinedAt?.toISOString() ?? null,
+    lawyerJoinedAt: booking.lawyerJoinedAt?.toISOString() ?? null,
     disputeOpen: booking.disputes.some((dispute) => dispute.status !== "resolved"),
   };
 }
@@ -665,6 +670,11 @@ export class BookingsService {
       canReschedule: live && now <= until && booking.serviceId !== null,
       cancelledBy: booking.cancelledBy,
       movedToToken: booking.rescheduledTo ? this.linkToken(booking.rescheduledTo.reference) : null,
+      callOpensAt:
+        booking.mode === "video" &&
+        (booking.status === "confirmed" || booking.status === "in_progress")
+          ? new Date(booking.startsAt.getTime() - CALL_OPENS_MINUTES * 60_000).toISOString()
+          : null,
       canReview: booking.status === "completed" && !booking.review,
       review: toReview(booking.review),
       reported: booking.disputes.length > 0,

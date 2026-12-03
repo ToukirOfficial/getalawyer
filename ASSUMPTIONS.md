@@ -152,7 +152,7 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 107.  Booking references look like `GAL-7K2M9QXH`: eight characters with no 0, O, 1, I or L, so they can be read out over the phone.
 108.  "Any lawyer" gives the slot to the free lawyer with the fewest bookings that day; the client sees who it is on the confirmation.
 109.  An in-person appointment is at the firm's first office.
-110.  The confirmation is a page, an email, a text and a calendar file (`.ics`). The email and text are written to the log and the admin message list until go-live. The video join link arrives with video calls (Phase 6); until then the page says it will appear there.
+110.  The confirmation is a page, an email, a text and a calendar file (`.ics`). The email and text are written to the log and the admin message list until go-live. For video calls the page shows the call room button.
 111.  A lawyer sees only their own bookings and My day; the owner and firm admins see the whole firm's. Fee details are shown to everyone who can open the booking.
 112.  The calendar is a day view and a week view with each day's bookings in time order, not an hour grid.
 113.  The website widget is a script tag that adds a "Book online" button opening the firm's booking page in a new tab. Nothing is embedded in a frame, so the payment page can never be shown inside another site.
@@ -178,6 +178,17 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 130. The playbook is a fixed page in the admin panel, not editable content.
 131. The demo client's booking is four days ahead so it can be moved or cancelled with a refund. The seed also adds a completed booking with a review per firm, one open dispute, and one of yesterday's bookings still waiting for its outcome.
 
+## Decided while building Phase 6
+
+132. No Daily test key was given, so locally video runs as a stand-in: the call room shows your own camera, the clock and the buttons, and a join is recorded when the page asks to join. A real key (`DAILY_API_KEY`) switches to real rooms with no code change. Both Daily variables are required in production, so the stand-in can never run live.
+133. With a key, who joined comes only from Daily, never from the browser: by signed webhook (`DAILY_WEBHOOK_SECRET`), or, when no webhook secret is set (a local machine cannot receive webhooks), by asking Daily who is in the room. Before any no-show is decided the API asks Daily once more, so a lost webhook never causes a wrong refund.
+134. One private room per booking, made the first time someone joins. It opens 10 minutes before the start and closes at the booked end; Daily puts everyone out at that time. Join keys are per person, last until the end time, and screen sharing, chat and recording are off.
+135. Only the client with the booking link and the booking's own lawyer can enter. Firm owners, firm admins and other lawyers of the firm cannot.
+136. The clock counts down to the booked end and never pauses or extends, even if someone joins late. Leaving and coming back is allowed until the end. A call that was in progress is marked completed at the end time, and the fee is earned.
+137. No-shows are decided by a job that runs every minute, using the admin's waiting time (10 minutes by default): lawyer missing or nobody there = the firm's no-show, full refund and no fee; client missing = the client's no-show, no refund. Firms cannot mark the outcome of a video booking, and the 48-hour automatic "attended" rule skips video.
+138. The wrong-browser warning shows inside in-app browsers (Facebook, Instagram, TikTok and similar) and in browsers without camera support. The camera and microphone test is on the call page and at `/device-check`; it runs on the device only.
+139. The seed makes the first firm's video booking start 8 minutes after seeding, so its room is open at once. Run `pnpm db:seed` again for a fresh one; the link stays the same.
+
 ## Demo logins (local only)
 
 Every login uses the password in `SEED_PASSWORD` in `.env` (default in `.env.example`).
@@ -192,6 +203,8 @@ Every login uses the password in `SEED_PASSWORD` in `.env` (default in `.env.exa
 | Client           | no login: Dana Client's booking link, below | —               |
 
 Demo client booking link (works with this machine's `JWT_SECRET`; `pnpm db:seed` prints it again): <http://localhost:8031/booking/hd3V0zIXVPkfmJ5Cb6Q0U6gLajI2lzXUabqolwYH9ew>
+
+Demo video call (client side; the lawyer is `lawyer@harbourfinch.example`, from My day): <http://localhost:8031/booking/reKnO2kongucTiMyjqNHoViK6EwsfXlc6UC6Stgz34k>
 
 Other firms: `owner@northgate.example`, `owner@calderfamily.example`. Waiting in the verification queue: `owner@riverside.example` (Riverside Immigration Law).
 

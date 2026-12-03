@@ -2,11 +2,12 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CircleCheck, UserX, X } from "lucide-react";
+import { ArrowLeft, CircleCheck, UserX, Video, X } from "lucide-react";
 import type { BookingDetailDto } from "@gal/shared";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { type AdminAction, ActionDialog } from "@/components/action-dialog";
+import { useMe } from "@/components/app-shell";
 import { BookingCards } from "@/components/booking-detail";
 import { ErrorState, LoadingBlock } from "@/components/states";
 import { BookingStatusBadge } from "@/components/status-badge";
@@ -16,6 +17,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
   const { id } = use(params);
   const state = useApi<BookingDetailDto>(`/portal/bookings/${id}`);
   const [action, setAction] = useState<AdminAction>();
+  const me = useMe();
   if (state.error) return <ErrorState error={state.error} onRetry={state.reload} />;
   if (!state.data) return <LoadingBlock rows={6} />;
   const booking = state.data;
@@ -74,6 +76,26 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
         <BookingStatusBadge status={booking.status} />
       </div>
 
+      {booking.mode === "video" && ["confirmed", "in_progress"].includes(booking.status) ? (
+        <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+          <div className="min-w-0">
+            <h2 className="font-sans text-base font-semibold">Video call</h2>
+            <p className="text-sm text-muted-foreground">
+              {me.lawyer?.id === booking.lawyer.id
+                ? "The room opens 10 minutes before the start. If you have not joined 10 minutes after it, the client is refunded in full."
+                : `Only ${booking.lawyer.name} can enter the room. If they have not joined 10 minutes after the start, the client is refunded in full.`}
+            </p>
+          </div>
+          {me.lawyer?.id === booking.lawyer.id ? (
+            <Link
+              href={`/portal/bookings/${id}/call`}
+              className={buttonVariants({ className: "h-11" })}
+            >
+              <Video aria-hidden /> Go to the call room
+            </Link>
+          ) : null}
+        </section>
+      ) : null}
       {booking.canMarkOutcome ? (
         <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
           <div className="min-w-0">

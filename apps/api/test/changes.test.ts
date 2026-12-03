@@ -33,7 +33,7 @@ let support: Browser;
 let lawyerId: string;
 let secondLawyerId: string;
 let slug: string;
-/** £60 paid video call with the first lawyer. */
+/** £60 paid call (phone unless a test asks for video) with the first lawyer. */
 let paidId: string;
 /** Free 15-minute phone call with the first lawyer. */
 let freeId: string;
@@ -62,7 +62,7 @@ const freeSlots = async (serviceId: string, forLawyer?: string): Promise<SlotDto
 
 const order = (serviceId: string, start: string, over: object = {}) => ({
   serviceId,
-  mode: "video",
+  mode: "phone",
   start,
   acceptTerms: true,
   ...person(),
@@ -134,7 +134,12 @@ beforeAll(async () => {
       .expect(201);
     return (response.body as { id: string }).id;
   };
-  paidId = await service({ name: "First consultation", priceType: "paid", pricePence: 6000 });
+  paidId = await service({
+    name: "First consultation",
+    priceType: "paid",
+    pricePence: 6000,
+    modes: ["video", "phone"],
+  });
   freeId = await service({
     name: "Free intro call",
     priceType: "free",

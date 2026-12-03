@@ -534,6 +534,8 @@ export interface ClientBookingDto {
   cancelledBy: string | null;
   /** The appointment was moved: the link to the new booking's page. */
   movedToToken: string | null;
+  /** Video appointments still to happen: when the room opens (10 minutes before the start). */
+  callOpensAt: string | null;
   canReview: boolean;
   review: ReviewDto | null;
   /** The client has reported a problem that is not yet resolved. */
@@ -589,6 +591,9 @@ export interface BookingDetailDto extends BookingRowDto {
   canMarkOutcome: boolean;
   /** A problem with this booking is with the platform team. */
   disputeOpen: boolean;
+  /** Video only: the first time each side was in the room. */
+  clientJoinedAt: string | null;
+  lawyerJoinedAt: string | null;
 }
 
 /** Today's appointments, soonest first (P-23). */
@@ -639,4 +644,32 @@ export interface DisputeDetailDto extends DisputeRowDto {
   resolution: string | null;
   client: { email: string; phone: string };
   notes: { id: string; at: string; author: string; body: string }[];
+}
+
+/** What the call room page needs: where we are in time and who is there. */
+export interface CallDto {
+  role: "client" | "lawyer";
+  status: BookingStatus;
+  /** early = the room is not open yet; open = join now; over = nothing to join. */
+  phase: "early" | "open" | "over";
+  serviceName: string;
+  /** The person on the other side. */
+  otherName: string;
+  opensAt: string;
+  startsAt: string;
+  endsAt: string;
+  /** The server's clock, so the countdown does not depend on the device's. */
+  now: string;
+  youJoined: boolean;
+  otherJoined: boolean;
+  /** A side still missing at this moment counts as a no-show. */
+  noShowAt: string;
+  /** No video service is connected (local only): the room shows your own camera. */
+  standIn: boolean;
+}
+
+export interface CallJoinDto {
+  /** Null in stand-in mode. */
+  url: string | null;
+  token: string | null;
 }

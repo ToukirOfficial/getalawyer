@@ -112,12 +112,14 @@ export class ChangesService implements OnModuleInit {
     bookingId: string,
     by: "client" | "firm",
     reason: string | null,
+    /** The lawyer never joined the video call: same money rules as the firm cancelling. */
+    noShow = false,
   ): Promise<void> {
     const booking = await this.db.booking.findUniqueOrThrow({
       where: { id: bookingId },
       include: { payment: true },
     });
-    const status = move(booking.status, "cancel");
+    const status = move(booking.status, noShow ? "firm_no_show" : "cancel");
     const { payment } = booking;
     const paidPence = payment ? payment.amountPence - payment.refundedPence : 0;
     const decision = decideCancel({
@@ -138,7 +140,11 @@ export class ChangesService implements OnModuleInit {
     await this.db.$transaction(async (tx) => {
       const claimed = await tx.booking.updateMany({
         where: { id: bookingId, status: booking.status },
-        data: { status, cancelledBy: by, cancelReason: reason, feeStatus: "void" },
+        data: {
+          status,
+          feeStatus: "void",
+          ...(noShow ? {} : { cancelledBy: by, cancelReason: reason }),
+        },
       });
       if (claimed.count === 0) {
         throw new ConflictException("This booking has just been changed. Please look again.");
@@ -162,7 +168,11 @@ export class ChangesService implements OnModuleInit {
             firmId: booking.firmId,
             amountPence: decision.refundPence,
             feeReversedPence: decision.feeBackPence,
-            reason: by === "firm" ? "The firm cancelled" : "The client cancelled in time",
+            reason: noShow
+              ? "The lawyer did not join the video call"
+              : by === "firm"
+                ? "The firm cancelled"
+                : "The client cancelled in time",
           },
         });
       }
@@ -170,8 +180,10 @@ export class ChangesService implements OnModuleInit {
         data: {
           bookingId,
           firmId: booking.firmId,
-          type: "cancelled",
-          note: `Cancelled by ${WHO[by]}: ${refundNote}${reason ? `. Reason: ${reason}` : ""}`,
+          type: noShow ? "firm_no_show" : "cancelled",
+          note: noShow
+            ? `The lawyer did not join the video call: ${refundNote}`
+            : `Cancelled by ${WHO[by]}: ${refundNote}${reason ? `. Reason: ${reason}` : ""}`,
         },
       });
     });
@@ -183,7 +195,22 @@ export class ChangesService implements OnModuleInit {
         feeOnly: decision.refundPence === 0 && decision.feeBackPence > 0,
       });
     }
-    await this.tellAboutCancel(bookingId, by, decision.refundPence, paidPence, reason);
+    await this.tellAboutCancel(bookingId, by, decision.refundPence, paidPence, reason, noShow);
+  }
+
+  /** PRD 5.7: the lawyer did not come to a video appointment. Full refund, no fee. */
+  async firmNoShow(bookingId: string): Promise<void> {
+    await this.cancel(bookingId, "firm", null, true);
+  }
+
+  /** PRD 5.7: only the client was missing. A paid booking is not refunded. */
+  async clientNoShow(bookingId: string): Promise<void> {
+    await this.finish(bookingId, "client_no_show", "The client did not join the video call");
+  }
+
+  /** A video call that started has reached its end time. */
+  async callEnded(bookingId: string): Promise<void> {
+    await this.finish(bookingId, "attended", "The video call reached its end time");
   }
 
   /**
@@ -223,6 +250,7 @@ export class ChangesService implements OnModuleInit {
     refundPence: number,
     paidPence: number,
     reason: string | null,
+    noShow = false,
   ): Promise<void> {
     const booking = await this.people(bookingId);
     const time = when(booking.startsAt);
@@ -235,13 +263,17 @@ export class ChangesService implements OnModuleInit {
     await this.notifications.email({
       to: booking.clientEmail,
       firmId: booking.firmId,
-      subject: `Your appointment with ${booking.firm.name} is cancelled (${booking.reference})`,
+      subject: noShow
+        ? `We are sorry: your lawyer did not join (${booking.reference})`
+        : `Your appointment with ${booking.firm.name} is cancelled (${booking.reference})`,
       text: [
         `Hi ${booking.clientName},`,
         "",
-        by === "firm"
-          ? `${booking.firm.name} has had to cancel your appointment on ${time} (UK time).`
-          : `Your appointment on ${time} (UK time) is cancelled.`,
+        noShow
+          ? `Your lawyer at ${booking.firm.name} did not join the video call on ${time} (UK time). We are sorry.`
+          : by === "firm"
+            ? `${booking.firm.name} has had to cancel your appointment on ${time} (UK time).`
+            : `Your appointment on ${time} (UK time) is cancelled.`,
         ...(by === "firm" && reason ? [`Their message: ${reason}`] : []),
         "",
         money,
@@ -255,16 +287,26 @@ export class ChangesService implements OnModuleInit {
     await this.notifications.sms({
       to: booking.clientPhone,
       firmId: booking.firmId,
-      text: `Get A Lawyer: your appointment with ${booking.firm.name} on ${time} is cancelled. Details: ${this.bookingUrl(booking.reference)}`,
+      text: noShow
+        ? `Get A Lawyer: your lawyer did not join the call on ${time}. ${refundPence > 0 ? "You are refunded in full. " : ""}Details: ${this.bookingUrl(booking.reference)}`
+        : `Get A Lawyer: your appointment with ${booking.firm.name} on ${time} is cancelled. Details: ${this.bookingUrl(booking.reference)}`,
     });
-    await this.tellFirm(booking, `Booking cancelled: ${booking.serviceName}, ${time}`, [
-      `${booking.clientName}'s appointment with ${booking.lawyer.member.user.name} on ${time} (UK time) was cancelled by ${WHO[by]}.`,
-      refundPence > 0
-        ? `${pounds(refundPence)} was refunded to the client.`
-        : paidPence > 0
-          ? "It was after your cut-off, so the client was not refunded."
-          : "Nothing had been paid.",
-    ]);
+    await this.tellFirm(
+      booking,
+      noShow
+        ? `Missed video call: ${booking.serviceName}, ${time}`
+        : `Booking cancelled: ${booking.serviceName}, ${time}`,
+      [
+        noShow
+          ? `${booking.lawyer.member.user.name} did not join the video call with ${booking.clientName} on ${time} (UK time), so it counts as a no-show by the firm.`
+          : `${booking.clientName}'s appointment with ${booking.lawyer.member.user.name} on ${time} (UK time) was cancelled by ${WHO[by]}.`,
+        refundPence > 0
+          ? `${pounds(refundPence)} was refunded to the client.`
+          : paidPence > 0
+            ? "It was after your cut-off, so the client was not refunded."
+            : "Nothing had been paid.",
+      ],
+    );
   }
 
   private people(bookingId: string) {
@@ -456,9 +498,14 @@ export class ChangesService implements OnModuleInit {
   async markOutcome(user: FirmUser, id: string, outcome: Outcome): Promise<BookingDetailDto> {
     const booking = await this.db.booking.findFirst({
       where: { ...this.bookings.scope(user), id },
-      select: { id: true, startsAt: true },
+      select: { id: true, startsAt: true, mode: true },
     });
     if (!booking) throw new NotFoundException("Booking not found");
+    if (booking.mode === "video") {
+      throw new ConflictException(
+        "A video call is marked by the system, from who joined the room.",
+      );
+    }
     if (booking.startsAt > new Date()) {
       throw new ConflictException("You can mark this once the appointment has started.");
     }
@@ -474,7 +521,10 @@ export class ChangesService implements OnModuleInit {
     // "Attended" is the two moves in_progress → completed made together.
     const status =
       outcome === "attended"
-        ? move(move(booking.status, "start"), "complete")
+        ? move(
+            booking.status === "in_progress" ? booking.status : move(booking.status, "start"),
+            "complete",
+          )
         : move(booking.status, "client_no_show");
     const paidPence = booking.payment
       ? booking.payment.amountPence - booking.payment.refundedPence
@@ -522,6 +572,7 @@ export class ChangesService implements OnModuleInit {
       where: {
         status: "confirmed",
         type: "scheduled",
+        mode: { not: "video" },
         endsAt: { lt: new Date(now.getTime() - outcomeHours * HOUR) },
       },
       select: { id: true },

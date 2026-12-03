@@ -680,6 +680,12 @@ model Booking {
   rescheduledFromId   String?       @unique @db.Uuid
   reminder24SentAt    DateTime?
   reminder1SentAt     DateTime?
+  /// The video room, made when the first person asks to join.
+  roomName            String?       @unique
+  roomUrl             String?
+  /// First time each side was in the room, as the video service reports it.
+  clientJoinedAt      DateTime?
+  lawyerJoinedAt      DateTime?
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 

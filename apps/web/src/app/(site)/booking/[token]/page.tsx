@@ -39,7 +39,7 @@ export default async function BookingPage({ params }: Props) {
   const ModeIcon = MODE_ICONS[booking.mode];
   const how =
     booking.mode === "video"
-      ? "The link to join appears on this page before your appointment. We also send it by email."
+      ? "On this page: the call room opens 10 minutes before your appointment."
       : booking.mode === "phone"
         ? `${booking.lawyerName} will call you on ${booking.clientPhone}.`
         : (booking.officeAddress ?? "At the firm's office.");
@@ -157,11 +157,35 @@ export default async function BookingPage({ params }: Props) {
         </dl>
       </section>
 
+      {booking.callOpensAt ? (
+        <section aria-label="Video call" className="grid gap-3 rounded-2xl border p-5">
+          <h2 className="font-sans text-base font-semibold">Your video call</h2>
+          <p className="text-sm text-muted-foreground">
+            The room opens at {formatTime(booking.callOpensAt)}, 10 minutes before the start. Use
+            the latest Safari on an iPhone or Chrome on Android or a computer.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link href={`/booking/${token}/call`} className={buttonVariants({ size: "touch" })}>
+              <Video aria-hidden /> Go to the call room
+            </Link>
+            <Link
+              href="/device-check"
+              className={buttonVariants({ variant: "outline", size: "touch" })}
+            >
+              Test camera and microphone
+            </Link>
+          </div>
+        </section>
+      ) : null}
+
       {confirmed ? (
         <div className="flex flex-wrap gap-3">
           <a
             href={`/api/public/bookings/${token}/calendar`}
-            className={buttonVariants({ size: "touch" })}
+            className={buttonVariants({
+              size: "touch",
+              variant: booking.callOpensAt ? "outline" : "default",
+            })}
           >
             <CalendarPlus aria-hidden /> Add to calendar
           </a>

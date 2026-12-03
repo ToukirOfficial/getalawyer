@@ -28,6 +28,10 @@ export interface AppConfig {
   stripeSecretKey: string | null;
   stripePublishableKey: string | null;
   stripeWebhookSecret: string | null;
+  /** Null = no video service: the call room runs as a local stand-in (never in production). */
+  dailyApiKey: string | null;
+  /** Null = Daily cannot call us (local): the API asks Daily who is in the room instead. */
+  dailyWebhookSecret: string | null;
   /** Off in tests: places are not looked up, so no test calls another service. */
   postcodeLookup: boolean;
   /** Off only in tests that are not about rate limits. */
@@ -70,6 +74,10 @@ export function loadConfig(): AppConfig {
     throw new Error("Use a Stripe test key (sk_test_…) outside production.");
   }
 
+  for (const name of ["DAILY_API_KEY", "DAILY_WEBHOOK_SECRET"]) {
+    if (isProduction && !optional(name)) throw new Error(`${name} is required.`);
+  }
+
   const localWeb = "http://localhost:8031";
   const storage = process.env.STORAGE_DIR?.trim() || "./storage";
   return {
@@ -97,6 +105,8 @@ export function loadConfig(): AppConfig {
     stripeSecretKey,
     stripePublishableKey: optional("STRIPE_PUBLISHABLE_KEY"),
     stripeWebhookSecret: optional("STRIPE_WEBHOOK_SECRET"),
+    dailyApiKey: optional("DAILY_API_KEY"),
+    dailyWebhookSecret: optional("DAILY_WEBHOOK_SECRET"),
     postcodeLookup: true,
     rateLimitEnabled: true,
     schedulerEnabled: true,

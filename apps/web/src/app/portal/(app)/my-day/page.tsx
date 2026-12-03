@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MapPin, Phone } from "lucide-react";
+import { MapPin, Phone, Video } from "lucide-react";
 import { type MyDayDto, SERVICE_MODE_LABELS } from "@gal/shared";
 import { formatLongDay, formatTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
@@ -95,6 +95,16 @@ export default function MyDayPage() {
                       >
                         <Phone aria-hidden /> Call {booking.clientPhone}
                       </a>
+                    ) : null}
+                    {booking.mode === "video" &&
+                    me.lawyer?.id === booking.lawyer.id &&
+                    ["confirmed", "in_progress"].includes(booking.status) ? (
+                      <Link
+                        href={`/portal/bookings/${booking.id}/call`}
+                        className={buttonVariants({ size: "touch" })}
+                      >
+                        <Video aria-hidden /> Call room
+                      </Link>
                     ) : null}
                     {booking.mode === "in_person" && booking.mapUrl ? (
                       <a

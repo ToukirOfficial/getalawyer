@@ -426,10 +426,13 @@ async function main(): Promise<void> {
       ],
     });
   }
-  const demoLink = await seedBookings(db, config.jwtSecret);
+  const links = await seedBookings(db, config.jwtSecret);
   await db.$disconnect();
   console.log(`Seeded ${FIRMS.length} firms. Every demo login uses the password in SEED_PASSWORD.`);
-  console.log(`Demo client booking link: ${config.publicUrl}/booking/${demoLink}`);
+  console.log(`Demo client booking link: ${config.publicUrl}/booking/${links.booking}`);
+  console.log(
+    `Demo video call (starts 8 minutes after seeding, room open now): ${config.publicUrl}/booking/${links.videoCall}`,
+  );
 }
 
 const CLIENTS = [
@@ -444,13 +447,16 @@ const CLIENTS = [
  * to show: two today, one tomorrow, one finished last week and one cancelled. Returns the
  * secret of the demo client's booking link.
  */
-async function seedBookings(db: PrismaClient, key: Uint8Array): Promise<string> {
+async function seedBookings(
+  db: PrismaClient,
+  key: Uint8Array,
+): Promise<{ booking: string; videoCall: string }> {
   const now = new Date();
   const today = toLondon(now).date;
   const at = (days: number, minute: number) =>
     new Date(fromLondon(addDays(today, days)).getTime() + minute * 60_000);
-  // Later today: the next quarter hour plus half an hour, and two hours after that.
-  const soon = new Date(Math.ceil(now.getTime() / 900_000) * 900_000 + 30 * 60_000);
+  // A video call whose room is already open (it opens 10 minutes before), to try the call room.
+  const soon = new Date(Math.ceil(now.getTime() / 60_000) * 60_000 + 8 * 60_000);
   const firms = await db.firm.findMany({
     where: { status: "approved" },
     orderBy: { sraNumber: "asc" },
@@ -613,7 +619,8 @@ async function seedBookings(db: PrismaClient, key: Uint8Array): Promise<string> 
       }
     }
   }
-  return linkToken(key, demoReference);
+  // The first booking seeded is the first firm's video call.
+  return { booking: linkToken(key, demoReference), videoCall: linkToken(key, "GAL-DEMO0001") };
 }
 
 main().catch((error: unknown) => {

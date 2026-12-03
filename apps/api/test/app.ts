@@ -43,6 +43,8 @@ export async function createTestApp(overrides: Partial<AppConfig> = {}): Promise
     stripeSecretKey: null,
     stripePublishableKey: null,
     stripeWebhookSecret: null,
+    dailyApiKey: null,
+    dailyWebhookSecret: null,
     postcodeLookup: false,
     rateLimitEnabled: false,
     schedulerEnabled: false,
