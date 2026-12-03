@@ -26,6 +26,10 @@ export interface NavItem {
 }
 
 const MeContext = createContext<MeDto | null>(null);
+const ReloadMeContext = createContext<() => void>(() => undefined);
+
+/** Loads the signed-in person again, after something changed the firm's status. */
+export const useReloadMe = (): (() => void) => useContext(ReloadMeContext);
 
 /** The signed-in person. Only used inside the portal and admin shells. */
 export function useMe(): MeDto {
@@ -128,68 +132,70 @@ export function AppShell({
 
   return (
     <MeContext.Provider value={me}>
-      <div className="flex min-h-dvh">
-        <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 border-r bg-sidebar p-4 lg:flex">
-          <div className="flex items-center justify-between">
-            <Brand href={`/${area}`} />
-            <ThemeToggle />
-          </div>
-          <div>
-            <p className="px-3 pb-2 text-xs font-medium text-muted-foreground">
-              {me.firm?.name ?? title}
-            </p>
-            <NavLinks items={items} />
-          </div>
-          <div className="mt-auto border-t pt-4">{account}</div>
-        </aside>
-
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur lg:hidden">
-            <Brand href={`/${area}`} />
-            <div className="flex items-center">
+      <ReloadMeContext.Provider value={reload}>
+        <div className="flex min-h-dvh">
+          <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 border-r bg-sidebar p-4 lg:flex">
+            <div className="flex items-center justify-between">
+              <Brand href={`/${area}`} />
               <ThemeToggle />
-              <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-                <SheetTrigger
-                  render={<Button variant="ghost" size="icon-lg" aria-label="Open menu" />}
-                >
-                  <Menu className="size-5" aria-hidden />
-                </SheetTrigger>
-                <SheetContent side="right" className="w-72 gap-6 p-4">
-                  <SheetHeader className="p-0">
-                    <SheetTitle>{me.firm?.name ?? title}</SheetTitle>
-                  </SheetHeader>
-                  <NavLinks items={items} onNavigate={() => setMenuOpen(false)} />
-                  <div className="mt-auto border-t pt-4">{account}</div>
-                </SheetContent>
-              </Sheet>
             </div>
-          </header>
-          <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:py-10">
-            {me.firm?.needsLegal && pathname !== "/portal/legal" ? (
-              <p
-                role="status"
-                className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn/40 bg-warn-soft px-4 py-3 text-sm"
-              >
-                <span>
-                  {me.role === "owner"
-                    ? "We have updated our firm terms. Please read and accept the new version."
-                    : "We have updated our firm terms. Your firm's owner needs to accept the new version."}
-                </span>
-                <Link
-                  href="/portal/legal"
-                  className="font-medium text-primary underline underline-offset-4"
-                >
-                  Read the new version
-                </Link>
+            <div>
+              <p className="px-3 pb-2 text-xs font-medium text-muted-foreground">
+                {me.firm?.name ?? title}
               </p>
-            ) : null}
-            {children}
-          </main>
-          <footer className="border-t px-4 py-4 sm:px-6">
-            <SafetyNote className="mx-auto max-w-5xl text-xs" />
-          </footer>
+              <NavLinks items={items} />
+            </div>
+            <div className="mt-auto border-t pt-4">{account}</div>
+          </aside>
+
+          <div className="flex min-w-0 flex-1 flex-col">
+            <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur lg:hidden">
+              <Brand href={`/${area}`} />
+              <div className="flex items-center">
+                <ThemeToggle />
+                <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+                  <SheetTrigger
+                    render={<Button variant="ghost" size="icon-lg" aria-label="Open menu" />}
+                  >
+                    <Menu className="size-5" aria-hidden />
+                  </SheetTrigger>
+                  <SheetContent side="right" className="w-72 gap-6 p-4">
+                    <SheetHeader className="p-0">
+                      <SheetTitle>{me.firm?.name ?? title}</SheetTitle>
+                    </SheetHeader>
+                    <NavLinks items={items} onNavigate={() => setMenuOpen(false)} />
+                    <div className="mt-auto border-t pt-4">{account}</div>
+                  </SheetContent>
+                </Sheet>
+              </div>
+            </header>
+            <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:py-10">
+              {me.firm?.needsLegal && pathname !== "/portal/legal" ? (
+                <p
+                  role="status"
+                  className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn/40 bg-warn-soft px-4 py-3 text-sm"
+                >
+                  <span>
+                    {me.role === "owner"
+                      ? "We have updated our firm terms. Please read and accept the new version."
+                      : "We have updated our firm terms. Your firm's owner needs to accept the new version."}
+                  </span>
+                  <Link
+                    href="/portal/legal"
+                    className="font-medium text-primary underline underline-offset-4"
+                  >
+                    Read the new version
+                  </Link>
+                </p>
+              ) : null}
+              {children}
+            </main>
+            <footer className="border-t px-4 py-4 sm:px-6">
+              <SafetyNote className="mx-auto max-w-5xl text-xs" />
+            </footer>
+          </div>
         </div>
-      </div>
+      </ReloadMeContext.Provider>
     </MeContext.Provider>
   );
 }

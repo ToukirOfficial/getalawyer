@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import {
   type FirmProfileDto,
@@ -12,7 +13,7 @@ import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { useFormAction } from "@/lib/use-form";
 import { cn } from "@/lib/utils";
-import { PageHeader, useMe } from "@/components/app-shell";
+import { PageHeader, useMe, useReloadMe } from "@/components/app-shell";
 import { CardPanel, PayoutsPanel } from "@/components/billing-panels";
 import { DocumentUploadForm } from "@/components/documents";
 import { FirmProfileForm, OfficesAreasForm } from "@/components/firm-forms";
@@ -66,6 +67,8 @@ function Wizard({
   reload: () => void;
 }) {
   const me = useMe();
+  const router = useRouter();
+  const reloadMe = useReloadMe();
   const isOwner = me.role === "owner";
   const [screen, setScreen] = useState(() =>
     new URLSearchParams(window.location.search).get("step") === "payouts" ? 3 : firstOpen(state),
@@ -78,8 +81,11 @@ function Wizard({
 
   async function send() {
     const ok = await submit.run(() => api("/portal/onboarding/submit", { method: "POST" }));
-    // A full load, so the menu picks up the firm's new status.
-    if (ok) window.location.assign("/portal/waiting");
+    if (ok) {
+      // So the menu picks up the firm's new status.
+      reloadMe();
+      router.replace("/portal/waiting");
+    }
   }
 
   return (
