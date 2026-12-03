@@ -1,0 +1,189 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import request from "supertest";
+import { AppModule } from "../src/app.module.js";
+import { setupApp } from "../src/app.setup.js";
+import { PasswordService } from "../src/auth/password.service.js";
+import type { AppConfig } from "../src/config.js";
+import { PrismaService } from "../src/prisma/prisma.module.js";
+import { testDatabaseUrl } from "./database.js";
+
+export const ORIGIN = "http://localhost:8031";
+export const PASSWORD = "correct horse battery";
+export type Browser = ReturnType<typeof request.agent>;
+
+export interface TestApp {
+  app: NestExpressApplication;
+  db: PrismaService;
+  browser: () => Browser;
+  close: () => Promise<void>;
+}
+
+export async function createTestApp(overrides: Partial<AppConfig> = {}): Promise<TestApp> {
+  const config: AppConfig = {
+    isProduction: false,
+    port: 0,
+    webOrigins: [ORIGIN],
+    publicUrl: ORIGIN,
+    databaseUrl: testDatabaseUrl(),
+    redisUrl: null,
+    jwtSecret: new TextEncoder().encode("test-secret-test-secret-test-secret-1234"),
+    accessTokenSeconds: 900,
+    refreshTokenDays: 30,
+    inviteDays: 7,
+    passwordResetMinutes: 60,
+    storageDir: mkdtempSync(path.join(tmpdir(), "gal-test-files-")),
+    mailFrom: "Get A Lawyer <no-reply@example.test>",
+    sraApiKey: null,
+    turnstileSecret: null,
+    rateLimitEnabled: false,
+    schedulerEnabled: false,
+    ...overrides,
+  };
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config), {
+    logger: false,
+    rawBody: true,
+  });
+  setupApp(app, config);
+  await app.init();
+  const db = app.get(PrismaService);
+  // Each test file starts from an empty database.
+  await db.$transaction([
+    db.auditLog.deleteMany(),
+    db.message.deleteMany(),
+    db.consent.deleteMany(),
+    db.firm.deleteMany(),
+    db.user.deleteMany(),
+    db.areaOfLaw.deleteMany(),
+  ]);
+  await db.areaOfLaw.createMany({
+    data: [
+      { name: "Immigration", slug: "immigration" },
+      { name: "Family", slug: "family", crisis: true },
+      { name: "Personal injury", slug: "personal-injury", blocked: true },
+    ],
+  });
+  return { app, db, browser: () => request.agent(app.getHttpServer()), close: () => app.close() };
+}
+
+let counter = 0;
+export function unique(prefix: string): string {
+  counter++;
+  return `${prefix}${counter}`;
+}
+
+export const PNG = Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  Buffer.alloc(32, 1),
+]);
+export const PDF = Buffer.from("%PDF-1.4\n%test\n%%EOF\n");
+
+export interface Firm {
+  owner: Browser;
+  firmId: string;
+  ownerEmail: string;
+}
+
+/** Signs a firm up through the API with one of the made-up SRA numbers (500001–500006). */
+export async function signUpFirm(t: TestApp, sraNumber: string): Promise<Firm> {
+  const owner = t.browser();
+  const ownerEmail = `${unique("owner")}@example.test`;
+  await owner
+    .post("/api/firms/signup")
+    .set("Origin", ORIGIN)
+    .send({
+      firmName: `Test Firm ${sraNumber}`,
+      sraNumber,
+      ownerName: "Olga Owner",
+      email: ownerEmail,
+      phone: "07700 900123",
+      password: PASSWORD,
+      acceptTerms: true,
+    })
+    .expect(201);
+  const me = await owner.get("/api/auth/me").expect(200);
+  return { owner, ownerEmail, firmId: (me.body as { firm: { id: string } }).firm.id };
+}
+
+/** The newest email to this address that carries a link matching the pattern. */
+export async function emailedToken(t: TestApp, to: string, pattern: RegExp): Promise<string> {
+  const messages = await t.db.message.findMany({ where: { to }, orderBy: { createdAt: "desc" } });
+  for (const message of messages) {
+    const match = message.body.match(pattern);
+    if (match?.[1]) return match[1];
+  }
+  throw new Error(`No matching email for ${to}`);
+}
+
+export interface Joined {
+  browser: Browser;
+  email: string;
+  memberId: string;
+}
+
+/** Invites a person and accepts the invite in a new browser. */
+export async function addMember(
+  t: TestApp,
+  firm: Firm,
+  role: "lawyer" | "firm_admin",
+): Promise<Joined> {
+  const email = `${unique(role)}@example.test`;
+  await firm.owner
+    .post("/api/portal/invites")
+    .set("Origin", ORIGIN)
+    .send({ name: "Pat Person", email, role })
+    .expect(204);
+  const token = await emailedToken(t, email, /\/portal\/invite\/([\w-]+)/);
+  const browser = t.browser();
+  const accept = browser
+    .post(`/api/invites/${token}`)
+    .set("Origin", ORIGIN)
+    .field("password", PASSWORD)
+    .field("acceptTerms", "true");
+  if (role === "lawyer") {
+    const area = await t.db.areaOfLaw.findFirstOrThrow({ where: { slug: "immigration" } });
+    accept
+      .field("regulator", "sra")
+      .field("regulatorNumber", "SRA123456")
+      .field("areaIds", JSON.stringify([area.id]))
+      .field("languages", JSON.stringify(["English"]))
+      .field("certificateExpiry", "2099-01-31")
+      .attach("photo", PNG, "photo.png")
+      .attach("certificate", PDF, "certificate.pdf");
+  }
+  await accept.expect(200);
+  const member = await t.db.firmMember.findFirstOrThrow({ where: { user: { email } } });
+  return { browser, email, memberId: member.id };
+}
+
+/** Platform staff are created directly: there is no sign-up for them. */
+export async function platformUser(t: TestApp, role: "admin" | "support"): Promise<Browser> {
+  const email = `${unique(role)}@example.test`;
+  await t.db.user.create({
+    data: {
+      email,
+      name: `Platform ${role}`,
+      passwordHash: await new PasswordService().hash(PASSWORD),
+      platformRole: role,
+    },
+  });
+  const browser = t.browser();
+  await browser
+    .post("/api/auth/login")
+    .set("Origin", ORIGIN)
+    .send({ email, password: PASSWORD })
+    .expect(200);
+  return browser;
+}
+
+export function cookies(response: request.Response): Record<string, string> {
+  const header = response.headers["set-cookie"] as unknown as string[] | undefined;
+  return Object.fromEntries((header ?? []).map((line) => [line.slice(0, line.indexOf("=")), line]));
+}
+
+export function cookieValue(line: string | undefined): string {
+  return line?.slice(line.indexOf("=") + 1, line.indexOf(";")) ?? "";
+}

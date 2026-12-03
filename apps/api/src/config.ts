@@ -1,0 +1,85 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+
+export const APP_CONFIG = Symbol("APP_CONFIG");
+
+export interface AppConfig {
+  isProduction: boolean;
+  port: number;
+  /** Browser origins allowed to call the API with cookies. */
+  webOrigins: string[];
+  /** Base URL used in links inside emails. */
+  publicUrl: string;
+  databaseUrl: string;
+  /** Null = run queue jobs inline (tests). */
+  redisUrl: string | null;
+  jwtSecret: Uint8Array;
+  accessTokenSeconds: number;
+  refreshTokenDays: number;
+  inviteDays: number;
+  passwordResetMinutes: number;
+  storageDir: string;
+  mailFrom: string;
+  /** Null = the SRA look-up answers from made-up firms (local and tests). */
+  sraApiKey: string | null;
+  /** Null = Turnstile not checked (tests only; refused in production). */
+  turnstileSecret: string | null;
+  /** Off only in tests that are not about rate limits. */
+  rateLimitEnabled: boolean;
+  /** Off in tests: no scheduled job is registered. */
+  schedulerEnabled: boolean;
+}
+
+export const repoRoot = path.resolve(import.meta.dirname, "../../..");
+
+/** Loads the repo-root .env if there is one. Real environment variables win. */
+export function loadRootEnv(): void {
+  const file = path.join(repoRoot, ".env");
+  if (existsSync(file)) process.loadEnvFile(file);
+}
+
+function required(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`${name} is not set. Copy .env.example to .env and fill it in.`);
+  return value;
+}
+
+function optional(name: string): string | null {
+  return process.env[name]?.trim() || null;
+}
+
+export function loadConfig(): AppConfig {
+  const isProduction = process.env.NODE_ENV === "production";
+  const secret = required("JWT_SECRET");
+  if (secret.length < 32) throw new Error("JWT_SECRET must be at least 32 characters long.");
+  const turnstileSecret = optional("TURNSTILE_SECRET_KEY");
+  if (isProduction && !turnstileSecret) throw new Error("TURNSTILE_SECRET_KEY is required.");
+
+  const localWeb = "http://localhost:8031";
+  const storage = process.env.STORAGE_DIR?.trim() || "./storage";
+  return {
+    isProduction,
+    port: Number(process.env.API_PORT ?? 8131),
+    webOrigins: (isProduction ? required("WEB_ORIGIN") : (process.env.WEB_ORIGIN ?? localWeb))
+      .split(",")
+      .map((origin) => origin.trim().replace(/\/$/, ""))
+      .filter(Boolean),
+    publicUrl: (isProduction
+      ? required("PUBLIC_URL")
+      : (process.env.PUBLIC_URL ?? localWeb)
+    ).replace(/\/$/, ""),
+    databaseUrl: required("DATABASE_URL"),
+    redisUrl: required("REDIS_URL"),
+    jwtSecret: new TextEncoder().encode(secret),
+    accessTokenSeconds: 15 * 60,
+    refreshTokenDays: 30,
+    inviteDays: 7,
+    passwordResetMinutes: 60,
+    storageDir: path.isAbsolute(storage) ? storage : path.resolve(repoRoot, storage),
+    mailFrom: process.env.MAIL_FROM?.trim() || "Get A Lawyer <hello@getalawyer.example>",
+    sraApiKey: optional("SRA_API_KEY"),
+    turnstileSecret,
+    rateLimitEnabled: true,
+    schedulerEnabled: true,
+  };
+}

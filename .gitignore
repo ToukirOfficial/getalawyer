@@ -1,0 +1,17 @@
+AGENTS.md
+.claude/
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+dist/
+.turbo/
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+coverage/
+storage/
+*.log
+.dev-logs/
+apps/api/src/generated/

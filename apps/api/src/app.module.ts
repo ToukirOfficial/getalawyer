@@ -1,0 +1,110 @@
+import {
+  type DynamicModule,
+  Global,
+  Module,
+  StandardSchemaValidationPipe,
+  UnprocessableEntityException,
+} from "@nestjs/common";
+import { APP_FILTER, APP_GUARD, APP_PIPE } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { TOO_MANY_TRIES } from "@gal/shared";
+import { AdminController } from "./admin/admin.controller.js";
+import { AuthController } from "./auth/auth.controller.js";
+import { AuthService } from "./auth/auth.service.js";
+import { PasswordService } from "./auth/password.service.js";
+import { ACCESS_COOKIE, TokenService } from "./auth/token.service.js";
+import { AuditService } from "./common/audit.service.js";
+import { AuthGuard } from "./common/auth.guard.js";
+import { TurnstileService } from "./common/turnstile.service.js";
+import { UploadErrorsFilter } from "./common/upload-errors.filter.js";
+import { APP_CONFIG, type AppConfig } from "./config.js";
+import { FilesController } from "./files/files.controller.js";
+import { FilesService } from "./files/files.service.js";
+import { FirmsController } from "./firms/firms.controller.js";
+import { FirmsService } from "./firms/firms.service.js";
+import { HealthController } from "./health/health.controller.js";
+import { MembersController } from "./members/members.controller.js";
+import { MembersService } from "./members/members.service.js";
+import { NotificationsService } from "./notifications/notifications.service.js";
+import { PrismaModule } from "./prisma/prisma.module.js";
+import { QueueService } from "./queue/queue.service.js";
+import { SraService } from "./sra/sra.service.js";
+
+@Global()
+@Module({})
+class ConfigModule {
+  static forRoot(config: AppConfig): DynamicModule {
+    return {
+      module: ConfigModule,
+      providers: [{ provide: APP_CONFIG, useValue: config }],
+      exports: [APP_CONFIG],
+    };
+  }
+}
+
+@Module({})
+export class AppModule {
+  static forRoot(config: AppConfig): DynamicModule {
+    const tokens = new TokenService(config);
+    return {
+      module: AppModule,
+      imports: [
+        ConfigModule.forRoot(config),
+        ThrottlerModule.forRoot({
+          // The general limit. Login, sign-up and password routes set tighter ones.
+          throttlers: [{ ttl: 60_000, limit: 300 }],
+          errorMessage: TOO_MANY_TRIES,
+          skipIf: () => !config.rateLimitEnabled,
+          // A logged-in person has their own count, so a firm sharing one office connection
+          // does not run into one limit. Anyone else is counted by address.
+          getTracker: async (req: { ip?: string; cookies?: Record<string, string> }) => {
+            const token = await tokens.verifyAccessToken(req.cookies?.[ACCESS_COOKIE]);
+            return token ? `user:${token.userId}` : (req.ip ?? "unknown");
+          },
+        }),
+        PrismaModule,
+      ],
+      controllers: [
+        HealthController,
+        AuthController,
+        FirmsController,
+        MembersController,
+        FilesController,
+        AdminController,
+      ],
+      providers: [
+        QueueService,
+        NotificationsService,
+        AuditService,
+        TurnstileService,
+        PasswordService,
+        TokenService,
+        AuthService,
+        SraService,
+        FilesService,
+        FirmsService,
+        MembersService,
+        // Order matters: rate limit, then login and role.
+        { provide: APP_FILTER, useClass: UploadErrorsFilter },
+        { provide: APP_GUARD, useClass: ThrottlerGuard },
+        { provide: APP_GUARD, useClass: AuthGuard },
+        {
+          provide: APP_PIPE,
+          useValue: new StandardSchemaValidationPipe({
+            // 422 with one message per field, so forms can show them in place.
+            exceptionFactory: (issues) =>
+              new UnprocessableEntityException({
+                message: "Some fields need fixing",
+                fields: issues.map((issue) => ({
+                  field: (issue.path ?? [])
+                    .map((part) => String(typeof part === "object" ? part.key : part))
+                    .join("."),
+                  message: issue.message,
+                })),
+              }),
+          }),
+        },
+      ],
+    };
+  }
+}

@@ -1,0 +1,118 @@
+# Assumptions — Get A Lawyer
+
+Decisions the PRD does not make. Each one is what the build will do unless changed. The five that affect money or contradict the PRD are also at the top of `plan.md` as open questions.
+
+## Scope and set-up
+
+1. **Web only.** No `mobile/` folder, no `/v1` prefix, no mobile tokens, no Android or iOS workflow. The lawyer app is the portal installed as a PWA. All endpoints are under `/api`.
+2. Local ports 8031 (web) and 8131 (API), database `getalawyernew_dev`, Redis db 11.
+3. `features.md` has no P-08; the count of 29 portal features is right, so nothing is missing.
+4. The UI design skill the project rules ask for is not installed on this Mac. Screens follow PRD section 10 and the shadcn/ui defaults instead.
+
+## Roles and logins
+
+5. Firm `admin` and platform `admin` are different things: firm roles live on `FirmMember`, platform roles on `User.platformRole`.
+6. An owner or firm admin can also be a lawyer (needed for sole practitioners): they get a lawyer profile, a certificate and an online switch like any lawyer.
+7. Firm admin can do everything the owner can except payouts, card on file, invoices, accepting legal documents, submitting the firm for review, changing roles and removing members.
+8. A lawyer sees only their own bookings, availability, documents and calendar.
+9. Platform support reads everything and works disputes (notes, status). It cannot approve, reject, suspend, refund, decide appeals, touch invoices or change settings.
+10. Read-only impersonation is open to both platform roles, lasts 30 minutes, rejects every request that is not a read, and is logged.
+11. One login page per app (`/portal/login`, `/admin/login`), one login endpoint. Access token 15 minutes, refresh token 30 days, rotating.
+
+## Clients
+
+12. No client table. Name, email and phone are stored on the booking; email is lower-cased and phone stored in +44 form for matching.
+13. The secure link is a random token; only its hash is stored. It works until 30 days after the booking ends.
+14. Deleting a client's data blanks the name, email, phone and summary on their bookings. Payment and fee rows stay.
+
+## Booking statuses
+
+15. Automatic refunds do not change the status to `refunded` (open question 3).
+16. Phone and in-person bookings stay `confirmed` until the firm marks the outcome or 48 hours pass. "Attended" makes the two moves `in_progress` → `completed` together.
+17. Video appointments: `in_progress` when both have joined. If someone is missing 10 minutes after the start time it becomes a no-show for that side (admin setting). If nobody joined it is `no_show_firm`, so the client is refunded.
+18. Reschedule creates a new booking linked to the old one, cancels the old one, and carries over the payment, source and fee decision.
+19. Removing a lawyer from the team is blocked until their future bookings are reassigned to another lawyer who delivers the same service.
+
+## Slots and double booking
+
+20. Slots start every 15 minutes.
+21. While a client is paying, the slot (or the talk-now lawyer) is held by a `Checkout` row for 10 minutes. The booking row is created only once the payment or card hold has succeeded.
+22. The double-booking constraint is a Postgres exclusion constraint added as SQL inside a Prisma migration, because Prisma cannot express it.
+23. The buffer between appointments is checked by the slot function and the per-lawyer lock, not by the constraint.
+24. Linked-calendar busy times are cached and refreshed every 10 minutes, and again at the moment of booking.
+
+## Fees and money
+
+25. New-client check ignores `cancelled`, `declined`, `expired` and `no_show_firm` (open question 1).
+26. Deposit services: the fee is a percentage of the full service price (open question 2). A deposit booking through the firm link counts as paid, so it carries the processing fee.
+27. A late cancellation by the client (no refund) earns no fee, as PRD 5.8.5 says cancelled bookings carry none. Any application fee already taken is returned to the firm.
+28. Appointments take the application fee at the moment of charge. If the fee later becomes void it is returned to the firm.
+29. The source is set from the route the checkout started on (`/f/…` or the widget = `firm_link`) and cannot change afterwards.
+30. A partial refund reverses the same share of our fee, rounded down to the penny.
+31. Invoices are numbered `GAL-YYYYMM-0001`. An invoice with nothing owed is not created.
+32. **VAT on our fees is not handled.** Invoices show the fee amounts with no VAT line. Confirm with the accountant before go-live.
+33. Price limits apply to the service price and to each talk-now block. A deposit must be more than zero and less than the price.
+
+## Talk now and video
+
+34. Presence lives in Redis. The open app sends a heartbeat over the socket; 15 minutes without one sets the lawyer offline.
+35. A talk-now request is created only after the card hold succeeds, and the lawyer turns `busy` at that moment.
+36. One Daily room per booking, created when the booking is confirmed (talk now) or 10 minutes before the start (appointment), deleted after the end. Recording is off.
+37. Who joined comes from Daily, never from the browser. Daily cannot reach a local machine, so locally the API asks Daily for room presence instead of waiting for the webhook.
+
+## Public site
+
+38. Location search uses the free postcodes.io look-up for office postcodes and for what the visitor types; only the postcode or town is sent. Distance is worked out in the database.
+39. "Map link" is a link to Google Maps, not an embedded map.
+40. Languages come from a fixed list in the shared package.
+41. Logos and lawyer photos are public images but are still served through the API.
+42. The widget is a script tag that adds a button and opens `/embed/{slug}` in a frame.
+43. Reviews show the client's first name and initial. There is no moderation tool in Stage 1.
+
+## Notifications and files
+
+44. Every email and SMS is a row in `Message` and a log line until go-live.
+45. Each member can switch off each email and push type, except talk-now request alerts for a lawyer who is online.
+46. Uploads: PDF, JPG or PNG, up to 10 MB, stored under a random name.
+47. Invoice PDFs are made in the queue with `pdfkit` and stored with the uploads.
+
+## Compliance
+
+48. The 03:00 job runs in UK time. Suspension from an expired document is lifted only when an admin approves the new document.
+49. Locally the SRA look-up answers from a small set of made-up firms.
+50. Personal injury is seeded as a blocked area: it cannot be picked on a firm, lawyer or service.
+
+## Seed data
+
+51. Seed: one platform admin, one support user, three approved made-up firms with their owners and lawyers, the four pilot areas plus Criminal (crisis flag) and personal injury (blocked). Services and hours are added to the seed in Phase 3, the client booking link in Phase 4. No real people.
+
+## Decided while building Phase 1
+
+52. Next.js 16.3.8 (the newest 16.3 patch), NestJS 12.6.3, Prisma 7.10.1.
+53. The API folders in `plan.md` ("modules") are registered in one `AppModule`, as in the other Stack A projects.
+54. No `openapi.json`: it is the contract for native apps, and there are none.
+55. An invite carries a role: **lawyer** (default) or **firm admin** (front desk). A front-desk person only sets a password; a lawyer also gives regulator, number, areas, languages, photo and certificate.
+56. An owner or firm admin adds their own lawyer details under Settings. Changing a member to "lawyer" needs those details first.
+57. A lawyer's photo is required. A new certificate or a changed regulator number puts the lawyer back to "waiting for check".
+58. A removed member is logged out at once and cannot log in. Their email cannot be invited again in Stage 1.
+59. The SRA look-up answers from seven made-up firms (SRA numbers 500001–500006 authorised, 500009 not authorised). The live SRA data API is connected with the compliance job in Phase 9.
+60. The message log stores the full text of every email, including reset and invite links, because until go-live that is the only way to read them. At go-live the links are masked in the log.
+61. A refresh token used twice within 10 seconds (two tabs) is refused without ending the login; used later, it ends the whole login.
+62. Firm-side role changes and removals are written to the audit log too, not only platform admin actions.
+63. Until legal documents get versions in Phase 2, consent is recorded against version `2026-12-03`.
+64. Colours: one deep teal for actions on a near-white page, with a matching dark mode. Buttons and inputs on forms are 44 px high for thumbs.
+
+## Demo logins (local only)
+
+Every login uses the password in `SEED_PASSWORD` in `.env` (default in `.env.example`).
+
+| Role             | Email                                               | Where           |
+| ---------------- | --------------------------------------------------- | --------------- |
+| Platform admin   | `admin@getalawyer.example`                          | `/admin/login`  |
+| Platform support | `support@getalawyer.example`                        | `/admin/login`  |
+| Firm owner       | `owner@harbourfinch.example`                        | `/portal/login` |
+| Firm admin       | `admin@harbourfinch.example`                        | `/portal/login` |
+| Lawyer           | `lawyer@harbourfinch.example`                       | `/portal/login` |
+| Client           | no login; the demo booking link is added in Phase 4 | —               |
+
+Other firms: `owner@northgate.example`, `owner@calderfamily.example`.

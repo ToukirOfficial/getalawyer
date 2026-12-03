@@ -1,0 +1,324 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Every table that holds a firm's data has `firmId`, and services always filter by the
+// signed-in member's firm. Money is integer pence, times are UTC.
+
+enum PlatformRole {
+  admin
+  support
+}
+
+enum FirmRole {
+  owner
+  admin
+  lawyer
+}
+
+enum UserStatus {
+  active
+  disabled
+}
+
+enum FirmStatus {
+  draft
+  pending
+  approved
+  rejected
+  suspended
+}
+
+enum LawyerStatus {
+  pending
+  approved
+  rejected
+  suspended
+}
+
+enum Regulator {
+  sra
+  bsb
+  cilex
+}
+
+enum DocumentType {
+  insurance
+  practising_certificate
+}
+
+enum DocumentStatus {
+  pending
+  approved
+  rejected
+  expired
+}
+
+enum MessageChannel {
+  email
+  sms
+}
+
+enum MessageStatus {
+  logged
+  sent
+  failed
+}
+
+model User {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  email        String        @unique
+  passwordHash String
+  name         String
+  phone        String?
+  status       UserStatus    @default(active)
+  platformRole PlatformRole?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  sessions Session[]
+  tokens   UserToken[]
+  member   FirmMember?
+}
+
+/// One row per refresh token. A family is one login; reusing an old token revokes the family.
+model Session {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @db.Uuid
+  familyId   String    @db.Uuid
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  replacedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+/// Password reset links. Only the hash of the token is stored.
+model UserToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Firm {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  name            String
+  slug            String     @unique
+  sraNumber       String     @unique
+  status          FirmStatus @default(draft)
+  phone           String
+  /// What the SRA register said at the last look-up.
+  sraName         String
+  sraAuthorised   Boolean
+  sraData         Json
+  sraCheckedAt    DateTime
+  rejectionReason String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  members   FirmMember[]
+  lawyers   LawyerProfile[]
+  invites   Invite[]
+  documents Document[]
+  files     StoredFile[]
+
+  @@index([status])
+}
+
+model FirmMember {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  firmId    String    @db.Uuid
+  userId    String    @unique @db.Uuid
+  role      FirmRole
+  removedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  firm   Firm           @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lawyer LawyerProfile?
+
+  @@index([firmId])
+}
+
+model LawyerProfile {
+  id              String       @id @default(uuid(7)) @db.Uuid
+  firmId          String       @db.Uuid
+  memberId        String       @unique @db.Uuid
+  regulator       Regulator
+  regulatorNumber String
+  languages       String[]
+  photoFileId     String?      @db.Uuid
+  status          LawyerStatus @default(pending)
+  rejectionReason String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  firm      Firm         @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  member    FirmMember   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  areas     LawyerArea[]
+  documents Document[]
+
+  @@index([firmId])
+  @@index([status])
+}
+
+model AreaOfLaw {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @unique
+  slug      String   @unique
+  /// Shows the "not for emergencies" tick before payment.
+  crisis    Boolean  @default(false)
+  /// Cannot be offered at all (personal injury: referral fee ban).
+  blocked   Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lawyers LawyerArea[]
+}
+
+model LawyerArea {
+  lawyerId  String   @db.Uuid
+  areaId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lawyer LawyerProfile @relation(fields: [lawyerId], references: [id], onDelete: Cascade)
+  area   AreaOfLaw     @relation(fields: [areaId], references: [id], onDelete: Restrict)
+
+  @@id([lawyerId, areaId])
+  @@index([areaId])
+}
+
+model Invite {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  firmId      String    @db.Uuid
+  name        String
+  email       String
+  role        FirmRole
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  cancelledAt DateTime?
+  invitedById String    @db.Uuid
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  firm Firm @relation(fields: [firmId], references: [id], onDelete: Cascade)
+
+  @@index([firmId])
+  @@index([email])
+}
+
+/// A file in the private storage folder. Downloads go through the API, which checks access.
+model StoredFile {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  firmId       String   @db.Uuid
+  storageName  String   @unique
+  originalName String
+  mime         String
+  size         Int
+  /// Logos and lawyer photos: anyone may see them. Everything else needs a login.
+  isPublic     Boolean  @default(false)
+  uploadedById String?  @db.Uuid
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  firm      Firm       @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  documents Document[]
+
+  @@index([firmId])
+}
+
+model Document {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  firmId    String         @db.Uuid
+  lawyerId  String?        @db.Uuid
+  type      DocumentType
+  fileId    String         @db.Uuid
+  expiresOn DateTime       @db.Date
+  status    DocumentStatus @default(pending)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  firm   Firm           @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  lawyer LawyerProfile? @relation(fields: [lawyerId], references: [id], onDelete: Cascade)
+  file   StoredFile     @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@index([firmId])
+  @@index([lawyerId])
+  @@index([expiresOn])
+}
+
+/// Who accepted which version of which terms, when and from where (PRD 5.12).
+model Consent {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  documentKey String
+  version     String
+  userId      String?  @db.Uuid
+  firmId      String?  @db.Uuid
+  email       String?
+  ip          String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+  @@index([firmId])
+}
+
+/// Every email and SMS. Until go-live nothing is really sent: this table and the log are it.
+model Message {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  channel   MessageChannel
+  to        String
+  subject   String?
+  body      String
+  status    MessageStatus  @default(logged)
+  firmId    String?        @db.Uuid
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([createdAt])
+  @@index([to])
+}
+
+/// Admin actions, approvals, suspensions and money changes: who, what, when. Ids only.
+model AuditLog {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  actorId   String?  @db.Uuid
+  actorRole String
+  action    String
+  entity    String
+  entityId  String?  @db.Uuid
+  firmId    String?  @db.Uuid
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+  @@index([firmId])
+  @@index([actorId])
+}
