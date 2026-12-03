@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, type LucideIcon, Menu } from "lucide-react";
+import { LogOut, type LucideIcon, Menu, Scale } from "lucide-react";
 import { type MeDto, type Role, ROLE_LABELS } from "@gal/shared";
 import { api } from "@/lib/api";
 import { initials } from "@/lib/format";
@@ -19,6 +19,8 @@ export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** The heading the link sits under in the menu. */
+  group: string;
   /** Who sees the link. The API still decides who may open the page's data. */
   roles: readonly Role[];
   /** Extra condition, for links that only matter in some states. */
@@ -43,28 +45,39 @@ function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
   const longest = items
     .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0];
+  const groups = [...new Set(items.map((item) => item.group))];
   return (
-    <nav className="grid gap-1" aria-label="Main">
-      {items.map((item) => {
-        const active = item === longest;
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
-              active
-                ? "bg-secondary text-secondary-foreground"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            <item.icon className="size-4.5 shrink-0" aria-hidden />
-            {item.label}
-          </Link>
-        );
-      })}
+    <nav className="grid gap-5" aria-label="Main">
+      {groups.map((group) => (
+        <div key={group} role="group" aria-label={group} className="grid gap-0.5">
+          <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">{group}</p>
+          {items
+            .filter((item) => item.group === group)
+            .map((item) => {
+              const active = item === longest;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onNavigate}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "relative flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+                    active
+                      ? "bg-card text-foreground shadow-sm ring-1 ring-border before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary"
+                      : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
+                  )}
+                >
+                  <item.icon
+                    className={cn("size-4.5 shrink-0", active ? "text-primary" : "")}
+                    aria-hidden
+                  />
+                  {item.label}
+                </Link>
+              );
+            })}
+        </div>
+      ))}
     </nav>
   );
 }
@@ -116,8 +129,8 @@ export function AppShell({
     router.replace(loginPath);
   };
   const account = (
-    <div className="flex items-center gap-3">
-      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">
+    <div className="flex items-center gap-3 rounded-xl bg-card p-2.5 shadow-sm ring-1 ring-border">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground">
         {initials(me.name)}
       </span>
       <div className="min-w-0 flex-1">
@@ -129,26 +142,36 @@ export function AppShell({
       </Button>
     </div>
   );
+  const workspace = (
+    <div className="flex items-center gap-3 rounded-xl bg-card p-2.5 shadow-sm ring-1 ring-border">
+      <Link
+        href={`/${area}`}
+        aria-label="Get A Lawyer, dashboard"
+        className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <Scale className="size-4.5" aria-hidden />
+      </Link>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold">{me.firm?.name ?? "Get A Lawyer"}</p>
+        <p className="truncate text-xs text-muted-foreground">{title}</p>
+      </div>
+      <ThemeToggle />
+    </div>
+  );
 
   return (
     <MeContext.Provider value={me}>
       <ReloadMeContext.Provider value={reload}>
-        <div className="flex min-h-dvh">
-          <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 border-r bg-sidebar p-4 lg:flex">
-            <div className="flex items-center justify-between">
-              <Brand href={`/${area}`} />
-              <ThemeToggle />
-            </div>
-            <div>
-              <p className="px-3 pb-2 text-xs font-medium text-muted-foreground">
-                {me.firm?.name ?? title}
-              </p>
+        <div className="flex min-h-dvh bg-canvas lg:p-3">
+          <aside className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-64 shrink-0 flex-col gap-5 pr-3 lg:flex">
+            {workspace}
+            <div className="-m-1 flex-1 overflow-y-auto p-1">
               <NavLinks items={items} />
             </div>
-            <div className="mt-auto border-t pt-4">{account}</div>
+            {account}
           </aside>
 
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-1 flex-col bg-background lg:rounded-2xl lg:shadow-sm lg:ring-1 lg:ring-border">
             <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur lg:hidden">
               <Brand href={`/${area}`} />
               <div className="flex items-center">
@@ -159,17 +182,17 @@ export function AppShell({
                   >
                     <Menu className="size-5" aria-hidden />
                   </SheetTrigger>
-                  <SheetContent side="right" className="w-72 gap-6 p-4">
+                  <SheetContent side="right" className="w-72 gap-5 overflow-y-auto bg-canvas p-4">
                     <SheetHeader className="p-0">
                       <SheetTitle>{me.firm?.name ?? title}</SheetTitle>
                     </SheetHeader>
                     <NavLinks items={items} onNavigate={() => setMenuOpen(false)} />
-                    <div className="mt-auto border-t pt-4">{account}</div>
+                    <div className="mt-auto">{account}</div>
                   </SheetContent>
                 </Sheet>
               </div>
             </header>
-            <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:py-10">
+            <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
               {me.firm?.needsLegal && pathname !== "/portal/legal" ? (
                 <p
                   role="status"
@@ -190,8 +213,8 @@ export function AppShell({
               ) : null}
               {children}
             </main>
-            <footer className="border-t px-4 py-4 sm:px-6">
-              <SafetyNote className="mx-auto max-w-5xl text-xs" />
+            <footer className="border-t px-4 py-4 sm:px-6 lg:px-8">
+              <SafetyNote className="mx-auto max-w-6xl text-xs" />
             </footer>
           </div>
         </div>
@@ -210,7 +233,7 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-3 border-b pb-5">
       <div className="min-w-0">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {children ? <p className="mt-1 text-sm text-muted-foreground">{children}</p> : null}

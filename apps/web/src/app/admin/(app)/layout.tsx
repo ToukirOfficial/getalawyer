@@ -15,20 +15,57 @@ import { PLATFORM_ROLES } from "@gal/shared";
 import { AppShell, type NavItem } from "@/components/app-shell";
 
 const NAV: NavItem[] = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard, roles: PLATFORM_ROLES },
+  {
+    href: "/admin",
+    group: "Overview",
+    label: "Dashboard",
+    icon: LayoutDashboard,
+    roles: PLATFORM_ROLES,
+  },
   {
     href: "/admin/verification",
+    group: "Checks",
     label: "Verification",
     icon: ClipboardCheck,
     roles: PLATFORM_ROLES,
   },
-  { href: "/admin/firms", label: "Firms", icon: Building2, roles: PLATFORM_ROLES },
-  { href: "/admin/lawyers", label: "Lawyers", icon: Scale, roles: PLATFORM_ROLES },
-  { href: "/admin/areas", label: "Areas of law", icon: Tags, roles: PLATFORM_ROLES },
-  { href: "/admin/legal", label: "Legal documents", icon: FileText, roles: PLATFORM_ROLES },
-  { href: "/admin/settings", label: "Settings", icon: SlidersHorizontal, roles: PLATFORM_ROLES },
-  { href: "/admin/messages", label: "Email and SMS log", icon: Mail, roles: PLATFORM_ROLES },
-  { href: "/admin/audit", label: "Audit log", icon: ScrollText, roles: PLATFORM_ROLES },
+  { href: "/admin/firms", group: "Checks", label: "Firms", icon: Building2, roles: PLATFORM_ROLES },
+  { href: "/admin/lawyers", group: "Checks", label: "Lawyers", icon: Scale, roles: PLATFORM_ROLES },
+  {
+    href: "/admin/areas",
+    group: "Content",
+    label: "Areas of law",
+    icon: Tags,
+    roles: PLATFORM_ROLES,
+  },
+  {
+    href: "/admin/legal",
+    group: "Content",
+    label: "Legal documents",
+    icon: FileText,
+    roles: PLATFORM_ROLES,
+  },
+  {
+    href: "/admin/settings",
+    group: "Platform",
+    label: "Settings",
+    icon: SlidersHorizontal,
+    roles: PLATFORM_ROLES,
+  },
+  {
+    href: "/admin/messages",
+    group: "Records",
+    label: "Email and SMS log",
+    icon: Mail,
+    roles: PLATFORM_ROLES,
+  },
+  {
+    href: "/admin/audit",
+    group: "Records",
+    label: "Audit log",
+    icon: ScrollText,
+    roles: PLATFORM_ROLES,
+  },
 ];
 
 export default function Layout({ children }: { children: React.ReactNode }) {

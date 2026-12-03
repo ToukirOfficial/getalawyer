@@ -451,3 +451,12 @@ export interface SlotDto {
   end: string;
   lawyerId: string;
 }
+
+/** The numbers at the top of the admin dashboard. */
+export interface AdminDashboardDto {
+  waiting: { firms: number; lawyers: number; documents: number };
+  firms: { approved: number; settingUp: number; suspended: number };
+  lawyers: { approved: number };
+  /** Emails and texts written in the last 24 hours. */
+  messagesToday: number;
+}

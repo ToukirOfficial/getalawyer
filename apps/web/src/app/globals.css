@@ -5,11 +5,12 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-canvas: var(--canvas);
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-display);
   --font-sans: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -52,6 +53,7 @@
 }
 
 :root {
+  --canvas: oklch(0.955 0.008 225);
   --background: oklch(0.985 0.004 230);
   --foreground: oklch(0.22 0.03 250);
   --card: oklch(1 0 0);
@@ -92,6 +94,7 @@
 }
 
 .dark {
+  --canvas: oklch(0.135 0.013 250);
   --background: oklch(0.17 0.015 250);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.215 0.018 250);
@@ -135,6 +138,10 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  h1,
+  h2 {
+    @apply font-heading;
   }
   html {
     @apply font-sans;

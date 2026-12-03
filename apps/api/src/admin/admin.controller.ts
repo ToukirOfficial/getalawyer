@@ -1,5 +1,6 @@
 import { Controller, Get, Inject, Query } from "@nestjs/common";
 import {
+  type AdminDashboardDto,
   type AuditLogDto,
   type AuditQuery,
   auditQuerySchema,
@@ -19,6 +20,42 @@ const PAGE_SIZE = 50;
 @Controller("admin")
 export class AdminController {
   constructor(@Inject(PrismaService) private readonly db: PrismaService) {}
+
+  @Get("dashboard")
+  async dashboard(): Promise<AdminDashboardDto> {
+    const submitted = { status: { notIn: ["draft" as const] } };
+    const [firms, waitingLawyers, approvedLawyers, documents, messagesToday] = await Promise.all([
+      this.db.firm.groupBy({ by: ["status"], _count: true }),
+      // The same rule as the verification queue: lawyers of firms not yet sent in do not count.
+      this.db.lawyerProfile.count({
+        where: { status: "pending", member: { removedAt: null }, firm: submitted },
+      }),
+      this.db.lawyerProfile.count({
+        where: { status: "approved", member: { removedAt: null } },
+      }),
+      this.db.document.count({
+        where: {
+          status: "pending",
+          OR: [
+            { lawyerId: null, firm: { status: "approved" } },
+            { lawyer: { status: "approved" } },
+          ],
+        },
+      }),
+      this.db.message.count({ where: { createdAt: { gt: new Date(Date.now() - 86_400_000) } } }),
+    ]);
+    const count = (status: string) => firms.find((row) => row.status === status)?._count ?? 0;
+    return {
+      waiting: { firms: count("pending"), lawyers: waitingLawyers, documents },
+      firms: {
+        approved: count("approved"),
+        settingUp: count("draft") + count("rejected"),
+        suspended: count("suspended"),
+      },
+      lawyers: { approved: approvedLawyers },
+      messagesToday,
+    };
+  }
 
   @Get("audit")
   async audit(@Query({ schema: auditQuerySchema }) q: AuditQuery): Promise<Page<AuditLogDto>> {

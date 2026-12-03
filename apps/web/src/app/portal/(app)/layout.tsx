@@ -17,9 +17,16 @@ import { FIRM_MANAGERS, FIRM_ROLES } from "@gal/shared";
 import { AppShell, type NavItem } from "@/components/app-shell";
 
 const NAV: NavItem[] = [
-  { href: "/portal", label: "Dashboard", icon: LayoutDashboard, roles: FIRM_ROLES },
+  {
+    href: "/portal",
+    group: "Overview",
+    label: "Dashboard",
+    icon: LayoutDashboard,
+    roles: FIRM_ROLES,
+  },
   {
     href: "/portal/onboarding",
+    group: "Overview",
     label: "Set-up",
     icon: ClipboardCheck,
     roles: FIRM_MANAGERS,
@@ -27,25 +34,57 @@ const NAV: NavItem[] = [
   },
   {
     href: "/portal/waiting",
+    group: "Overview",
     label: "Firm review",
     icon: ClipboardCheck,
     roles: FIRM_MANAGERS,
     when: (me) => me.firm?.status === "pending" || me.firm?.status === "suspended",
   },
-  { href: "/portal/firm", label: "Firm profile", icon: Building2, roles: FIRM_MANAGERS },
-  { href: "/portal/services", label: "Services", icon: Briefcase, roles: FIRM_MANAGERS },
+  {
+    href: "/portal/firm",
+    group: "Your firm",
+    label: "Firm profile",
+    icon: Building2,
+    roles: FIRM_MANAGERS,
+  },
+  {
+    href: "/portal/services",
+    group: "What you sell",
+    label: "Services",
+    icon: Briefcase,
+    roles: FIRM_MANAGERS,
+  },
   {
     href: "/portal/talk-now-prices",
+    group: "What you sell",
     label: "Prices and rules",
     icon: BadgePoundSterling,
     roles: FIRM_MANAGERS,
   },
-  { href: "/portal/availability", label: "Availability", icon: CalendarClock, roles: FIRM_ROLES },
-  { href: "/portal/team", label: "Team", icon: Users, roles: FIRM_MANAGERS },
-  { href: "/portal/documents", label: "Documents", icon: FileText, roles: FIRM_ROLES },
-  { href: "/portal/payouts", label: "Payouts", icon: Landmark, roles: ["owner"] },
-  { href: "/portal/billing", label: "Billing", icon: CreditCard, roles: ["owner"] },
-  { href: "/portal/settings", label: "Settings", icon: Settings, roles: FIRM_ROLES },
+  {
+    href: "/portal/availability",
+    group: "What you sell",
+    label: "Availability",
+    icon: CalendarClock,
+    roles: FIRM_ROLES,
+  },
+  { href: "/portal/team", group: "Your firm", label: "Team", icon: Users, roles: FIRM_MANAGERS },
+  {
+    href: "/portal/documents",
+    group: "Your firm",
+    label: "Documents",
+    icon: FileText,
+    roles: FIRM_ROLES,
+  },
+  { href: "/portal/payouts", group: "Money", label: "Payouts", icon: Landmark, roles: ["owner"] },
+  { href: "/portal/billing", group: "Money", label: "Billing", icon: CreditCard, roles: ["owner"] },
+  {
+    href: "/portal/settings",
+    group: "Account",
+    label: "Settings",
+    icon: Settings,
+    roles: FIRM_ROLES,
+  },
 ];
 
 export default function Layout({ children }: { children: React.ReactNode }) {

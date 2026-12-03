@@ -62,6 +62,7 @@ const READS: [string, Who[]][] = [
   ["/api/admin/firms", ["platform_admin", "support"]],
   ["/api/admin/lawyers", ["platform_admin", "support"]],
   ["/api/admin/areas", ["platform_admin", "support"]],
+  ["/api/admin/dashboard", ["platform_admin", "support"]],
   ["/api/admin/settings", ["platform_admin", "support"]],
   ["/api/portal/services", ["owner", "firm_admin"]],
   ["/api/portal/talk-now-prices", ["owner", "firm_admin"]],
