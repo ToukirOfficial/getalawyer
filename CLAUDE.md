@@ -30,7 +30,7 @@ Read this first, every session. Then read `prd.md` (what and why) and `features.
 | Monorepo | pnpm 10 workspaces + Turborepo, Node 24 | root |
 | Providers | Stripe Connect (Express), Daily (video), SRA data API, Google + Microsoft calendar, SMTP email, SMS provider, web push (VAPID), Sentry | behind adapters in `apps/api/src/providers` |
 
-The old repo `ToukirOfficial/getalawyer` uses the same stack and already has the talk-now flow, presence, timers, Stripe hold/capture, Daily video, PWA push, admin basics. When `features.md` marks a feature ♻, read the old code first and adapt it to the firm model.
+This is a fresh build. Don't copy code from any other repo.
 
 ## 4. Folder layout
 
