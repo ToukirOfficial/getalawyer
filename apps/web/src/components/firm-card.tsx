@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { buttonVariants } from "./ui/button";
 import { CalendarClock, MapPin, Star } from "lucide-react";
 import type { FirmCardDto, LawyerCardDto } from "@gal/shared";
 import { formatDayTime, formatPounds, initials } from "@/lib/format";
@@ -133,6 +134,14 @@ export function LawyerCard({ lawyer, showFirm }: { lawyer: LawyerCardDto; showFi
           </div>
         ) : null}
       </div>
+      {lawyer.online ? (
+        <Link
+          href={`/lawyers/${lawyer.id}/talk`}
+          className={buttonVariants({ className: "relative z-10 h-11 shrink-0" })}
+        >
+          Talk now
+        </Link>
+      ) : null}
     </li>
   );
 }

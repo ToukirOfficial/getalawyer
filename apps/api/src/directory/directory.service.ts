@@ -66,7 +66,7 @@ const cardSelect = {
 } satisfies Prisma.FirmSelect;
 type CardRow = Prisma.FirmGetPayload<{ select: typeof cardSelect }>;
 
-const lawyerSelect = {
+export const lawyerSelect = {
   id: true,
   photoFileId: true,
   languages: true,
@@ -82,7 +82,7 @@ const lawyerSelect = {
 } satisfies Prisma.LawyerProfileSelect;
 type LawyerRow = Prisma.LawyerProfileGetPayload<{ select: typeof lawyerSelect }>;
 
-const toLawyerCard = (lawyer: LawyerRow, online: Set<string>): LawyerCardDto => ({
+export const toLawyerCard = (lawyer: LawyerRow, online: Set<string>): LawyerCardDto => ({
   id: lawyer.id,
   name: lawyer.member.user.name,
   photoFileId: lawyer.photoFileId,

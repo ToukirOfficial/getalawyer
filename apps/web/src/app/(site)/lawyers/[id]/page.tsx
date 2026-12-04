@@ -53,8 +53,14 @@ export default async function LawyerPage({ params }: Props) {
             <span className="sr-only">(opens the regulator&apos;s register in a new tab)</span>
           </a>
           {lawyer.online ? (
-            <div>
+            <div className="flex flex-wrap items-center gap-3">
               <OnlineBadge />
+              <Link
+                href={`/lawyers/${lawyer.id}/talk`}
+                className={buttonVariants({ size: "touch" })}
+              >
+                Talk to {lawyer.name.split(" ")[0]} now
+              </Link>
             </div>
           ) : null}
         </div>

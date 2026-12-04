@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { FIRM_MANAGERS, FIRM_ROLES } from "@gal/shared";
 import { AppShell, type NavItem } from "@/components/app-shell";
+import { LawyerLive } from "@/components/lawyer-live";
 
 const NAV: NavItem[] = [
   {
@@ -109,6 +110,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <AppShell area="portal" title="Firm portal" nav={NAV}>
       {children}
+      <LawyerLive />
     </AppShell>
   );
 }

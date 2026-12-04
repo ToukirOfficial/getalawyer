@@ -30,6 +30,9 @@ export interface AppConfig {
   stripeWebhookSecret: string | null;
   /** Null = no video service: the call room runs as a local stand-in (never in production). */
   dailyApiKey: string | null;
+  /** Web push (VAPID). Without both keys, alerts with the app closed are off. */
+  vapidPublicKey: string | null;
+  vapidPrivateKey: string | null;
   /** Null = Daily cannot call us (local): the API asks Daily who is in the room instead. */
   dailyWebhookSecret: string | null;
   /** Off in tests: places are not looked up, so no test calls another service. */
@@ -107,6 +110,8 @@ export function loadConfig(): AppConfig {
     stripeWebhookSecret: optional("STRIPE_WEBHOOK_SECRET"),
     dailyApiKey: optional("DAILY_API_KEY"),
     dailyWebhookSecret: optional("DAILY_WEBHOOK_SECRET"),
+    vapidPublicKey: optional("VAPID_PUBLIC_KEY"),
+    vapidPrivateKey: optional("VAPID_PRIVATE_KEY"),
     postcodeLookup: true,
     rateLimitEnabled: true,
     schedulerEnabled: true,

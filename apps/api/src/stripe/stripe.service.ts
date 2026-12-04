@@ -122,6 +122,8 @@ export class StripeService {
     description: string;
     receiptEmail: string;
     metadata: Record<string, string>;
+    /** Talk now: the card is held now and charged only when the call starts (PRD 5.4.2). */
+    hold?: boolean;
   }): Promise<{ id: string; clientSecret: string | null }> {
     if (!this.client) {
       return { id: `pi_${STAND_IN}_${randomBytes(12).toString("hex")}`, clientSecret: null };
@@ -130,6 +132,7 @@ export class StripeService {
       amount: input.amountPence,
       currency: "gbp",
       automatic_payment_methods: { enabled: true },
+      ...(input.hold ? { capture_method: "manual" as const } : {}),
       ...(input.applicationFeePence > 0
         ? { application_fee_amount: input.applicationFeePence }
         : {}),
@@ -149,7 +152,22 @@ export class StripeService {
     return intent.status === "succeeded" ? intent.amount_received : 0;
   }
 
-  /** Drops a payment the client never finished. */
+  /** What is held on the card and not yet taken. The browser's word is never taken for it. */
+  async heldPence(paymentIntentId: string): Promise<number> {
+    if (!this.client) return paymentIntentId.startsWith(`pi_${STAND_IN}_`) ? Infinity : 0;
+    const intent = await this.client.paymentIntents.retrieve(paymentIntentId);
+    return intent.status === "requires_capture" ? intent.amount_capturable : 0;
+  }
+
+  /** Takes the held money: the call has started. Safe to ask twice. */
+  async capturePayment(paymentIntentId: string): Promise<void> {
+    if (!this.client) return;
+    const intent = await this.client.paymentIntents.retrieve(paymentIntentId);
+    if (intent.status === "succeeded") return;
+    await this.client.paymentIntents.capture(paymentIntentId);
+  }
+
+  /** Drops a payment the client never finished, or lets go of a card hold. */
   async cancelPayment(paymentIntentId: string): Promise<void> {
     if (!this.client) return;
     await this.client.paymentIntents.cancel(paymentIntentId);

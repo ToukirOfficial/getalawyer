@@ -148,10 +148,11 @@ model User {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
-  sessions     Session[]
-  tokens       UserToken[]
-  member       FirmMember?
-  disputeNotes DisputeNote[]
+  sessions          Session[]
+  pushSubscriptions PushSubscription[]
+  tokens            UserToken[]
+  member            FirmMember?
+  disputeNotes      DisputeNote[]
 }
 
 /// One row per refresh token. A family is one login; reusing an old token revokes the family.
@@ -596,7 +597,13 @@ model Setting {
 model Checkout {
   id                    String         @id @default(uuid(7)) @db.Uuid
   firmId                String         @db.Uuid
-  serviceId             String         @db.Uuid
+  /// Null for talk now, which has no service.
+  serviceId             String?        @db.Uuid
+  type                  BookingType    @default(scheduled)
+  /// Talk now: the 15, 30 or 60 minutes that were bought.
+  blockMinutes          Int?
+  /// Talk now: what the booking will be called, e.g. "Talk now: Family, 30 minutes".
+  serviceName           String?
   lawyerId              String         @db.Uuid
   mode                  ServiceMode
   startsAt              DateTime
@@ -630,7 +637,7 @@ model Checkout {
   updatedAt             DateTime       @updatedAt
 
   firm    Firm          @relation(fields: [firmId], references: [id], onDelete: Cascade)
-  service Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  service Service?      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
   lawyer  LawyerProfile @relation(fields: [lawyerId], references: [id], onDelete: Restrict)
 
   @@index([lawyerId, status, expiresAt])
@@ -686,6 +693,10 @@ model Booking {
   /// First time each side was in the room, as the video service reports it.
   clientJoinedAt      DateTime?
   lawyerJoinedAt      DateTime?
+  /// Talk now: the minutes bought, until when the lawyer can accept, and until when both must join.
+  blockMinutes        Int?
+  acceptBy            DateTime?
+  joinBy              DateTime?
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 
@@ -813,4 +824,19 @@ model DisputeNote {
   author  User    @relation(fields: [authorId], references: [id], onDelete: Restrict)
 
   @@index([disputeId, createdAt])
+}
+
+/// A browser or installed app that agreed to get push alerts for one person.
+model PushSubscription {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @db.Uuid
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

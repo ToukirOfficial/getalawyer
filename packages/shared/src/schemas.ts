@@ -467,6 +467,34 @@ export const checkoutSchema = z.object({
 });
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
 
+/** A client asking to talk to an online lawyer now (C-10). The card is held, not charged. */
+export const talkNowSchema = z.object({
+  minutes: z.union(TALK_NOW_MINUTES.map((minutes) => z.literal(minutes))),
+  areaId: z.uuid(),
+  name: z.string().trim().min(2, "Enter your full name").max(100),
+  email: emailSchema,
+  phone: phoneSchema,
+  summary: z.string().trim().min(10, "Say in a line or two what it is about").max(1000),
+  acceptTerms: z.literal(true, "Please accept the terms to continue"),
+  crisisAccepted: z.boolean().optional(),
+  ...honeypot,
+  ...turnstile,
+});
+export type TalkNowInput = z.infer<typeof talkNowSchema>;
+
+export const presenceSchema = z.object({ online: z.boolean() });
+export type PresenceInput = z.infer<typeof presenceSchema>;
+
+/** What a browser hands over when it agrees to get push alerts. */
+export const pushSubscriptionSchema = z.object({
+  endpoint: z.url({ protocol: /^https$/ }).max(1000),
+  keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(10).max(100) }),
+});
+export type PushSubscriptionInput = z.infer<typeof pushSubscriptionSchema>;
+
+export const pushEndpointSchema = z.object({ endpoint: z.url().max(1000) });
+export type PushEndpointInput = z.infer<typeof pushEndpointSchema>;
+
 export const bookingQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   lawyerId: z.uuid().optional(),

@@ -52,6 +52,7 @@ import {
 import type { Request } from "express";
 import { CurrentUser, type FirmUser, Public, Roles } from "../common/decorators.js";
 import { TurnstileService } from "../common/turnstile.service.js";
+import { TalkNowService } from "../talk-now/talk-now.service.js";
 import { BookingsService } from "./bookings.service.js";
 import { ChangesService } from "./changes.service.js";
 
@@ -63,6 +64,7 @@ export class BookingsController {
     @Inject(BookingsService) private readonly bookings: BookingsService,
     @Inject(ChangesService) private readonly changes: ChangesService,
     @Inject(TurnstileService) private readonly turnstile: TurnstileService,
+    @Inject(TalkNowService) private readonly talkNow: TalkNowService,
   ) {}
 
   /** Holds the slot and starts the payment. Clients have no account, so this is public. */
@@ -84,8 +86,9 @@ export class BookingsController {
   @Throttle({ default: { limit: 30, ttl: TEN_MINUTES } })
   @HttpCode(200)
   @Post("public/checkouts/:id/confirm")
-  confirm(@Param({ schema: idParamSchema }) p: IdParam): Promise<BookingTokenDto> {
-    return this.bookings.confirm(p.id);
+  async confirm(@Param({ schema: idParamSchema }) p: IdParam): Promise<BookingTokenDto> {
+    // A talk-now checkout becomes a request to the lawyer; anything else becomes a booking.
+    return (await this.talkNow.request(p.id)) ?? this.bookings.confirm(p.id);
   }
 
   /** The secret in the link is the client's key to this one booking. */

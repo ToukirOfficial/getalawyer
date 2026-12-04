@@ -31,6 +31,10 @@ import { ChangesService } from "./bookings/changes.service.js";
 import { DailyService } from "./video/daily.service.js";
 import { VideoController } from "./video/video.controller.js";
 import { VideoService } from "./video/video.service.js";
+import { PushService } from "./push/push.service.js";
+import { RealtimeService } from "./realtime/realtime.service.js";
+import { TalkNowController } from "./talk-now/talk-now.controller.js";
+import { TalkNowService } from "./talk-now/talk-now.service.js";
 import { BillingController } from "./billing/billing.controller.js";
 import { BillingService } from "./billing/billing.service.js";
 import { DocumentsController } from "./documents/documents.controller.js";
@@ -115,6 +119,7 @@ export class AppModule {
         DirectoryController,
         BookingsController,
         VideoController,
+        TalkNowController,
       ],
       providers: [
         QueueService,
@@ -144,6 +149,9 @@ export class AppModule {
         ChangesService,
         DailyService,
         VideoService,
+        PushService,
+        RealtimeService,
+        TalkNowService,
         AdminBookingsService,
         DisputesService,
         // Order matters: rate limit, then login and role.

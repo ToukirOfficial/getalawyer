@@ -113,6 +113,13 @@ export type PriceType = (typeof PRICE_TYPES)[number];
 /** Talk-now blocks a firm can sell (PRD 5.2). */
 export const TALK_NOW_MINUTES = [15, 30, 60] as const;
 export type TalkNowMinutes = (typeof TALK_NOW_MINUTES)[number];
+/** PRD 5.4: the lawyer has this long to answer, then both have this long to join. */
+export const TALK_NOW_ACCEPT_SECONDS = 60;
+export const TALK_NOW_JOIN_MINUTES = 3;
+/** PRD 5.3: this long with the app closed sets a lawyer offline. */
+export const PRESENCE_IDLE_MINUTES = 15;
+export const PRESENCE_STATUSES = ["online", "busy", "offline"] as const;
+export type PresenceStatus = (typeof PRESENCE_STATUSES)[number];
 
 export const WEEKDAYS = [
   "Monday",

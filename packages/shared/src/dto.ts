@@ -17,6 +17,7 @@ import type {
   ServiceMode,
   Settings,
   TalkNowMinutes,
+  PresenceStatus,
 } from "./enums.js";
 
 /** What every list endpoint returns. */
@@ -666,6 +667,49 @@ export interface CallDto {
   noShowAt: string;
   /** No video service is connected (local only): the room shows your own camera. */
   standIn: boolean;
+  type: BookingType;
+  /** Talk now: the lawyer can accept until then (status requested). */
+  acceptBy: string | null;
+  /** Talk now: both must be in the room by then, or it is a no-show with no charge. */
+  joinBy: string | null;
+  /** Talk now: the minutes bought. */
+  minutes: number | null;
+}
+
+/** What the talk-now steps need about one lawyer (C-10). */
+export interface TalkNowOptionsDto {
+  lawyer: LawyerCardDto;
+  /** False = no call can start now; `reason` says why. */
+  available: boolean;
+  reason: string | null;
+  blocks: { minutes: TalkNowMinutes; pricePence: number }[];
+  areas: { id: string; name: string; crisis: boolean }[];
+}
+
+/** The lawyer's online switch (P-19). */
+export interface PresenceDto {
+  status: PresenceStatus;
+  /** Why the switch cannot be turned on (PRD 5.3). Empty = it can. */
+  blockers: string[];
+}
+
+/** A talk-now request waiting for the lawyer's answer (P-20). */
+export interface IncomingRequestDto {
+  id: string;
+  clientName: string;
+  summary: string | null;
+  /** "Talk now: Immigration, 30 minutes". */
+  serviceName: string;
+  minutes: number;
+  pricePence: number;
+  isNewClient: boolean;
+  acceptBy: string;
+  now: string;
+}
+
+export interface PushStateDto {
+  /** Null = push alerts are not set up on this server. */
+  publicKey: string | null;
 }
 
 export interface CallJoinDto {

@@ -119,6 +119,10 @@ export class ChangesService implements OnModuleInit {
       where: { id: bookingId },
       include: { payment: true },
     });
+    // Talk now starts at once and holds the card instead of charging it: its own rules end it.
+    if (booking.type === "instant") {
+      throw new ConflictException("A talk-now call cannot be cancelled.");
+    }
     const status = move(booking.status, noShow ? "firm_no_show" : "cancel");
     const { payment } = booking;
     const paidPence = payment ? payment.amountPence - payment.refundedPence : 0;

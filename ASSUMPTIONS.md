@@ -57,7 +57,7 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 
 34. Presence lives in Redis. The open app sends a heartbeat over the socket; 15 minutes without one sets the lawyer offline.
 35. A talk-now request is created only after the card hold succeeds, and the lawyer turns `busy` at that moment.
-36. One Daily room per booking, created when the booking is confirmed (talk now) or 10 minutes before the start (appointment), deleted after the end. Recording is off.
+36. One Daily room per booking, created when the first person joins, deleted after the end. Recording is off.
 37. Who joined comes from Daily, never from the browser. Daily cannot reach a local machine, so locally the API asks Daily for room presence instead of waiting for the webhook.
 
 ## Public site
@@ -189,6 +189,21 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 138. The wrong-browser warning shows inside in-app browsers (Facebook, Instagram, TikTok and similar) and in browsers without camera support. The camera and microphone test is on the call page and at `/device-check`; it runs on the device only.
 139. The seed makes the first firm's video booking start 8 minutes after seeding, so its room is open at once. Run `pnpm db:seed` again for a fresh one; the link stays the same.
 
+## Decided while building Phase 7
+
+140. A lawyer can go online only when the firm is approved, the lawyer is approved, payouts are ready, the firm's insurance and the lawyer's practising certificate are approved and in date, and the firm has at least one talk-now price switched on. The switch lists every reason it is refused. Only lawyers have the switch.
+141. Presence is one Redis entry per lawyer who is online or busy. The open portal sends a heartbeat every minute (over the socket and by a plain request). 15 minutes without one means offline. A busy lawyer stays busy until the request or call ends, and cannot switch off meanwhile.
+142. A client picks the lawyer, a length, an area of law the lawyer covers and writes a summary (at least 10 characters). The crisis tick shows when that area has the crisis flag. The booking is called "Talk now: Area, N minutes".
+143. While a client is on the card screen the lawyer is kept for them for 10 minutes and still shows as online; a second client is told someone else is just starting a call. The request reaches the lawyer only after the card hold succeeds. If the lawyer went offline in the meantime the hold is released and the client is told there is no charge.
+144. A length is offered only if the lawyer is free for that long plus 5 minutes (the time to accept and join) before their next appointment. That time is kept in the calendar, so nobody can book over a call.
+145. The card hold is a Stripe payment with manual capture and the usual fee split. It is captured when both are in the room, and cancelled on decline, no answer, or either side not joining. If the capture or the release fails, the booking timeline says so for a person to check in Stripe.
+146. The 60-second and 3-minute limits run on the server as delayed queue jobs, with a sweep every minute behind them. A request also ends the moment its page is opened after the limit. The call's clock starts when both have joined, not when the lawyer accepts.
+147. A talk-now booking cannot be cancelled, moved or marked by the firm. Declined, expired and both no-shows cost nothing and owe no fee. Declined, expired and the lawyer's no-show do not make the person a returning client.
+148. Live updates use Socket.IO on the API's own server. A lawyer's socket is their login cookie; a client's is their booking link. Events carry no details: the page asks the API again. Every page also polls, so a blocked socket only makes it slower.
+149. Push alerts (talk-now requests, new and moved bookings) go to devices the lawyer switched on from the dashboard. Only the real browser push services are accepted as device addresses. `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` turn it on; this machine has its own local pair in `.env`.
+150. The portal installs as an app (web manifest, icons, service worker). The service worker only handles push alerts: no offline pages and nothing cached.
+151. The demo lawyer (Leo Finch) is free after seeding so he can go online; the open demo video call belongs to the firm's second lawyer, `amara@harbourfinch.example`. Nobody is online after seeding: log in as the lawyer and switch on.
+
 ## Demo logins (local only)
 
 Every login uses the password in `SEED_PASSWORD` in `.env` (default in `.env.example`).
@@ -204,7 +219,7 @@ Every login uses the password in `SEED_PASSWORD` in `.env` (default in `.env.exa
 
 Demo client booking link (works with this machine's `JWT_SECRET`; `pnpm db:seed` prints it again): <http://localhost:8031/booking/hd3V0zIXVPkfmJ5Cb6Q0U6gLajI2lzXUabqolwYH9ew>
 
-Demo video call (client side; the lawyer is `lawyer@harbourfinch.example`, from My day): <http://localhost:8031/booking/reKnO2kongucTiMyjqNHoViK6EwsfXlc6UC6Stgz34k>
+Demo video call (client side; the lawyer is `amara@harbourfinch.example`, from My day): <http://localhost:8031/booking/reKnO2kongucTiMyjqNHoViK6EwsfXlc6UC6Stgz34k>
 
 Other firms: `owner@northgate.example`, `owner@calderfamily.example`. Waiting in the verification queue: `owner@riverside.example` (Riverside Immigration Law).
 

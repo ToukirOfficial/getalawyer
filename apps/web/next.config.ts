@@ -22,6 +22,7 @@ const csp = [
   `connect-src 'self' https://api.stripe.com ${daily} https://*.pluot.blue ${dailySockets}${isDev ? " ws:" : ""}`,
   "worker-src 'self' blob:",
   "media-src 'self' blob:",
+  "manifest-src 'self'",
   "frame-src https://challenges.cloudflare.com https://js.stripe.com https://hooks.stripe.com",
   "object-src 'none'",
   "base-uri 'self'",
@@ -58,7 +59,11 @@ const nextConfig: NextConfig = {
   // The browser only ever talks to this site. /api/* is passed on to the NestJS API.
   async rewrites() {
     const api = (process.env.API_URL ?? "http://127.0.0.1:8131").replace(/\/$/, "");
-    return [{ source: "/api/:path*", destination: `${api}/api/:path*` }];
+    return [
+      { source: "/api/:path*", destination: `${api}/api/:path*` },
+      // Live updates (Socket.IO). In production nginx sends this straight to the API.
+      { source: "/socket.io", destination: `${api}/socket.io` },
+    ];
   },
 };
 

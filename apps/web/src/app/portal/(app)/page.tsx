@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { type FirmStatus, FIRM_MANAGERS, ROLE_LABELS } from "@gal/shared";
 import { PageHeader, useMe } from "@/components/app-shell";
+import { OnlineSwitch } from "@/components/lawyer-live";
 import { FirmStatusBadge, LawyerStatusBadge } from "@/components/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,6 +30,7 @@ export default function PortalHome() {
         {firm.name} · {ROLE_LABELS[me.role]}
       </PageHeader>
       <div className="grid gap-4 md:grid-cols-2">
+        {me.lawyer ? <OnlineSwitch /> : null}
         <Card>
           <CardHeader>
             <CardDescription>Firm</CardDescription>

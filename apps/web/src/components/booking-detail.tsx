@@ -29,6 +29,13 @@ export function Row({ label, children }: { label: string; children: React.ReactN
 
 const EVENTS: Record<string, string> = {
   booked: "Booked",
+  requested: "Asked to talk now",
+  accepted: "Lawyer accepted",
+  declined: "Lawyer declined",
+  expired: "Not answered in time",
+  paid: "Card charged",
+  payment_failed: "Payment needs attention",
+  hold_release_failed: "Card hold needs attention",
   cancelled: "Cancelled",
   rescheduled: "Moved to a new time",
   completed: "Attended",

@@ -15,6 +15,7 @@ export default async function ClientCallPage({ params }: { params: Promise<{ tok
   return (
     <div className="mx-auto max-w-2xl py-8 sm:py-12">
       <CallRoom
+        booking={token}
         base={`/public/bookings/${token}/call`}
         backHref={`/booking/${token}`}
         backLabel="Back to your booking"

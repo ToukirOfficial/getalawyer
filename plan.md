@@ -117,7 +117,7 @@ Real time: one Socket.IO gateway — lawyer room (requests, new bookings), booki
 - Call room for client and lawyer: timer, 2-minute warning, controls, rejoin, auto-end — C-16, P-22
 - Device check and wrong-browser warning — C-12, C-13
 
-**Phase 7 — Talk now**
+**Phase 7 — Talk now** — done 4 Dec 2026
 
 - Presence in Redis, online switch, Socket.IO — S-03, S-04, P-19
 - Installable PWA, web push, incoming-request screen — S-16, P-20, P-21

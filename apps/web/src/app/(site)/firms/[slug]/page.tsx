@@ -182,6 +182,21 @@ export default async function FirmPage({ params }: Props) {
               </li>
             ))}
           </ul>
+          {firm.online > 0 ? (
+            <div className="flex flex-wrap gap-3">
+              {firm.lawyers
+                .filter((lawyer) => lawyer.online)
+                .map((lawyer) => (
+                  <Link
+                    key={lawyer.id}
+                    href={`/lawyers/${lawyer.id}/talk`}
+                    className={buttonVariants({ size: "touch" })}
+                  >
+                    Talk to {lawyer.name} now
+                  </Link>
+                ))}
+            </div>
+          ) : null}
         </section>
       ) : null}
 

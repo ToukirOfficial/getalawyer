@@ -66,7 +66,7 @@ const dueNow = (service: PublicServiceDto): number =>
       : service.pricePence;
 
 /** A big, tappable choice. */
-function Choice({
+export function Choice({
   title,
   note,
   aside,
@@ -102,14 +102,17 @@ function Choice({
 }
 
 /** Stripe's own payment form. Card details go straight to Stripe and never touch our server. */
-function PayForm({
+export function PayForm({
   checkout,
   onPaid,
   onTaken,
+  hold,
 }: {
   checkout: CheckoutDto;
   onPaid: (token: string) => void;
   onTaken: (message: string) => void;
+  /** Talk now (C-14): the card is held and charged only when the call starts. */
+  hold?: boolean;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const stripeRef = useRef<{ stripe: Stripe; elements: StripeElements }>(null);
@@ -158,8 +161,12 @@ function PayForm({
       onPaid(done.token);
     } catch (e) {
       const error = asApiError(e);
-      if (error.status === 409 && error.message.includes("taken")) onTaken(error.message);
-      else throw e;
+      if (
+        error.status === 409 &&
+        (error.message.includes("taken") || error.message.includes("not been charged"))
+      ) {
+        onTaken(error.message);
+      } else throw e;
     }
   }
 
@@ -167,12 +174,14 @@ function PayForm({
     <div className="grid gap-4">
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         <Clock className="size-4 shrink-0" aria-hidden />
-        We are holding your time until {formatTime(checkout.expiresAt)}.
+        {hold
+          ? `The lawyer is kept for you until ${formatTime(checkout.expiresAt)}.`
+          : `We are holding your time until ${formatTime(checkout.expiresAt)}.`}
       </p>
       {standIn ? (
         <p className="rounded-lg border border-warn/40 bg-warn-soft px-3 py-2.5 text-sm">
           Stripe is not connected on this machine, so there is no card form. The button below marks
-          a test payment as made.
+          a test {hold ? "card hold" : "payment"} as made.
         </p>
       ) : !publishableKey ? (
         <FormError message="The Stripe publishable key is missing, so the payment form cannot load." />
@@ -187,12 +196,18 @@ function PayForm({
         onClick={() => form.run(pay)}
       >
         {form.busy
-          ? "Paying…"
-          : `Pay ${formatPounds(checkout.payPence)}${standIn ? " (test payment)" : ""}`}
+          ? hold
+            ? "Checking your card…"
+            : "Paying…"
+          : hold
+            ? `Hold ${formatPounds(checkout.payPence)} and ask the lawyer${standIn ? " (test)" : ""}`
+            : `Pay ${formatPounds(checkout.payPence)}${standIn ? " (test payment)" : ""}`}
       </Button>
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         <ShieldCheck className="size-4 shrink-0" aria-hidden />
-        Paid securely through Stripe, straight to the firm.
+        {hold
+          ? "You're not charged until the call starts. No call, no charge."
+          : "Paid securely through Stripe, straight to the firm."}
       </p>
     </div>
   );

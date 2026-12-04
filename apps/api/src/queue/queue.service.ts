@@ -43,6 +43,21 @@ export class QueueService implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
 
+  /**
+   * Runs a job once, after a wait: the talk-now timers (S-02). With no Redis (tests) nothing
+   * is scheduled; the every-minute sweeps and reads catch up instead.
+   */
+  async later(name: string, data: unknown, delayMs: number): Promise<void> {
+    if (!this.queue) return;
+    await this.queue.add(name, data, {
+      delay: delayMs,
+      attempts: 3,
+      backoff: { type: "exponential", delay: 5000 },
+      removeOnComplete: 1000,
+      removeOnFail: 5000,
+    });
+  }
+
   private readonly repeating = new Map<string, number>();
 
   /** Runs a registered job again and again. Nothing repeats in tests or with no Redis. */

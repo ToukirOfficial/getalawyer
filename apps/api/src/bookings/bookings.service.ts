@@ -31,6 +31,7 @@ import type { Prisma } from "../generated/prisma/client.js";
 import { LegalService } from "../legal/legal.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.module.js";
+import { PushService } from "../push/push.service.js";
 import { NOT_A_CLIENT_STATUSES } from "../rules/booking-status.js";
 import { decideCancel, freeUntil } from "../rules/cancellation.js";
 import { decideFee } from "../rules/fees.js";
@@ -131,7 +132,8 @@ export function toDetail(booking: DetailRow): BookingDetailDto {
     cancelledBy: booking.cancelledBy,
     cancelReason: booking.cancelReason,
     review: toReview(booking.review),
-    canCancel: booking.status === "confirmed",
+    // Talk now starts at once: there is nothing to cancel ahead of time.
+    canCancel: booking.status === "confirmed" && booking.type === "scheduled",
     // A video call marks itself, from who joined the room.
     canMarkOutcome:
       booking.status === "confirmed" && booking.mode !== "video" && booking.startsAt <= new Date(),
@@ -171,6 +173,7 @@ export class BookingsService {
     @Inject(LegalService) private readonly legal: LegalService,
     @Inject(StripeService) private readonly stripe: StripeService,
     @Inject(NotificationsService) private readonly notifications: NotificationsService,
+    @Inject(PushService) private readonly push: PushService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -412,7 +415,7 @@ export class BookingsService {
             source: checkout.source,
             startsAt: checkout.startsAt,
             endsAt: checkout.endsAt,
-            serviceName: checkout.service.name,
+            serviceName: checkout.service?.name ?? checkout.serviceName ?? "Appointment",
             officeAddress:
               checkout.mode === "in_person" && office
                 ? [office.line1, office.line2, office.town, office.postcode]
@@ -540,7 +543,9 @@ export class BookingsService {
       include: {
         firm: { select: { name: true, phone: true } },
         lawyer: {
-          select: { member: { select: { user: { select: { name: true, email: true } } } } },
+          select: {
+            member: { select: { user: { select: { id: true, name: true, email: true } } } },
+          },
         },
       },
     });
@@ -594,6 +599,14 @@ export class BookingsService {
       to: booking.clientPhone,
       firmId: booking.firmId,
       text: `Get A Lawyer: your appointment with ${booking.firm.name} is ${kind === "moved" ? "now" : "confirmed for"} ${when} (UK time). Details: ${url}`,
+    });
+    // P-21: the lawyer hears about it with the app closed.
+    await this.push.send({
+      userId: lawyer.id,
+      title: kind === "moved" ? "Booking moved" : "New booking",
+      body: `${booking.clientName}, ${booking.serviceName}, ${when}`,
+      url: `/portal/bookings/${booking.id}`,
+      tag: `booking-${booking.id}`,
     });
     const managers = await this.notifications.firmManagers(booking.firmId);
     await this.notifications.emailAll([lawyer.email, ...managers], {

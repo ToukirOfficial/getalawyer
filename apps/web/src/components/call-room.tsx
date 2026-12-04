@@ -4,11 +4,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { DailyCall, DailyParticipant } from "@daily-co/daily-js";
 import { Mic, MicOff, PhoneOff, SwitchCamera, Video, VideoOff } from "lucide-react";
-import { BOOKING_STATUS_LABELS, type CallDto, type CallJoinDto } from "@gal/shared";
+import {
+  BOOKING_STATUS_LABELS,
+  type CallDto,
+  type CallJoinDto,
+  type LawyerCardDto,
+} from "@gal/shared";
 import { api, asApiError } from "@/lib/api";
 import { formatTime } from "@/lib/format";
+import { useRealtime } from "@/lib/realtime";
+import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import { BrowserWarning, DeviceCheck } from "./device-check";
+import { LawyerCard } from "./firm-card";
 import { ErrorState, LoadingBlock } from "./states";
 import { Button, buttonVariants } from "./ui/button";
 
@@ -110,6 +118,49 @@ function RoundButton({
   );
 }
 
+/** C-15: the request was declined or ran out. No charge, and who else can talk now. */
+function NotAnswered({ state, backHref }: { state: CallDto; backHref: string }) {
+  const { data } = useApi<LawyerCardDto[]>("/public/talk-now/online");
+  return (
+    <div className="grid max-w-xl gap-5">
+      <header className="grid gap-2">
+        <h1 className="text-3xl font-bold tracking-tight">
+          {state.status === "declined"
+            ? `${state.otherName} cannot take your call right now`
+            : `${state.otherName} did not answer in time`}
+        </h1>
+        <p className="rounded-xl border border-ok/40 bg-ok-soft px-4 py-3 font-medium text-ok">
+          No charge. The hold on your card has been released.
+        </p>
+      </header>
+      {data && data.length > 0 ? (
+        <section aria-labelledby="others-heading" className="grid gap-3">
+          <h2 id="others-heading" className="text-xl font-semibold tracking-tight">
+            Other lawyers online now
+          </h2>
+          <ul className="grid gap-3">
+            {data.map((lawyer) => (
+              <LawyerCard key={lawyer.id} lawyer={lawyer} showFirm />
+            ))}
+          </ul>
+        </section>
+      ) : data ? (
+        <p className="text-muted-foreground">
+          Nobody else is online at the moment. You can book an appointment instead.
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-3">
+        <Link href="/find" className={buttonVariants({ size: "touch" })}>
+          Find a lawyer
+        </Link>
+        <Link href={backHref} className={buttonVariants({ variant: "outline", size: "touch" })}>
+          Your request
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 interface Live {
   /** Null in stand-in mode: there is no video service, only your own camera. */
   call: DailyCall | null;
@@ -125,7 +176,10 @@ export function CallRoom({
   base,
   backHref,
   backLabel,
+  booking,
 }: {
+  /** The client's booking link, so their page hears about changes at once. */
+  booking?: string;
   /** The call's API address: the client's link or the lawyer's booking. */
   base: string;
   backHref: string;
@@ -158,16 +212,20 @@ export function CallRoom({
     }
   }, [base]);
 
+  useRealtime(() => void load(), { booking });
+  // While waiting for an answer the page asks more often: every second counts.
+  const pollMs = state?.status === "requested" ? 2000 : POLL_MS;
+
   useEffect(() => {
     const first = window.setTimeout(() => void load(), 0);
-    const poll = window.setInterval(() => void load(), POLL_MS);
+    const poll = window.setInterval(() => void load(), pollMs);
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
     return () => {
       window.clearTimeout(first);
       window.clearInterval(poll);
       window.clearInterval(tick);
     };
-  }, [load]);
+  }, [load, pollMs]);
 
   const hangUp = useCallback(
     async (tell: boolean) => {
@@ -189,7 +247,10 @@ export function CallRoom({
 
   const serverNow = now + offset;
   const secondsLeft = state ? (new Date(state.endsAt).getTime() - serverNow) / 1000 : Infinity;
-  const over = state?.phase === "over" || secondsLeft <= 0;
+  /** Talk now: the clock only runs once both have joined and the call has started. */
+  const notStarted = state?.type === "instant" && state.status !== "in_progress";
+  const waitingForAnswer = state?.status === "requested";
+  const over = !waitingForAnswer && (state?.phase === "over" || secondsLeft <= 0);
 
   // The end time, a no-show or a cancellation closes the room on this device too.
   useEffect(() => {
@@ -199,10 +260,11 @@ export function CallRoom({
   }, [over, live, hangUp]);
 
   useEffect(() => {
-    if (!live || warned.current || secondsLeft > WARNING_SECONDS || secondsLeft <= 0) return;
+    if (!live || notStarted || warned.current) return;
+    if (secondsLeft > WARNING_SECONDS || secondsLeft <= 0) return;
     warned.current = true;
     beep();
-  }, [live, secondsLeft]);
+  }, [live, notStarted, secondsLeft]);
 
   async function join() {
     setJoining(true);
@@ -302,8 +364,8 @@ export function CallRoom({
         : null
       : playable(me, "video");
     const theirPicture = playable(them, "video");
-    const started = serverNow >= new Date(state.startsAt).getTime();
-    const warning = secondsLeft <= WARNING_SECONDS;
+    const started = !notStarted && serverNow >= new Date(state.startsAt).getTime();
+    const warning = !notStarted && secondsLeft <= WARNING_SECONDS;
     return (
       <div className="fixed inset-0 z-50 flex flex-col bg-neutral-950 text-white">
         <header className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -321,7 +383,9 @@ export function CallRoom({
           >
             {started
               ? clock(secondsLeft)
-              : `Starts in ${clock((new Date(state.startsAt).getTime() - serverNow) / 1000)}`}
+              : notStarted
+                ? `${state.minutes ?? ""} min, not started`
+                : `Starts in ${clock((new Date(state.startsAt).getTime() - serverNow) / 1000)}`}
           </div>
         </header>
 
@@ -350,9 +414,11 @@ export function CallRoom({
                     ? `${other} would appear here. Your own camera, the clock and the buttons work as in a real call.`
                     : them
                       ? "You can still hear each other."
-                      : state.role === "client"
-                        ? `If they have not joined by ${formatTime(state.noShowAt)}, you are refunded in full.`
-                        : `If they have not joined by ${formatTime(state.noShowAt)}, it counts as the client not coming.`}
+                      : state.type === "instant"
+                        ? `The clock starts when you are both here. If they have not joined by ${formatTime(state.noShowAt)}, the call is closed and nothing is charged.`
+                        : state.role === "client"
+                          ? `If they have not joined by ${formatTime(state.noShowAt)}, you are refunded in full.`
+                          : `If they have not joined by ${formatTime(state.noShowAt)}, it counts as the client not coming.`}
                 </p>
               </div>
             </div>
@@ -409,6 +475,48 @@ export function CallRoom({
     );
   }
 
+  if (waitingForAnswer && state.acceptBy) {
+    const seconds = Math.max(0, Math.ceil((new Date(state.acceptBy).getTime() - serverNow) / 1000));
+    return (
+      <div className="grid max-w-xl gap-5">
+        <header className="grid gap-2">
+          <h1 className="text-3xl font-bold tracking-tight">
+            {state.role === "client" ? `Asking ${other}…` : `${other} is waiting for your answer`}
+          </h1>
+          <p className="text-muted-foreground">
+            {state.role === "client"
+              ? `${other} has 60 seconds to answer. Stay on this page: it moves on by itself.`
+              : "Answer from the request card."}
+          </p>
+        </header>
+        <p
+          role="timer"
+          aria-live="off"
+          className="grid size-36 place-items-center rounded-full border-4 border-primary text-5xl font-bold tabular-nums"
+        >
+          {seconds}
+        </p>
+        <p className="rounded-xl bg-secondary px-4 py-3 text-sm">
+          <strong>You&apos;re not charged until the call starts.</strong> If there is no answer, the
+          hold on your card is released and you can pick another lawyer.
+        </p>
+        <BrowserWarning />
+      </div>
+    );
+  }
+
+  if (state.status === "declined" || state.status === "expired") {
+    return state.role === "client" ? (
+      <NotAnswered state={state} backHref={backHref} />
+    ) : (
+      <div className="grid max-w-xl gap-4">
+        <h1 className="text-3xl font-bold tracking-tight">This request has ended</h1>
+        <p className="text-muted-foreground">The client was not charged.</p>
+        {back}
+      </div>
+    );
+  }
+
   if (over) {
     const ended = state.status === "completed" || state.status === "in_progress";
     return (
@@ -422,13 +530,21 @@ export function CallRoom({
               ? "Thank you. You can leave a review or report a problem from your booking page."
               : "The booking is marked completed."
             : state.status === "no_show_firm"
-              ? state.role === "client"
-                ? "The lawyer did not join, so you are refunded in full. We are sorry."
-                : "You did not join within the waiting time, so the client was refunded."
-              : state.status === "no_show_client"
+              ? state.type === "instant"
                 ? state.role === "client"
-                  ? "You did not join within the waiting time, so the appointment was closed."
-                  : "The client did not join within the waiting time."
+                  ? "The lawyer did not join in time. You have not been charged. We are sorry."
+                  : "You did not join within 3 minutes, so the call was closed. The client was not charged."
+                : state.role === "client"
+                  ? "The lawyer did not join, so you are refunded in full. We are sorry."
+                  : "You did not join within the waiting time, so the client was refunded."
+              : state.status === "no_show_client"
+                ? state.type === "instant"
+                  ? state.role === "client"
+                    ? "You did not join within 3 minutes, so the call was closed. You have not been charged."
+                    : "The client did not join within 3 minutes. Nothing is charged and you are free for the next call."
+                  : state.role === "client"
+                    ? "You did not join within the waiting time, so the appointment was closed."
+                    : "The client did not join within the waiting time."
                 : `This booking is ${BOOKING_STATUS_LABELS[state.status].toLowerCase()}.`}
         </p>
         {back}
@@ -440,10 +556,15 @@ export function CallRoom({
   return (
     <div className="grid max-w-xl gap-5">
       <header className="grid gap-2">
-        <h1 className="text-3xl font-bold tracking-tight">Video call with {other}</h1>
+        <h1 className="text-3xl font-bold tracking-tight">
+          {notStarted && state.role === "client"
+            ? `${other} accepted. Join now`
+            : `Video call with ${other}`}
+        </h1>
         <p className="text-muted-foreground">
-          {state.serviceName}, {formatTime(state.startsAt)} to {formatTime(state.endsAt)} UK time.
-          The call ends by itself at {formatTime(state.endsAt)}.
+          {notStarted
+            ? `${state.serviceName}. Join by ${formatTime(state.noShowAt)}: the ${state.minutes ?? ""} minutes start when you are both in the call${state.role === "client" ? ", and only then is your card charged" : ""}.`
+            : `${state.serviceName}, ${formatTime(state.startsAt)} to ${formatTime(state.endsAt)} UK time. The call ends by itself at ${formatTime(state.endsAt)}.`}
         </p>
       </header>
       <BrowserWarning />

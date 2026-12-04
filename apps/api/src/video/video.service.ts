@@ -15,6 +15,7 @@ import { PrismaService } from "../prisma/prisma.module.js";
 import { QueueService } from "../queue/queue.service.js";
 import { CALL_OPENS_MINUTES, callPhase, decideNoShow } from "../rules/video-call.js";
 import { SettingsService } from "../settings/settings.service.js";
+import { TalkNowService } from "../talk-now/talk-now.service.js";
 import { DailyService } from "./daily.service.js";
 
 type Who = "client" | "lawyer";
@@ -38,6 +39,7 @@ export class VideoService implements OnModuleInit {
     @Inject(SettingsService) private readonly settings: SettingsService,
     @Inject(DailyService) private readonly daily: DailyService,
     @Inject(QueueService) private readonly queue: QueueService,
+    @Inject(TalkNowService) private readonly talkNow: TalkNowService,
   ) {}
 
   onModuleInit(): void {
@@ -68,7 +70,13 @@ export class VideoService implements OnModuleInit {
   // ── What the page shows ───────────────────────────────────────────────────────────────────
 
   private async state(found: Booking, role: Who): Promise<CallDto> {
-    const booking = await this.sync(found);
+    // A request nobody answered ends the moment someone looks, not only when the timer runs.
+    if (found.status === "requested") await this.talkNow.expire(found.id);
+    const booking = await this.sync(
+      found.status === "requested"
+        ? await this.db.booking.findUniqueOrThrow({ where: { id: found.id } })
+        : found,
+    );
     const now = new Date();
     const live = booking.status === "confirmed" || booking.status === "in_progress";
     const lawyer = await this.db.lawyerProfile.findUniqueOrThrow({
@@ -88,8 +96,14 @@ export class VideoService implements OnModuleInit {
       now: now.toISOString(),
       youJoined: Boolean(role === "client" ? booking.clientJoinedAt : booking.lawyerJoinedAt),
       otherJoined: Boolean(role === "client" ? booking.lawyerJoinedAt : booking.clientJoinedAt),
-      noShowAt: new Date(booking.startsAt.getTime() + noShowMinutes * 60_000).toISOString(),
+      noShowAt: (
+        booking.joinBy ?? new Date(booking.startsAt.getTime() + noShowMinutes * 60_000)
+      ).toISOString(),
       standIn: !this.daily.enabled,
+      type: booking.type,
+      acceptBy: booking.acceptBy?.toISOString() ?? null,
+      joinBy: booking.joinBy?.toISOString() ?? null,
+      minutes: booking.blockMinutes,
     };
   }
 
@@ -201,6 +215,8 @@ export class VideoService implements OnModuleInit {
       });
       if (started.count > 0) {
         await this.note(booking, "call_started", "Both joined: the call started");
+        // Talk now: the clock and the charge start here.
+        if (booking.type === "instant") await this.talkNow.started(booking.id);
       }
     }
   }
@@ -291,13 +307,40 @@ export class VideoService implements OnModuleInit {
       );
     }
 
+    // Talk now (PRD 5.4.4): 3 minutes to join after the lawyer accepts, no charge either way.
+    const late = await this.db.booking.findMany({
+      where: { type: "instant", status: "confirmed", joinBy: { lte: now } },
+      take: 200,
+    });
+    for (const found of late) {
+      const booking = await this.sync(found, true);
+      if (booking.status !== "confirmed" || !booking.joinBy) continue;
+      const decision = decideNoShow({
+        startsAt: booking.joinBy,
+        now,
+        waitMinutes: 0,
+        clientJoined: Boolean(booking.clientJoinedAt),
+        lawyerJoined: Boolean(booking.lawyerJoinedAt),
+      });
+      await this.settle(booking.id, () =>
+        decision === "firm_no_show"
+          ? this.talkNow.noShow(booking, "firm")
+          : decision === "client_no_show"
+            ? this.talkNow.noShow(booking, "client")
+            : Promise.resolve(),
+      );
+    }
+
     const ended = await this.db.booking.findMany({
       where: { mode: "video", status: "in_progress", endsAt: { lte: now } },
-      select: { id: true },
+      select: { id: true, type: true, lawyerId: true },
       take: 200,
     });
     for (const booking of ended) {
-      await this.settle(booking.id, () => this.changes.callEnded(booking.id));
+      await this.settle(booking.id, async () => {
+        await this.changes.callEnded(booking.id);
+        if (booking.type === "instant") await this.talkNow.ended(booking);
+      });
     }
 
     if (!this.daily.enabled) return;

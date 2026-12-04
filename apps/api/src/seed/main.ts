@@ -6,6 +6,7 @@ import { hashToken, linkToken } from "../bookings/booking-link.js";
 import { PasswordService } from "../auth/password.service.js";
 import { slugify } from "../common/slug.js";
 import { loadConfig, loadRootEnv } from "../config.js";
+import { PresenceService } from "../directory/presence.service.js";
 import { PrismaClient } from "../generated/prisma/client.js";
 import { decideFee } from "../rules/fees.js";
 import { addDays, fromLondon, toLondon } from "../rules/london-time.js";
@@ -427,6 +428,10 @@ async function main(): Promise<void> {
     });
   }
   const links = await seedBookings(db, config.jwtSecret);
+  // The lawyers are new rows: whoever was online in the old data is forgotten.
+  const presence = new PresenceService(config);
+  await presence.clear();
+  await presence.onModuleDestroy();
   await db.$disconnect();
   console.log(`Seeded ${FIRMS.length} firms. Every demo login uses the password in SEED_PASSWORD.`);
   console.log(`Demo client booking link: ${config.publicUrl}/booking/${links.booking}`);
@@ -468,6 +473,10 @@ async function seedBookings(
         include: { lawyers: { take: 1 } },
       },
     },
+  });
+  const second = await db.lawyerProfile.findFirst({
+    where: { member: { user: { email: "amara@harbourfinch.example" } } },
+    select: { id: true, firmId: true },
   });
   let counter = 0;
   let demoReference = "";
@@ -514,7 +523,12 @@ async function seedBookings(
       const [office] = firm.offices;
       const cancelled = item.status === "cancelled";
       const completed = item.status === "completed";
-      const lawyerId = service.lawyers[0]!.lawyerId;
+      // The open video call belongs to the first firm's second lawyer, so the demo lawyer
+      // stays free to go online and take talk-now calls.
+      const lawyerId =
+        item.start === soon && second?.firmId === firm.id
+          ? second.id
+          : service.lawyers[0]!.lawyerId;
       const booked = await db.booking.create({
         data: {
           reference,
