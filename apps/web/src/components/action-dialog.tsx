@@ -21,6 +21,8 @@ export interface AdminAction {
   destructive?: boolean;
   /** Ask for a reason the firm will read. */
   reason?: boolean;
+  /** What to call the reason box, when "Reason" does not fit. */
+  reasonLabel?: string;
   /** Who reads the reason, when it is not the firm. */
   reasonHint?: string;
   /** A statement the admin must tick before confirming. */
@@ -73,7 +75,7 @@ export function ActionDialog({
         <form onSubmit={submit} className="grid gap-4" noValidate>
           {action?.reason ? (
             <TextAreaField
-              label="Reason"
+              label={action.reasonLabel ?? "Reason"}
               name="reason"
               required
               maxLength={1000}

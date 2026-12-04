@@ -5,7 +5,14 @@ import { LEGAL_KEYS, LEGAL_LABELS } from "@gal/shared";
 import { hashToken, linkToken } from "../bookings/booking-link.js";
 import { PasswordService } from "../auth/password.service.js";
 import { slugify } from "../common/slug.js";
-import { loadConfig, loadRootEnv } from "../config.js";
+import { InvoicesService } from "../billing/invoices.service.js";
+import { AuditService } from "../common/audit.service.js";
+import { type AppConfig, loadConfig, loadRootEnv } from "../config.js";
+import { FilesService } from "../files/files.service.js";
+import type { NotificationsService } from "../notifications/notifications.service.js";
+import type { PrismaService } from "../prisma/prisma.module.js";
+import type { QueueService } from "../queue/queue.service.js";
+import { StripeService } from "../stripe/stripe.service.js";
 import { PresenceService } from "../directory/presence.service.js";
 import { PrismaClient } from "../generated/prisma/client.js";
 import { decideFee } from "../rules/fees.js";
@@ -428,6 +435,7 @@ async function main(): Promise<void> {
     });
   }
   const links = await seedBookings(db, config.jwtSecret);
+  await seedBilling(db, config);
   // The lawyers are new rows: whoever was online in the old data is forgotten.
   const presence = new PresenceService(config);
   await presence.clear();
@@ -635,6 +643,121 @@ async function seedBookings(
   }
   // The first booking seeded is the first firm's video call.
   return { booking: linkToken(key, demoReference), videoCall: linkToken(key, "GAL-DEMO0001") };
+}
+
+/**
+ * Fees and invoices to look at: last month each of the first two firms had two free first
+ * calls from new clients (a £25 fee each, invoiced). The first firm's invoice is paid by its
+ * card. The second firm has no card, so its charge has failed once. One fee appeal waits.
+ */
+async function seedBilling(db: PrismaClient, config: AppConfig): Promise<void> {
+  const firms = await db.firm.findMany({
+    where: { status: "approved" },
+    orderBy: { sraNumber: "asc" },
+    take: 2,
+    include: { lawyers: { take: 1, orderBy: { createdAt: "asc" } } },
+  });
+  const [year, month] = toLondon(new Date()).date.split("-").map(Number) as [number, number];
+  const lastMonth =
+    month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, "0")}`;
+  let counter = 0;
+  for (const firm of firms) {
+    for (const day of ["12", "19"]) {
+      counter++;
+      const startsAt = new Date(fromLondon(`${lastMonth}-${day}`).getTime() + 11 * 3_600_000);
+      const reference = `GAL-FREE${String(counter).padStart(4, "0")}`;
+      await db.booking.create({
+        data: {
+          reference,
+          firmId: firm.id,
+          lawyerId: firm.lawyers[0]!.id,
+          type: "scheduled",
+          mode: "phone",
+          status: "completed",
+          source: "marketplace",
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + 15 * 60_000),
+          serviceName: "Free first call",
+          clientName: `Sample Client ${counter}`,
+          clientEmail: `sample.client${counter}@example.test`,
+          clientPhone: `+4477009001${String(counter).padStart(2, "0")}`,
+          tokenHash: hashToken(linkToken(config.jwtSecret, reference)),
+          isNewClient: true,
+          priceType: "free",
+          pricePence: 0,
+          chargedPence: 0,
+          feeType: "new_client",
+          feePence: 2500,
+          applicationFeePence: 0,
+          invoiceFeePence: 2500,
+          feeStatus: "earned",
+          cutoffHours: firm.cutoffHours,
+          createdAt: new Date(startsAt.getTime() - 3 * 86_400_000),
+          events: {
+            create: [
+              { firmId: firm.id, type: "booked", note: "Demo booking" },
+              { firmId: firm.id, type: "completed", note: "Marked by the firm" },
+            ],
+          },
+        },
+      });
+    }
+  }
+  if (firms[1]) {
+    await db.firm.update({
+      where: { id: firms[1].id },
+      data: { stripePaymentMethodId: null, cardBrand: null, cardLast4: null },
+    });
+  }
+
+  // The real invoice code, with the queue and the mail swapped for direct calls.
+  const prisma = db as unknown as PrismaService;
+  const queue = {
+    register: () => undefined,
+    every: () => undefined,
+    add: (name: string, data: { id: string }) =>
+      name === "invoice.pdf" ? invoices.writePdf(data.id) : Promise.resolve(),
+  } as unknown as QueueService;
+  const mail = { emailAll: () => Promise.resolve() } as unknown as NotificationsService;
+  const invoices: InvoicesService = new InvoicesService(
+    prisma,
+    new StripeService(config),
+    queue,
+    new FilesService(prisma, config),
+    new AuditService(prisma),
+    mail,
+    config,
+  );
+  await invoices.build();
+  await invoices.chargeDue();
+
+  // "Already my client" on the demo client's booking at the first firm.
+  const appealed = await db.booking.findFirst({
+    where: { firmId: firms[0]?.id, feeType: "new_client", feeStatus: "pending" },
+    orderBy: { startsAt: "desc" },
+  });
+  const owner = await db.firmMember.findFirst({
+    where: { firmId: firms[0]?.id, role: "owner" },
+    select: { userId: true },
+  });
+  if (appealed && owner) {
+    await db.feeAppeal.create({
+      data: {
+        bookingId: appealed.id,
+        firmId: appealed.firmId,
+        createdById: owner.userId,
+        note: "We acted for this client on a visa extension in 2024. They found us again through the site.",
+      },
+    });
+    await db.bookingEvent.create({
+      data: {
+        bookingId: appealed.id,
+        firmId: appealed.firmId,
+        type: "fee_appeal",
+        note: "The firm said this person was already its client.",
+      },
+    });
+  }
 }
 
 main().catch((error: unknown) => {

@@ -25,7 +25,8 @@ export function AdminList<T extends { id: string }>({
   statuses: readonly string[];
   /** Plain words for the statuses, when the raw value is not one. */
   statusLabels?: Record<string, string>;
-  row: (item: T) => React.ReactNode;
+  /** `reload` fetches the list again after a row's action. */
+  row: (item: T, reload: () => void) => React.ReactNode;
 }) {
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
@@ -83,7 +84,7 @@ export function AdminList<T extends { id: string }>({
             <p className="border-b bg-muted/50 px-4 py-2.5 text-sm font-medium text-muted-foreground">
               {list.data.total} {list.data.total === 1 ? "result" : "results"}
             </p>
-            <ul className="divide-y">{list.data.items.map(row)}</ul>
+            <ul className="divide-y">{list.data.items.map((item) => row(item, list.reload))}</ul>
           </div>
           <Pager page={list.data} onPage={setPage} />
         </>

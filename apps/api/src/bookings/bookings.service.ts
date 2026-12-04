@@ -27,6 +27,7 @@ import { AvailabilityService } from "../availability/availability.service.js";
 import type { FirmUser } from "../common/decorators.js";
 import { APP_CONFIG, type AppConfig } from "../config.js";
 import { listedFirm, listedLawyer, listedService } from "../directory/directory.service.js";
+import { canAppeal } from "../rules/billing.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { LegalService } from "../legal/legal.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
@@ -89,6 +90,7 @@ export const toReview = (
 export const detailInclude = {
   ...rowInclude,
   payment: true,
+  feeAppeal: true,
   refunds: { orderBy: { createdAt: "asc" } },
   review: true,
   events: { orderBy: { createdAt: "asc" } },
@@ -117,6 +119,22 @@ export function toDetail(booking: DetailRow): BookingDetailDto {
           feeReversedPence: booking.payment.feeReversedPence,
         }
       : null,
+    appeal: booking.feeAppeal
+      ? {
+          status: booking.feeAppeal.status,
+          note: booking.feeAppeal.note,
+          at: booking.feeAppeal.createdAt.toISOString(),
+          reason: booking.feeAppeal.reason,
+          decidedAt: booking.feeAppeal.decidedAt?.toISOString() ?? null,
+        }
+      : null,
+    canAppeal: canAppeal({
+      feeType: booking.feeType,
+      feeStatus: booking.feeStatus,
+      bookedAt: booking.createdAt,
+      hasAppeal: booking.feeAppeal !== null,
+      now: new Date(),
+    }),
     refunds: booking.refunds.map((refund) => ({
       at: refund.createdAt.toISOString(),
       amountPence: refund.amountPence,

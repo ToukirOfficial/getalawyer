@@ -120,6 +120,20 @@ enum PaymentStatus {
   partly_refunded
 }
 
+enum AppealStatus {
+  pending
+  accepted
+  rejected
+}
+
+enum InvoiceStatus {
+  /// Waiting for the card charge, or for the next try after a failed one.
+  due
+  paid
+  /// Three tries failed: the firm is hidden from the marketplace until it is paid.
+  unpaid
+}
+
 enum DisputeStatus {
   open
   waiting
@@ -220,6 +234,8 @@ model Firm {
   stripePaymentMethodId String?
   cardBrand             String?
   cardLast4             String?
+  /// A monthly invoice went unpaid after every retry: hidden from the marketplace (PRD 5.8.7).
+  feesOverdue           Boolean    @default(false)
   /// Booking settings (PRD W3 step 4).
   cutoffHours           Int        @default(24)
   bufferMinutes         Int        @default(0)
@@ -239,6 +255,9 @@ model Firm {
   talkNowPrices TalkNowPrice[]
   bookings      Booking[]
   checkouts     Checkout[]
+  invoices      Invoice[]
+  invoiceLines  InvoiceLine[]
+  feeAppeals    FeeAppeal[]
 
   @@index([status])
 }
@@ -385,6 +404,7 @@ model StoredFile {
 
   firm      Firm       @relation(fields: [firmId], references: [id], onDelete: Cascade)
   documents Document[]
+  invoice   Invoice?
 
   @@index([firmId])
 }
@@ -710,6 +730,8 @@ model Booking {
   disputes        Dispute[]
   rescheduledFrom Booking?       @relation("Moved", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
   rescheduledTo   Booking?       @relation("Moved")
+  invoiceLines    InvoiceLine[]
+  feeAppeal       FeeAppeal?
 
   @@index([firmId, startsAt])
   @@index([status, startsAt])
@@ -839,4 +861,75 @@ model PushSubscription {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// "Already my client": the firm asks for the new-client fee to be dropped (PRD 5.8.8).
+model FeeAppeal {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  bookingId   String       @unique @db.Uuid
+  firmId      String       @db.Uuid
+  note        String
+  status      AppealStatus @default(pending)
+  createdById String       @db.Uuid
+  decidedById String?      @db.Uuid
+  decidedAt   DateTime?
+  reason      String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  firm    Firm    @relation(fields: [firmId], references: [id], onDelete: Cascade)
+
+  @@index([firmId])
+  @@index([status, createdAt])
+}
+
+/// The firm's monthly bill for fees that could not come out of a client's payment.
+model Invoice {
+  id                    String        @id @default(uuid(7)) @db.Uuid
+  firmId                String        @db.Uuid
+  /// GAL-YYYYMM-0001.
+  number                String        @unique
+  /// The month the fees were earned in, as YYYY-MM (London).
+  period                String
+  totalPence            Int
+  status                InvoiceStatus @default(due)
+  /// Card charges tried so far, and when the next one is due.
+  attempts              Int           @default(0)
+  nextAttemptAt         DateTime?
+  lastError             String?
+  stripePaymentIntentId String?       @unique
+  paidAt                DateTime?
+  /// The admin who marked it paid by hand. Null = the card paid.
+  markedPaidById        String?       @db.Uuid
+  pdfFileId             String?       @unique @db.Uuid
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  firm    Firm          @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  pdfFile StoredFile?   @relation(fields: [pdfFileId], references: [id], onDelete: SetNull)
+  lines   InvoiceLine[]
+
+  @@unique([firmId, period])
+  @@index([status, nextAttemptAt])
+}
+
+/// One fee, or one credit (a minus amount). A credit with no invoice waits for the next one.
+model InvoiceLine {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  firmId      String   @db.Uuid
+  invoiceId   String?  @db.Uuid
+  bookingId   String?  @db.Uuid
+  description String
+  amountPence Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  firm    Firm     @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([firmId, invoiceId])
+  @@index([invoiceId])
+  @@index([bookingId])
 }

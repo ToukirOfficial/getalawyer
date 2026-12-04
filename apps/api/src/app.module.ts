@@ -35,6 +35,10 @@ import { PushService } from "./push/push.service.js";
 import { RealtimeService } from "./realtime/realtime.service.js";
 import { TalkNowController } from "./talk-now/talk-now.controller.js";
 import { TalkNowService } from "./talk-now/talk-now.service.js";
+import { AppealsService } from "./billing/appeals.service.js";
+import { FeesController } from "./billing/fees.controller.js";
+import { InvoicesService } from "./billing/invoices.service.js";
+import { ReportsService } from "./billing/reports.service.js";
 import { BillingController } from "./billing/billing.controller.js";
 import { BillingService } from "./billing/billing.service.js";
 import { DocumentsController } from "./documents/documents.controller.js";
@@ -111,6 +115,7 @@ export class AppModule {
         DocumentsController,
         LegalController,
         BillingController,
+        FeesController,
         VerificationController,
         AreasController,
         SettingsController,
@@ -152,6 +157,9 @@ export class AppModule {
         PushService,
         RealtimeService,
         TalkNowService,
+        InvoicesService,
+        AppealsService,
+        ReportsService,
         AdminBookingsService,
         DisputesService,
         // Order matters: rate limit, then login and role.

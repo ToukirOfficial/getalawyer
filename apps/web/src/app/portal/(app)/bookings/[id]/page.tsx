@@ -2,9 +2,10 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CircleCheck, UserX, Video, X } from "lucide-react";
-import type { BookingDetailDto } from "@gal/shared";
+import { ArrowLeft, CircleCheck, UserCheck, UserX, Video, X } from "lucide-react";
+import { type BookingDetailDto, FEE_APPEAL_DAYS, FIRM_MANAGERS } from "@gal/shared";
 import { api } from "@/lib/api";
+import { formatPounds } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { type AdminAction, ActionDialog } from "@/components/action-dialog";
 import { useMe } from "@/components/app-shell";
@@ -56,6 +57,18 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
     done: "Marked as a no-show.",
     run: () => post("outcome", { outcome: "client_no_show" }),
   };
+
+  const appeal: AdminAction = {
+    title: "Already your client?",
+    description: `If this person was your client before they booked here, tell us how you know. We check and answer by email. If we agree, the new-client fee of ${formatPounds(booking.feePence)} is dropped.`,
+    confirmLabel: "Send to Get A Lawyer",
+    reason: true,
+    reasonLabel: "How do you know this client?",
+    reasonHint: "For example an earlier matter, with its date. The Get A Lawyer team reads this.",
+    done: "Sent. We will email you the answer.",
+    run: ({ reason }) => post("appeal", { note: reason }),
+  };
+  const manages = (FIRM_MANAGERS as readonly string[]).includes(me.role);
 
   return (
     <>
@@ -121,6 +134,18 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
       ) : null}
 
       <BookingCards booking={booking} />
+
+      {booking.canAppeal && manages ? (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-5">
+          <p className="max-w-prose text-sm text-muted-foreground">
+            Was this person your client before they booked here? Tell us within {FEE_APPEAL_DAYS}{" "}
+            days of the booking and we will look at the new-client fee.
+          </p>
+          <Button variant="outline" className="h-11" onClick={() => setAction(appeal)}>
+            <UserCheck aria-hidden /> Already my client
+          </Button>
+        </div>
+      ) : null}
 
       {booking.canCancel ? (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-5">

@@ -17,6 +17,7 @@ import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import { PageHeader, useMe } from "@/components/app-shell";
 import { BookingRow } from "@/components/booking-rows";
+import { ExportBookings } from "@/components/firm-billing";
 import { Pager } from "@/components/pager";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/states";
 import { BookingStatusBadge } from "@/components/status-badge";
@@ -117,6 +118,7 @@ function List({ lawyerId }: { lawyerId: string }) {
           <Pager page={list.data} onPage={setPage} />
         </>
       )}
+      <ExportBookings />
     </>
   );
 }

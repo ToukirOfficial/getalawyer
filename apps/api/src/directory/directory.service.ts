@@ -26,6 +26,11 @@ const DEFAULT_MILES = 25;
 
 /** Only these are ever shown to the public. */
 export const listedFirm = { status: "approved" } satisfies Prisma.FirmWhereInput;
+/**
+ * In the marketplace (search, online lawyers, lawyer pages, talk now): a firm with an unpaid
+ * invoice is left out until it pays. Its own page and booking link still work (PRD 5.8.7).
+ */
+export const marketFirm = { ...listedFirm, feesOverdue: false } satisfies Prisma.FirmWhereInput;
 export const listedLawyer = {
   status: "approved",
   member: { removedAt: null },
@@ -114,9 +119,9 @@ export class DirectoryService {
     const online = await this.presence.onlineLawyerIds();
     const [onlineLawyers, firms, areas] = await Promise.all([
       this.db.lawyerProfile.count({
-        where: { ...listedLawyer, id: { in: [...online] }, firm: listedFirm },
+        where: { ...listedLawyer, id: { in: [...online] }, firm: marketFirm },
       }),
-      this.db.firm.count({ where: listedFirm }),
+      this.db.firm.count({ where: marketFirm }),
       this.areas(),
     ]);
     return { onlineLawyers, firms, areas };
@@ -199,7 +204,7 @@ export class DirectoryService {
     const near = miles ? [...miles].filter(([, m]) => m <= within).map(([id]) => id) : null;
 
     const where: Prisma.FirmWhereInput = {
-      ...listedFirm,
+      ...marketFirm,
       ...(near ? { id: { in: near } } : {}),
       ...(query.area ? { areas: { some: { area: { slug: query.area, blocked: false } } } } : {}),
       ...(query.language ? { languages: { has: query.language } } : {}),
@@ -379,7 +384,7 @@ export class DirectoryService {
 
   async lawyer(id: string): Promise<LawyerPageDto> {
     const lawyer = await this.db.lawyerProfile.findFirst({
-      where: { id, ...listedLawyer, firm: listedFirm },
+      where: { id, ...listedLawyer, firm: marketFirm },
       select: lawyerSelect,
     });
     if (!lawyer) throw new NotFoundException("Lawyer not found");

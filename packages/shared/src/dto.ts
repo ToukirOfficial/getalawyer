@@ -1,5 +1,7 @@
 import type {
+  AppealStatus,
   BookingSource,
+  InvoiceStatus,
   BookingStatus,
   BookingType,
   DisputeStatus,
@@ -580,6 +582,10 @@ export interface BookingDetailDto extends BookingRowDto {
   invoiceFeePence: number;
   feeStatus: FeeStatus;
   payment: { amountPence: number; refundedPence: number; feeReversedPence: number } | null;
+  /** "Already my client" (PRD 5.8.8). */
+  appeal: AppealSummaryDto | null;
+  /** The firm can still ask for the new-client fee to be dropped. */
+  canAppeal: boolean;
   refunds: { at: string; amountPence: number; reason: string; automatic: boolean }[];
   timeline: { at: string; type: string; note: string | null }[];
   createdAt: string;
@@ -716,4 +722,96 @@ export interface CallJoinDto {
   /** Null in stand-in mode. */
   url: string | null;
   token: string | null;
+}
+
+// ── Fees and firm billing ───────────────────────────────────────────────────────────────────
+
+export interface AppealSummaryDto {
+  status: AppealStatus;
+  note: string;
+  at: string;
+  /** What the platform team answered. */
+  reason: string | null;
+  decidedAt: string | null;
+}
+
+/** An earlier booking by the same person at the same firm, for the admin to judge an appeal. */
+export interface AppealMatchDto {
+  reference: string;
+  status: BookingStatus;
+  source: BookingSource;
+  startsAt: string;
+  sameEmail: boolean;
+  samePhone: boolean;
+}
+
+export interface AppealRowDto extends AppealSummaryDto {
+  id: string;
+  firm: { id: string; name: string };
+  booking: {
+    id: string;
+    reference: string;
+    source: BookingSource;
+    status: BookingStatus;
+    startsAt: string;
+    bookedAt: string;
+    clientName: string;
+    clientEmail: string;
+    clientPhone: string;
+    serviceName: string;
+    feePence: number;
+    feeStatus: FeeStatus;
+  };
+  /** Other bookings at this firm with the same email or phone, oldest first. */
+  matches: AppealMatchDto[];
+}
+
+export interface InvoiceLineDto {
+  description: string;
+  amountPence: number;
+  bookingReference: string | null;
+}
+
+export interface InvoiceDto {
+  id: string;
+  number: string;
+  /** YYYY-MM. */
+  period: string;
+  totalPence: number;
+  status: InvoiceStatus;
+  createdAt: string;
+  paidAt: string | null;
+  attempts: number;
+  nextAttemptAt: string | null;
+  lastError: string | null;
+  pdfReady: boolean;
+  lines: InvoiceLineDto[];
+}
+
+export interface AdminInvoiceDto extends InvoiceDto {
+  firm: { id: string; name: string; hasCard: boolean; hidden: boolean };
+  paidByHand: boolean;
+}
+
+export interface FirmInvoicesDto {
+  /** True while an unpaid invoice keeps the firm out of the marketplace. */
+  hidden: boolean;
+  /** Fees earned and not yet invoiced. */
+  comingPence: number;
+  invoices: InvoiceDto[];
+}
+
+/** This month for the firm (P-27). Money in pence. */
+export interface FirmDashboardDto {
+  /** YYYY-MM. */
+  month: string;
+  bookings: number;
+  /** Paid by clients this month and not given back. */
+  incomePence: number;
+  newClients: number;
+  /** Fees earned or still to be decided on this month's bookings. */
+  feesPence: number;
+  bySource: { source: BookingSource; bookings: number; incomePence: number }[];
+  /** One entry per day of the month so far. */
+  days: { date: string; bookings: number }[];
 }

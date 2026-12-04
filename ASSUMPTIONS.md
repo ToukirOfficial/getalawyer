@@ -204,6 +204,21 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 150. The portal installs as an app (web manifest, icons, service worker). The service worker only handles push alerts: no offline pages and nothing cached.
 151. The demo lawyer (Leo Finch) is free after seeding so he can go online; the open demo video call belongs to the firm's second lawyer, `amara@harbourfinch.example`. Nobody is online after seeding: log in as the lawyer and switch on.
 
+## Decided while building Phase 8
+
+152. "Already my client" is for the firm's owner and admin, on a booking with a new-client fee, once per booking, within 14 days of the day it was booked. The firm must say how it knows the client (10 characters or more).
+153. The admin sees every other booking at that firm with the same email or phone, cancelled ones included, and decides with a reason. Support can read appeals but not decide.
+154. An accepted appeal drops the whole fee for good: the part taken from the client's payment goes back to the firm through Stripe, and the client counts as a returning client. A rejected appeal cannot be sent again.
+155. A monthly invoice holds the fees earned on bookings that ended before the 1st and are not on an invoice yet, so a fee earned late goes on the next one. An invoice of nothing (or of more credit than fees) is not made; it all waits for the next month.
+156. The invoice job runs every hour, not only on the 1st, so a server that was down that night catches up. Each try at the card has its own Stripe idempotency key, so a try that was cut short is never charged twice.
+157. Three tries in all: on the invoice date, then 3 and 7 days after it. After the third failure the invoice is "unpaid", the firm is hidden from search, online lawyers, lawyer pages and talk now, and the job stops trying. The firm's own page and booking link still work. Paying (an admin retry or "mark paid") brings the firm back when nothing else is unpaid.
+158. A fee that was invoiced and then stops being owed (accepted appeal, admin refund) comes off the invoice if it is not paid yet, or waits as a credit for the next invoice if it is.
+159. Invoices and their PDFs are for the firm's owner only (as in 7). The invoice email goes to the owner. The PDF is written again when the invoice is paid or changed.
+160. "Mark paid" is for money that arrived another way (bank transfer). It charges no card and is recorded in the audit log.
+161. The firm dashboard counts appointments that fall in the current UK month, leaving out cancelled, declined and expired ones. Income is what clients paid less refunds. Fees are those earned or still to be decided. Owner and firm admin only, and only once the firm is approved.
+162. The CSV export has every booking with an appointment in the chosen dates (a year at most), cancelled ones included, money in pounds. A cell that a spreadsheet would run as a formula gets a leading apostrophe, so phone numbers that start with + show one.
+163. Demo data: Harbour & Finch has a paid November invoice with a PDF and one fee appeal waiting; Northgate Legal has no card, so its invoice has failed once and can be retried or marked paid from the admin.
+
 ## Demo logins (local only)
 
 Every login uses the password in `SEED_PASSWORD` in `.env` (default in `.env.example`).

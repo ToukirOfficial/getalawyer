@@ -275,3 +275,23 @@ export type Outcome = (typeof OUTCOMES)[number];
 /** PRD 5.9: a dispute is answered within a day and settled within five working days. */
 export const DISPUTE_ACK_HOURS = 24;
 export const DISPUTE_RESOLVE_WORKING_DAYS = 5;
+
+/** "Already my client": how long after booking the firm can ask (PRD 5.8.8). */
+export const FEE_APPEAL_DAYS = 14;
+export const APPEAL_STATUSES = ["pending", "accepted", "rejected"] as const;
+export type AppealStatus = (typeof APPEAL_STATUSES)[number];
+export const APPEAL_STATUS_LABELS: Record<AppealStatus, string> = {
+  pending: "Waiting",
+  accepted: "Accepted",
+  rejected: "Rejected",
+};
+
+/** A failed invoice charge is tried again this many days after the invoice date (PRD 5.8.7). */
+export const INVOICE_RETRY_DAYS = [3, 7] as const;
+export const INVOICE_STATUSES = ["due", "paid", "unpaid"] as const;
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
+  due: "Due",
+  paid: "Paid",
+  unpaid: "Unpaid",
+};

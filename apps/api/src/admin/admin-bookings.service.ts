@@ -10,6 +10,7 @@ import type {
 import { detailInclude, rowInclude, toDetail, toRow } from "../bookings/bookings.service.js";
 import { ChangesService, move } from "../bookings/changes.service.js";
 import { pounds, SIGN_OFF } from "../bookings/text.js";
+import { InvoicesService } from "../billing/invoices.service.js";
 import { AuditService } from "../common/audit.service.js";
 import type { AuthUser } from "../common/decorators.js";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -27,6 +28,7 @@ export class AdminBookingsService {
   constructor(
     @Inject(PrismaService) private readonly db: PrismaService,
     @Inject(ChangesService) private readonly changes: ChangesService,
+    @Inject(InvoicesService) private readonly invoices: InvoicesService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(NotificationsService) private readonly notifications: NotificationsService,
   ) {}
@@ -126,6 +128,7 @@ export class AdminBookingsService {
       paidPence: paidPence - refundPence,
     });
 
+    let creditedInvoice: string | null = null;
     await this.db.$transaction(async (tx) => {
       // The guard on what is already refunded stops two clicks refunding twice.
       const claimed = await tx.payment.updateMany({
@@ -140,6 +143,10 @@ export class AdminBookingsService {
         throw new ConflictException("This payment has just been changed. Please look again.");
       }
       await tx.booking.update({ where: { id }, data: { status, feeStatus } });
+      // A fee already on an invoice that is no longer owed comes back as a credit.
+      if (feeStatus === "void") {
+        creditedInvoice = await this.invoices.credit(tx, booking, "refunded to the client");
+      }
       await tx.refund.create({
         data: {
           bookingId: id,
@@ -176,6 +183,7 @@ export class AdminBookingsService {
       );
     });
 
+    if (creditedInvoice) await this.invoices.refreshPdf(creditedInvoice);
     await this.changes.moveMoney(booking, payment.stripePaymentIntentId, {
       refundPence,
       everything: refundPence >= paidPence,

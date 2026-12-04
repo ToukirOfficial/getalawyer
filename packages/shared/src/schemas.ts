@@ -2,7 +2,9 @@ import { z } from "zod";
 import {
   BOOKING_SOURCES,
   BOOKING_STATUSES,
+  APPEAL_STATUSES,
   DISPUTE_STATUSES,
+  INVOICE_STATUSES,
   DOCUMENT_TYPES,
   FIRM_STATUSES,
   LANGUAGES,
@@ -575,3 +577,45 @@ export type DisputeUpdateInput = z.infer<typeof disputeUpdateSchema>;
 
 export const noteSchema = z.object({ body: z.string().trim().min(2, "Write a note").max(2000) });
 export type NoteInput = z.infer<typeof noteSchema>;
+
+// ── Fees and firm billing ───────────────────────────────────────────────────────────────────
+
+export const appealSchema = z.object({
+  note: z.string().trim().min(10, "Say how you know this client, in a line or two").max(1000),
+});
+export type AppealInput = z.infer<typeof appealSchema>;
+
+export const appealDecisionSchema = z.object({
+  accept: z.boolean(),
+  reason: z.string().trim().min(5, "Say why, for the record").max(1000),
+});
+export type AppealDecisionInput = z.infer<typeof appealDecisionSchema>;
+
+export const appealQuerySchema = pageQuerySchema.extend({
+  status: z.enum(APPEAL_STATUSES).optional(),
+});
+export type AppealQuery = z.infer<typeof appealQuerySchema>;
+
+export const invoiceQuerySchema = pageQuerySchema.extend({
+  status: z.enum(INVOICE_STATUSES).optional(),
+  firmId: z.uuid().optional(),
+});
+export type InvoiceQuery = z.infer<typeof invoiceQuerySchema>;
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date");
+/** Bookings as CSV (P-29): UK dates, both included, a year at most. */
+export const exportQuerySchema = z
+  .object({ from: day, to: day })
+  .refine((value) => !Number.isNaN(Date.parse(value.from)) && !Number.isNaN(Date.parse(value.to)), {
+    path: ["from"],
+    message: "Pick a date",
+  })
+  .refine((value) => value.from <= value.to, {
+    path: ["to"],
+    message: "The end date is before the start date",
+  })
+  .refine((value) => Date.parse(value.to) - Date.parse(value.from) <= 366 * 86_400_000, {
+    path: ["to"],
+    message: "Pick a year or less",
+  });
+export type ExportQuery = z.infer<typeof exportQuerySchema>;

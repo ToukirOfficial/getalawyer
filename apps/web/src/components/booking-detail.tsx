@@ -1,5 +1,6 @@
 import { Mail, Phone, Star } from "lucide-react";
 import {
+  APPEAL_STATUS_LABELS,
   BOOKING_SOURCE_LABELS,
   type BookingDetailDto,
   FEE_TYPE_LABELS,
@@ -50,6 +51,10 @@ const EVENTS: Record<string, string> = {
   refunded: "Refund",
   refund_failed: "Refund needs attention",
   dispute_resolved: "Dispute resolved",
+  fee_appeal: "Fee appeal sent",
+  fee_appeal_accepted: "Fee appeal accepted",
+  fee_appeal_rejected: "Fee appeal not accepted",
+  fee_return_failed: "Fee return needs attention",
 };
 
 const FEE_STATUS = {
@@ -60,6 +65,9 @@ const FEE_STATUS = {
 
 /** How the fee reaches us, in the firm's words. */
 function feeNote(booking: BookingDetailDto): string {
+  if (booking.appeal?.status === "accepted") {
+    return "Dropped: we agreed this person was already your client.";
+  }
   if (booking.feeType === "none") {
     return booking.source === "firm_link"
       ? "Free bookings through your own link carry no fee."
@@ -203,6 +211,20 @@ export function BookingCards({ booking }: { booking: BookingDetailDto }) {
           </span>
           <span className="block text-muted-foreground">{feeNote(booking)}</span>
         </Row>
+        {booking.appeal ? (
+          <Row label="Fee appeal">
+            <span className="font-medium">{APPEAL_STATUS_LABELS[booking.appeal.status]}</span>,
+            asked on {formatDateTime(booking.appeal.at)}
+            <span className="block whitespace-pre-line text-muted-foreground">
+              {booking.appeal.note}
+            </span>
+            {booking.appeal.reason ? (
+              <span className="mt-1 block whitespace-pre-line">
+                Our answer: {booking.appeal.reason}
+              </span>
+            ) : null}
+          </Row>
+        ) : null}
       </Card>
 
       <Card title="Timeline">

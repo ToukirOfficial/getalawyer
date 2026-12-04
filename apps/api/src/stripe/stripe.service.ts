@@ -202,6 +202,48 @@ export class StripeService {
     await this.client.applicationFees.createRefund(fee);
   }
 
+  /**
+   * Charges the firm's saved card for a monthly invoice, with nobody at the screen. The key
+   * makes a repeat of the same try safe: Stripe answers with the first result, not a new charge.
+   */
+  async chargeInvoice(input: {
+    customerId: string | null;
+    paymentMethodId: string | null;
+    amountPence: number;
+    description: string;
+    metadata: Record<string, string>;
+    idempotencyKey: string;
+  }): Promise<{ ok: true; id: string } | { ok: false; reason: string }> {
+    if (!input.customerId || !input.paymentMethodId) {
+      return { ok: false, reason: "There is no card on file." };
+    }
+    if (!this.client) return { ok: true, id: `pi_${STAND_IN}_${randomBytes(12).toString("hex")}` };
+    try {
+      const intent = await this.client.paymentIntents.create(
+        {
+          amount: input.amountPence,
+          currency: "gbp",
+          customer: input.customerId,
+          payment_method: input.paymentMethodId,
+          off_session: true,
+          confirm: true,
+          description: input.description,
+          metadata: input.metadata,
+        },
+        { idempotencyKey: input.idempotencyKey },
+      );
+      return intent.status === "succeeded"
+        ? { ok: true, id: intent.id }
+        : { ok: false, reason: "The bank did not approve the payment." };
+    } catch (error) {
+      // A declined card is an answer, not a fault. Anything else is retried by the queue.
+      if (error instanceof Stripe.errors.StripeCardError) {
+        return { ok: false, reason: error.message.slice(0, 300) };
+      }
+      throw error;
+    }
+  }
+
   /** Checks the signature on the exact bytes Stripe sent. Throws if it does not match. */
   webhookEvent(rawBody: Buffer | undefined, signature: string | undefined): Stripe.Event {
     const secret = this.config.stripeWebhookSecret;

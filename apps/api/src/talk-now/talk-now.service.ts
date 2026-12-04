@@ -26,7 +26,7 @@ import type { FirmUser } from "../common/decorators.js";
 import { APP_CONFIG, type AppConfig } from "../config.js";
 import {
   lawyerSelect,
-  listedFirm,
+  marketFirm,
   listedLawyer,
   toLawyerCard,
 } from "../directory/directory.service.js";
@@ -205,7 +205,7 @@ export class TalkNowService implements OnModuleInit {
 
   private async lawyer(lawyerId: string) {
     const lawyer = await this.db.lawyerProfile.findFirst({
-      where: { ...listedLawyer, id: lawyerId, firm: listedFirm },
+      where: { ...listedLawyer, id: lawyerId, firm: marketFirm },
       select: optionsSelect,
     });
     if (!lawyer) throw new NotFoundException("Lawyer not found");
@@ -253,7 +253,7 @@ export class TalkNowService implements OnModuleInit {
       where: {
         ...listedLawyer,
         id: { in: [...online] },
-        firm: { ...listedFirm, payoutsReady: true, talkNowPrices: { some: { enabled: true } } },
+        firm: { ...marketFirm, payoutsReady: true, talkNowPrices: { some: { enabled: true } } },
       },
       select: lawyerSelect,
       take: 6,
@@ -440,7 +440,7 @@ export class TalkNowService implements OnModuleInit {
         });
         if (mine.count === 0) return null;
         const listed = await tx.lawyerProfile.count({
-          where: { ...listedLawyer, id: checkout.lawyerId, firm: listedFirm },
+          where: { ...listedLawyer, id: checkout.lawyerId, firm: marketFirm },
         });
         claimed = listed > 0 && (await this.presence.claim(checkout.lawyerId));
         if (!claimed) throw new ConflictException("gone");

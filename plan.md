@@ -124,7 +124,7 @@ Real time: one Socket.IO gateway — lawyer room (requests, new bookings), booki
 - Talk-now steps, crisis tick, card hold, waiting screen — C-10, C-11, C-14, C-15
 - Server timers: 60 s expiry, 3 min join, capture when both joined, auto-end — S-02
 
-**Phase 8 — Fees and firm billing**
+**Phase 8 — Fees and firm billing** — done 4 Dec 2026
 
 - Fee earned or void when a booking ends; "Already my client" appeal and admin appeals — A-09 (finishes P-26)
 - Monthly invoices: PDF, card charge, day 3 and 7 retries, hide firm if unpaid; portal and admin invoice pages — S-08, P-28, A-10

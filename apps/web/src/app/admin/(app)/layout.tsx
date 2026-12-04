@@ -12,7 +12,9 @@ import {
   Scale,
   ScrollText,
   SlidersHorizontal,
+  ReceiptText,
   Tags,
+  UserCheck,
 } from "lucide-react";
 import { PLATFORM_ROLES } from "@gal/shared";
 import { AppShell, type NavItem } from "@/components/app-shell";
@@ -53,6 +55,20 @@ const NAV: NavItem[] = [
     group: "Support",
     label: "Playbook",
     icon: BookOpen,
+    roles: PLATFORM_ROLES,
+  },
+  {
+    href: "/admin/appeals",
+    group: "Money",
+    label: "Fee appeals",
+    icon: UserCheck,
+    roles: PLATFORM_ROLES,
+  },
+  {
+    href: "/admin/invoices",
+    group: "Money",
+    label: "Invoices",
+    icon: ReceiptText,
     roles: PLATFORM_ROLES,
   },
   {
