@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import {
   type AreaDto,
+  type IaaCategory,
+  type LawyerStatus,
   IAA_CATEGORIES,
   IAA_CATEGORY_LABELS,
   IAA_LEVELS,
@@ -12,8 +15,10 @@ import {
   REGULATORS,
   type Regulator,
 } from "@gal/shared";
+import { api, asApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import { CheckGroup, SelectField, TextField, TickField } from "./form";
+import { CheckGroup, FormError, SelectField, TextField, TickField } from "./form";
+import { Button } from "./ui/button";
 import { ErrorState, LoadingBlock } from "./states";
 
 export interface LawyerChoices {
@@ -199,5 +204,80 @@ export function LawyerDetailsFields({
         error={errors.certificateExpiry}
       />
     </>
+  );
+}
+
+/** What GET /portal/me/lawyer returns. */
+export interface MyLawyer {
+  id: string;
+  status: LawyerStatus;
+  regulator: Regulator;
+  regulatorNumber: string;
+  iaaLevel: number | null;
+  iaaCategories: IaaCategory[];
+  publicAccess: boolean;
+  languages: string[];
+  areaIds: string[];
+  photoFileId: string | null;
+  certificateExpiry: string | null;
+}
+
+/** Add or change your own lawyer details. Under Settings, and step 1 for individual accounts. */
+export function LawyerForm({
+  current,
+  onSaved,
+  lockedRegulator,
+  saveLabel,
+}: {
+  current: MyLawyer | null;
+  onSaved: () => void;
+  lockedRegulator?: Regulator;
+  saveLabel?: string;
+}) {
+  const [choices, setChoices] = useState<LawyerChoices>({
+    areaIds: current?.areaIds ?? [],
+    languages: current?.languages ?? ["English"],
+    iaaCategories: current?.iaaCategories ?? [],
+  });
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const big = tooBig(form);
+    if (big) return setError(big);
+    setBusy(true);
+    setError(undefined);
+    setFields({});
+    try {
+      await api("/portal/me/lawyer", { method: "PUT", body: withChoices(form, choices) });
+      toast.success("Saved.");
+      onSaved();
+    } catch (e) {
+      const err = asApiError(e);
+      setFields(err.fields);
+      setError(Object.keys(err.fields).length ? "Some fields need fixing." : err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="grid max-w-xl gap-4" noValidate>
+      <LawyerDetailsFields
+        choices={choices}
+        onChoices={setChoices}
+        defaults={current ?? {}}
+        filesRequired={!current?.photoFileId || !current.certificateExpiry}
+        errors={fields}
+        lockedRegulator={lockedRegulator}
+      />
+      <FormError message={error} />
+      <Button type="submit" size="touch" className="w-fit" disabled={busy}>
+        {busy ? "Saving…" : (saveLabel ?? (current ? "Save changes" : "Add my lawyer details"))}
+      </Button>
+    </form>
   );
 }

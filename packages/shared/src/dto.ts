@@ -172,6 +172,8 @@ export interface FirmProfileDto {
   logoFileId: string | null;
   areaIds: string[];
   offices: OfficeDto[];
+  /** Individual accounts: no office, video and phone only. */
+  remoteOnly: boolean;
 }
 
 export interface OnboardingDto {
@@ -430,6 +432,8 @@ export interface LawyerCardDto {
   name: string;
   photoFileId: string | null;
   firm: { slug: string; name: string };
+  /** An individual lawyer's account: the firm page is their profile (C-05, C-07). */
+  individual: boolean;
   regulator: Regulator;
   iaaLevel: number | null;
   areas: string[];

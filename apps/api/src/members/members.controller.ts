@@ -66,7 +66,8 @@ export class MembersController {
 
   @Roles(...FIRM_MANAGERS)
   @Get("portal/members")
-  team(@CurrentUser() user: FirmUser): Promise<TeamDto> {
+  async team(@CurrentUser() user: FirmUser): Promise<TeamDto> {
+    await this.members.teamOnly(user);
     return this.members.team(user);
   }
 
@@ -74,10 +75,11 @@ export class MembersController {
   @Throttle({ default: { limit: 20, ttl: 10 * 60_000 } })
   @HttpCode(204)
   @Post("portal/invites")
-  invite(
+  async invite(
     @CurrentUser() user: FirmUser,
     @Body({ schema: inviteCreateSchema }) body: InviteCreateInput,
   ): Promise<void> {
+    await this.members.teamOnly(user);
     return this.members.invite(user, body);
   }
 
@@ -85,31 +87,34 @@ export class MembersController {
   @Throttle({ default: { limit: 20, ttl: 10 * 60_000 } })
   @HttpCode(204)
   @Post("portal/invites/:id/resend")
-  resend(
+  async resend(
     @CurrentUser() user: FirmUser,
     @Param({ schema: idParamSchema }) p: IdParam,
   ): Promise<void> {
+    await this.members.teamOnly(user);
     return this.members.resendInvite(user, p.id);
   }
 
   @Roles(...FIRM_MANAGERS)
   @HttpCode(204)
   @Delete("portal/invites/:id")
-  cancel(
+  async cancel(
     @CurrentUser() user: FirmUser,
     @Param({ schema: idParamSchema }) p: IdParam,
   ): Promise<void> {
+    await this.members.teamOnly(user);
     return this.members.cancelInvite(user, p.id);
   }
 
   @Roles("owner")
   @HttpCode(204)
   @Patch("portal/members/:id")
-  changeRole(
+  async changeRole(
     @CurrentUser() user: FirmUser,
     @Param({ schema: idParamSchema }) p: IdParam,
     @Body({ schema: memberRoleSchema }) body: MemberRoleInput,
   ): Promise<void> {
+    await this.members.teamOnly(user);
     return this.members.changeRole(user, p.id, body.role);
   }
 
@@ -117,20 +122,22 @@ export class MembersController {
   @Roles("owner")
   @HttpCode(204)
   @Post("portal/members/:id/works-for-us")
-  confirmWorksForUs(
+  async confirmWorksForUs(
     @CurrentUser() user: FirmUser,
     @Param({ schema: idParamSchema }) p: IdParam,
   ): Promise<void> {
+    await this.members.teamOnly(user);
     return this.members.confirmWorksForUs(user, p.id);
   }
 
   @Roles("owner")
   @HttpCode(204)
   @Delete("portal/members/:id")
-  remove(
+  async remove(
     @CurrentUser() user: FirmUser,
     @Param({ schema: idParamSchema }) p: IdParam,
   ): Promise<void> {
+    await this.members.teamOnly(user);
     return this.members.remove(user, p.id);
   }
 

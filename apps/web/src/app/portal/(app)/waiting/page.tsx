@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import type { OnboardingDto } from "@gal/shared";
+import { type OnboardingDto, REGULATOR_SHORT } from "@gal/shared";
 import { formatDate } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { PageHeader, useMe } from "@/components/app-shell";
@@ -11,19 +11,23 @@ import { FirmStatusBadge } from "@/components/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-const NEXT = [
-  "We look your firm up on the SRA register.",
+const nextSteps = (register: string, individual: boolean) => [
+  `We look ${individual ? "you" : "your firm"} up on the ${register} register.`,
   "We call or email the contact details shown on the register, not the ones typed at sign-up.",
-  "You get an email as soon as the firm is approved, usually within two working days.",
+  individual
+    ? "You get an email as soon as you are approved, usually within two working days."
+    : "You get an email as soon as the firm is approved, usually within two working days.",
 ];
 
 export default function WaitingPage() {
   const me = useMe();
   const state = useApi<OnboardingDto>("/portal/onboarding");
+  const individual = me.firm?.accountType === "individual";
+  const NEXT = nextSteps(me.firm ? REGULATOR_SHORT[me.firm.regulator] : "SRA", individual);
 
   return (
     <>
-      <PageHeader title="Firm review">{me.firm?.name}</PageHeader>
+      <PageHeader title={individual ? "Account review" : "Firm review"}>{me.firm?.name}</PageHeader>
       {state.error ? (
         <ErrorState error={state.error} onRetry={state.reload} />
       ) : !state.data ? (
@@ -49,12 +53,20 @@ export default function WaitingPage() {
                     <li key={line}>{line}</li>
                   ))}
                 </ol>
-                <p className="text-muted-foreground">
-                  While you wait you can invite your lawyers, so they are checked at the same time.
-                </p>
-                <Link href="/portal/team" className={buttonVariants({ className: "h-11 w-fit" })}>
-                  Invite lawyers <ArrowRight aria-hidden />
-                </Link>
+                {individual ? null : (
+                  <>
+                    <p className="text-muted-foreground">
+                      While you wait you can invite your lawyers, so they are checked at the same
+                      time.
+                    </p>
+                    <Link
+                      href="/portal/team"
+                      className={buttonVariants({ className: "h-11 w-fit" })}
+                    >
+                      Invite lawyers <ArrowRight aria-hidden />
+                    </Link>
+                  </>
+                )}
               </>
             ) : state.data.status === "rejected" ? (
               <>

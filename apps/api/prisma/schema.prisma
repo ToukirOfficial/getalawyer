@@ -233,6 +233,8 @@ model Firm {
   regulator             Regulator     @default(sra)
   regulatorNumber       String
   accountType           AccountType   @default(firm)
+  /// Individual accounts only: no office, clients meet online or by phone (PRD 5.10).
+  remoteOnly            Boolean       @default(false)
   /// IAA firms only: the level (1–3) and categories it is registered for. They cap its advisers.
   iaaLevel              Int?
   iaaCategories         IaaCategory[] @default([])

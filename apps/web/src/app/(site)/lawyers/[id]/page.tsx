@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { RegisterLink } from "@/components/register-link";
 import { type LawyerPageDto } from "@gal/shared";
 import { formatDuration, formatPounds } from "@/lib/format";
@@ -26,6 +26,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function LawyerPage({ params }: Props) {
   const lawyer = await loadLawyer((await params).id);
   if (!lawyer) notFound();
+  // C-05, C-07: an individual lawyer's practice page is their profile.
+  if (lawyer.individual) permanentRedirect(`/firms/${lawyer.firm.slug}`);
 
   return (
     <div className="grid max-w-2xl gap-8 py-8">

@@ -8,6 +8,8 @@ import {
   ONBOARDING_STEPS,
   type OnboardingDto,
   type OnboardingStep,
+  REGULATOR_SHORT,
+  type Regulator,
 } from "@gal/shared";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
@@ -18,21 +20,48 @@ import { CardPanel, PayoutsPanel } from "@/components/billing-panels";
 import { DocumentUploadForm } from "@/components/documents";
 import { FirmProfileForm, OfficesAreasForm } from "@/components/firm-forms";
 import { FormError } from "@/components/form";
+import { LawyerForm, type MyLawyer } from "@/components/lawyer-details";
 import { LegalAccept } from "@/components/legal-accept";
 import { ErrorState, LoadingBlock } from "@/components/states";
 import { DoneBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 
-const SCREENS = [
-  { title: "Profile", needs: ["profile"] },
-  { title: "Offices and areas", needs: ["offices"] },
-  { title: "Insurance, agreements and card", needs: ["insurance", "legal", "card"] },
-  { title: "Payouts", needs: ["payouts"] },
-  { title: "Send for review", needs: [] },
-] as const satisfies readonly { title: string; needs: readonly OnboardingStep[] }[];
+type ScreenKey = "lawyer" | "profile" | "offices" | "documents" | "payouts" | "send";
+interface Screen {
+  key: ScreenKey;
+  title: string;
+  needs: readonly OnboardingStep[];
+}
+
+const FIRM_SCREENS: Screen[] = [
+  { key: "profile", title: "Profile", needs: ["profile"] },
+  { key: "offices", title: "Offices and areas", needs: ["offices"] },
+  {
+    key: "documents",
+    title: "Insurance, agreements and card",
+    needs: ["insurance", "legal", "card"],
+  },
+  { key: "payouts", title: "Payouts", needs: ["payouts"] },
+  { key: "send", title: "Send for review", needs: [] },
+];
+
+/** P-39: an individual lawyer sets up their own details and their practice in one go. */
+const INDIVIDUAL_SCREENS: Screen[] = [
+  { key: "lawyer", title: "Your lawyer details", needs: ["lawyer"] },
+  { key: "profile", title: "Profile", needs: ["profile"] },
+  { key: "offices", title: "Where you meet clients", needs: ["offices"] },
+  {
+    key: "documents",
+    title: "Insurance, agreements and card",
+    needs: ["insurance", "legal", "card"],
+  },
+  { key: "payouts", title: "Payouts", needs: ["payouts"] },
+  { key: "send", title: "Send for review", needs: [] },
+];
 
 const STEP_LABELS: Record<OnboardingStep, string> = {
-  profile: "Firm profile",
+  lawyer: "Photo, areas of law and practising certificate",
+  profile: "Profile",
   offices: "Offices and areas of law",
   insurance: "Insurance document",
   legal: "Firm terms and Data Processing Agreement",
@@ -40,12 +69,29 @@ const STEP_LABELS: Record<OnboardingStep, string> = {
   payouts: "Payouts with Stripe",
 };
 
-const done = (state: OnboardingDto, screen: number): boolean =>
-  SCREENS[screen]!.needs.every((step) => state.steps[step]);
+const done = (state: OnboardingDto, screen: Screen): boolean =>
+  screen.needs.every((step) => state.steps[step]);
 
-function firstOpen(state: OnboardingDto): number {
-  const index = SCREENS.findIndex((_, i) => i < 4 && !done(state, i));
-  return index === -1 ? 4 : index;
+function firstOpen(state: OnboardingDto, screens: Screen[]): number {
+  const index = screens.findIndex((screen) => screen.key !== "send" && !done(state, screen));
+  return index === -1 ? screens.length - 1 : index;
+}
+
+/** Step 1 for individuals: the same form as under Settings, with the regulator fixed. */
+function LawyerStep({ regulator, onSaved }: { regulator: Regulator; onSaved: () => void }) {
+  const lawyer = useApi<MyLawyer | null>("/portal/me/lawyer");
+  if (lawyer.error) return <ErrorState error={lawyer.error} onRetry={lawyer.reload} />;
+  if (lawyer.loading && lawyer.data === undefined) return <LoadingBlock rows={3} />;
+  const current = lawyer.data ?? null;
+  return (
+    <LawyerForm
+      key={current?.id ?? "new"}
+      current={current}
+      lockedRegulator={regulator}
+      saveLabel="Save and continue"
+      onSaved={onSaved}
+    />
+  );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -70,13 +116,19 @@ function Wizard({
   const router = useRouter();
   const reloadMe = useReloadMe();
   const isOwner = me.role === "owner";
+  const individual = firm.accountType === "individual";
+  const screens = individual ? INDIVIDUAL_SCREENS : FIRM_SCREENS;
+  const indexOf = (key: ScreenKey) => screens.findIndex((item) => item.key === key);
   const [screen, setScreen] = useState(() =>
-    new URLSearchParams(window.location.search).get("step") === "payouts" ? 3 : firstOpen(state),
+    new URLSearchParams(window.location.search).get("step") === "payouts"
+      ? indexOf("payouts")
+      : firstOpen(state, screens),
   );
+  const current = screens[screen]!;
   const submit = useFormAction();
   const next = () => {
     reload();
-    setScreen((current) => Math.min(current + 1, 4));
+    setScreen((at) => Math.min(at + 1, screens.length - 1));
   };
 
   async function send() {
@@ -92,11 +144,11 @@ function Wizard({
     <>
       <nav aria-label="Set-up steps" className="mb-8">
         <p className="mb-3 text-sm text-muted-foreground">
-          Step {screen + 1} of {SCREENS.length}
+          Step {screen + 1} of {screens.length}
         </p>
         <ol className="flex gap-2">
-          {SCREENS.map((item, index) => {
-            const finished = index < 4 ? done(state, index) : state.status === "pending";
+          {screens.map((item, index) => {
+            const finished = item.key === "send" ? state.status === "pending" : done(state, item);
             return (
               <li key={item.title} className="min-w-0 flex-1">
                 <button
@@ -129,13 +181,15 @@ function Wizard({
         </ol>
       </nav>
 
-      <h2 className="mb-4 text-lg font-semibold">{SCREENS[screen]!.title}</h2>
+      <h2 className="mb-4 text-lg font-semibold">{current.title}</h2>
 
-      {screen === 0 ? (
+      {current.key === "lawyer" ? (
+        <LawyerStep regulator={firm.register.regulator} onSaved={next} />
+      ) : current.key === "profile" ? (
         <FirmProfileForm firm={firm} onSaved={next} saveLabel="Save and continue" />
-      ) : screen === 1 ? (
+      ) : current.key === "offices" ? (
         <OfficesAreasForm firm={firm} onSaved={next} saveLabel="Save and continue" />
-      ) : screen === 2 ? (
+      ) : current.key === "documents" ? (
         <div className="grid gap-8">
           <Section title="1. Professional indemnity insurance">
             {state.steps.insurance ? (
@@ -155,20 +209,20 @@ function Wizard({
           <Button
             size="touch"
             className="w-fit"
-            disabled={!done(state, 2)}
-            onClick={() => setScreen(3)}
+            disabled={!done(state, current)}
+            onClick={() => setScreen(indexOf("payouts"))}
           >
             Continue
           </Button>
         </div>
-      ) : screen === 3 ? (
+      ) : current.key === "payouts" ? (
         <div className="grid gap-6">
           <PayoutsPanel isOwner={isOwner} returnTo="onboarding" onChanged={reload} />
           <Button
             size="touch"
             className="w-fit"
             disabled={!state.steps.payouts}
-            onClick={() => setScreen(4)}
+            onClick={() => setScreen(indexOf("send"))}
           >
             Continue
           </Button>
@@ -182,15 +236,16 @@ function Wizard({
             </p>
           ) : null}
           <ul className="divide-y rounded-xl border bg-card">
-            {ONBOARDING_STEPS.map((step) => (
+            {ONBOARDING_STEPS.filter((step) => step !== "lawyer" || individual).map((step) => (
               <li key={step} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                 {STEP_LABELS[step]} <DoneBadge done={state.steps[step]} />
               </li>
             ))}
           </ul>
           <p className="text-sm text-muted-foreground">
-            We then confirm your firm using the contact details on the SRA register, not the details
-            typed here. This usually takes one or two working days.
+            {individual
+              ? `We then check you on the ${REGULATOR_SHORT[firm.register.regulator]} register and contact you using the details there, not the details typed here. This usually takes one or two working days.`
+              : `We then confirm your firm using the contact details on the ${REGULATOR_SHORT[firm.register.regulator]} register, not the details typed here. This usually takes one or two working days.`}
           </p>
           <FormError message={submit.error} />
           {isOwner ? (
@@ -214,6 +269,8 @@ function Wizard({
 }
 
 export default function OnboardingPage() {
+  const me = useMe();
+  const individual = me.firm?.accountType === "individual";
   const state = useApi<OnboardingDto>("/portal/onboarding");
   const firm = useApi<FirmProfileDto>("/portal/firm");
   const error = state.error ?? firm.error;
@@ -224,8 +281,8 @@ export default function OnboardingPage() {
 
   return (
     <>
-      <PageHeader title="Set up your firm">
-        Five short steps. Your answers are saved as you go.
+      <PageHeader title={individual ? "Set up your account" : "Set up your firm"}>
+        {individual ? "Six" : "Five"} short steps. Your answers are saved as you go.
       </PageHeader>
       {error ? (
         <ErrorState error={error} onRetry={reload} />

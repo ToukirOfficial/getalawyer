@@ -21,7 +21,7 @@ import { api, asApiError } from "@/lib/api";
 import { formatDuration, formatPounds, priceLine, toPence } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { useFormAction } from "@/lib/use-form";
-import { PageHeader } from "@/components/app-shell";
+import { PageHeader, useMe } from "@/components/app-shell";
 import {
   CheckGroup,
   FormError,
@@ -341,6 +341,7 @@ function ServiceDialog({
 }
 
 export default function ServicesPage() {
+  const individual = useMe().firm?.accountType === "individual";
   const services = useApi<ServicesDto>("/portal/services");
   const [editing, setEditing] = useState<ServiceDto | "new">();
   const [moving, setMoving] = useState(false);
@@ -390,8 +391,11 @@ export default function ServicesPage() {
               Pick your areas of law
             </Link>
           ) : (
-            <Link href="/portal/team" className="font-medium text-primary underline">
-              Invite a lawyer
+            <Link
+              href={individual ? "/portal/settings" : "/portal/team"}
+              className="font-medium text-primary underline"
+            >
+              {individual ? "Add your lawyer details" : "Invite a lawyer"}
             </Link>
           )}
           .

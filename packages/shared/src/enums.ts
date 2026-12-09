@@ -112,6 +112,8 @@ export const LEGAL_LABELS: Record<LegalKey, string> = {
 export const FIRM_LEGAL_KEYS = ["firm_terms", "dpa"] as const satisfies readonly LegalKey[];
 
 export const ONBOARDING_STEPS = [
+  /** Individual accounts only (photo, areas, certificate); always done for a firm. */
+  "lawyer",
   "profile",
   "offices",
   "insurance",

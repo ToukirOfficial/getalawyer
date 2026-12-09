@@ -64,6 +64,7 @@ const optionsSelect = {
       id: true,
       slug: true,
       name: true,
+      accountType: true,
       stripeAccountId: true,
       payoutsReady: true,
       talkNowPrices: { where: { enabled: true }, orderBy: { minutes: "asc" } },

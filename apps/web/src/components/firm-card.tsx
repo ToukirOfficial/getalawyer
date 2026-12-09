@@ -139,7 +139,7 @@ export function LawyerCard({ lawyer, showFirm }: { lawyer: LawyerCardDto; showFi
       <div className="grid min-w-0 flex-1 gap-1">
         <h3 className="font-semibold">
           <Link
-            href={`/lawyers/${lawyer.id}`}
+            href={lawyer.individual ? `/firms/${lawyer.firm.slug}` : `/lawyers/${lawyer.id}`}
             className="outline-none after:absolute after:inset-0"
           >
             {lawyer.name}

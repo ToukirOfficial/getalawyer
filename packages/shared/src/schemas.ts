@@ -271,10 +271,18 @@ export const officeSchema = z.object({
 export type OfficeInput = z.infer<typeof officeSchema>;
 
 /** Step 2 of onboarding: where the firm is and what it does. */
-export const firmOfficesSchema = z.object({
-  offices: z.array(officeSchema).min(1, "Add at least one office").max(10),
-  areaIds: z.array(z.uuid()).min(1, "Pick at least one area").max(20),
-});
+export const firmOfficesSchema = z
+  .object({
+    offices: z.array(officeSchema).max(10),
+    areaIds: z.array(z.uuid()).min(1, "Pick at least one area").max(20),
+    /** Individual accounts only: no office, clients meet by video or phone (P-39). */
+    remoteOnly: z.boolean().default(false),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.remoteOnly && v.offices.length === 0) {
+      ctx.addIssue({ code: "custom", path: ["offices"], message: "Add at least one office" });
+    }
+  });
 export type FirmOfficesInput = z.infer<typeof firmOfficesSchema>;
 
 /** A new insurance document or practising certificate. Sent as a multipart form with `file`. */

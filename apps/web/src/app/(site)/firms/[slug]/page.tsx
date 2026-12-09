@@ -13,6 +13,13 @@ import { buttonVariants } from "@/components/ui/button";
 
 type Props = { params: Promise<{ slug: string }> };
 
+const INDIVIDUAL_LABEL: Record<FirmPageDto["register"]["regulator"], string> = {
+  sra: "Freelance solicitor",
+  bsb: "Public Access barrister",
+  cilex: "CILEx lawyer",
+  iaa: "Immigration adviser",
+};
+
 const loadFirm = (slug: string) =>
   /^[a-z0-9-]+$/.test(slug) ? publicApi<FirmPageDto>(`/firms/${slug}`) : null;
 
@@ -106,13 +113,25 @@ function Service({
 export default async function FirmPage({ params }: Props) {
   const firm = await loadFirm((await params).slug);
   if (!firm) notFound();
+  // C-05, C-07: for an individual lawyer this one page is both the practice and the profile.
+  const individual = firm.accountType === "individual";
+  const solo = individual ? firm.lawyers[0] : undefined;
 
   return (
     <div className="grid gap-10 py-8">
       <header className="flex flex-wrap items-start gap-4">
-        <Picture fileId={firm.logoFileId} name={firm.name} className="size-20" />
+        {solo ? (
+          <Picture fileId={solo.photoFileId} name={firm.name} round className="size-24" />
+        ) : (
+          <Picture fileId={firm.logoFileId} name={firm.name} className="size-20" />
+        )}
         <div className="grid min-w-0 flex-1 gap-2">
           <h1 className="text-3xl font-semibold tracking-tight">{firm.name}</h1>
+          {individual ? (
+            <p className="text-sm text-muted-foreground">
+              {INDIVIDUAL_LABEL[firm.register.regulator]} working independently
+            </p>
+          ) : null}
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <RegisterLink register={firm.register} />
             <span className="text-muted-foreground">{firm.languages.join(", ")}</span>
@@ -160,7 +179,9 @@ export default async function FirmPage({ params }: Props) {
             <p className="mt-1 text-sm text-muted-foreground">
               {firm.online > 0
                 ? "By video, as soon as the lawyer accepts. Your card is only charged once you are both in the call."
-                : "By video, when one of the firm's lawyers is online. Nobody is online right now."}
+                : individual
+                  ? `By video, when ${firm.name} is online. They are not online right now.`
+                  : "By video, when one of the firm's lawyers is online. Nobody is online right now."}
             </p>
           </div>
           <ul className="grid gap-3 sm:grid-cols-3">
@@ -183,7 +204,7 @@ export default async function FirmPage({ params }: Props) {
                     href={`/lawyers/${lawyer.id}/talk`}
                     className={buttonVariants({ size: "touch" })}
                   >
-                    Talk to {lawyer.name} now
+                    {individual ? "Talk now" : `Talk to ${lawyer.name} now`}
                   </Link>
                 ))}
             </div>
@@ -196,7 +217,9 @@ export default async function FirmPage({ params }: Props) {
           Book an appointment
         </h2>
         {firm.services.length === 0 ? (
-          <p className="text-sm text-muted-foreground">This firm has no services to book yet.</p>
+          <p className="text-sm text-muted-foreground">
+            {individual ? "No services to book yet." : "This firm has no services to book yet."}
+          </p>
         ) : (
           <ul className="grid gap-3">
             {firm.services.map((service) => (
@@ -206,7 +229,7 @@ export default async function FirmPage({ params }: Props) {
         )}
       </section>
 
-      {firm.lawyers.length > 0 ? (
+      {firm.lawyers.length > 0 && !individual ? (
         <section aria-labelledby="lawyers-heading" className="grid gap-3">
           <h2 id="lawyers-heading" className="text-xl font-semibold tracking-tight">
             Lawyers
@@ -223,8 +246,13 @@ export default async function FirmPage({ params }: Props) {
 
       <section aria-labelledby="offices-heading" className="grid gap-3">
         <h2 id="offices-heading" className="text-xl font-semibold tracking-tight">
-          Offices
+          {individual ? "Where to meet" : "Offices"}
         </h2>
+        {firm.offices.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Works remotely: appointments are by video or phone.
+          </p>
+        ) : null}
         <ul className="grid gap-3 sm:grid-cols-2">
           {firm.offices.map((office) => (
             <li key={office.mapUrl} className="rounded-xl border bg-card p-4 text-sm">

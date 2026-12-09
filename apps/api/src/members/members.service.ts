@@ -309,6 +309,17 @@ export class MembersService {
   }
 
   /** The signed-in member's own lawyer profile, if any. */
+  /** PRD 5.10 (P-39): an individual lawyer's account has no team and no invites. */
+  async teamOnly(user: FirmUser): Promise<void> {
+    const firm = await this.db.firm.findUniqueOrThrow({
+      where: { id: user.firmId },
+      select: { accountType: true },
+    });
+    if (firm.accountType === "individual") {
+      throw new ForbiddenException("Individual accounts have no team or invites.");
+    }
+  }
+
   async myLawyer(user: FirmUser) {
     const lawyer = await this.db.lawyerProfile.findFirst({
       where: { memberId: user.memberId, firmId: user.firmId },
@@ -516,6 +527,13 @@ export class MembersService {
     await tx.lawyerArea.createMany({
       data: areas.map((area) => ({ lawyerId: lawyer.id, areaId: area.id })),
     });
+    // An individual account's areas are its one lawyer's areas (P-39).
+    if (firm.accountType === "individual") {
+      await tx.firmArea.deleteMany({ where: { firmId: args.firmId } });
+      await tx.firmArea.createMany({
+        data: areas.map((area) => ({ firmId: args.firmId, areaId: area.id })),
+      });
+    }
     if (certificate) {
       await tx.document.create({
         data: {

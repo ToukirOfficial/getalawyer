@@ -85,7 +85,7 @@ export const lawyerSelect = {
   iaaLevel: true,
   iaaCategories: true,
   member: { select: { user: { select: { name: true } } } },
-  firm: { select: { slug: true, name: true } },
+  firm: { select: { slug: true, name: true, accountType: true } },
   areas: {
     where: { area: { blocked: false } },
     select: { area: { select: { name: true } } },
@@ -98,7 +98,8 @@ export const toLawyerCard = (lawyer: LawyerRow, online: Set<string>): LawyerCard
   id: lawyer.id,
   name: lawyer.member.user.name,
   photoFileId: lawyer.photoFileId,
-  firm: lawyer.firm,
+  firm: { slug: lawyer.firm.slug, name: lawyer.firm.name },
+  individual: lawyer.firm.accountType === "individual",
   regulator: lawyer.regulator,
   iaaLevel: lawyer.iaaLevel,
   areas: lawyer.areas.map((link) => link.area.name),

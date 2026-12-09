@@ -87,7 +87,15 @@ const NAV: NavItem[] = [
     icon: Link2,
     roles: FIRM_MANAGERS,
   },
-  { href: "/portal/team", group: "Your firm", label: "Team", icon: Users, roles: FIRM_MANAGERS },
+  {
+    href: "/portal/team",
+    group: "Your firm",
+    label: "Team",
+    icon: Users,
+    roles: FIRM_MANAGERS,
+    // P-39: an individual lawyer works alone.
+    when: (me) => me.firm?.accountType !== "individual",
+  },
   {
     href: "/portal/documents",
     group: "Your firm",

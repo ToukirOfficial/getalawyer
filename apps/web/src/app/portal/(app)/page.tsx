@@ -45,7 +45,7 @@ export default function PortalHome() {
             {manages && firm.status !== "approved" ? (
               <Link
                 href={firm.status === "draft" ? "/portal/onboarding" : "/portal/waiting"}
-                className={buttonVariants({ className: "h-10 w-fit" })}
+                className={buttonVariants({ className: "h-11 w-fit" })}
               >
                 {firm.status === "draft" ? "Continue set-up" : "See the review"}{" "}
                 <ArrowRight aria-hidden />
@@ -68,7 +68,7 @@ export default function PortalHome() {
                 : "Keep your practising certificate in date under Settings."}
               <Link
                 href="/portal/settings"
-                className={buttonVariants({ variant: "outline", className: "h-10 w-fit" })}
+                className={buttonVariants({ variant: "outline", className: "h-11 w-fit" })}
               >
                 Open settings <ArrowRight aria-hidden />
               </Link>
@@ -76,7 +76,7 @@ export default function PortalHome() {
           </Card>
         ) : null}
 
-        {manages ? (
+        {manages && firm.accountType !== "individual" ? (
           <Card>
             <CardHeader>
               <CardDescription>Team</CardDescription>

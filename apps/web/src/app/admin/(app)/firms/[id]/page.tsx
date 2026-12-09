@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const STEP_LABELS = {
+  lawyer: "Lawyer details",
   profile: "Profile",
   offices: "Offices and areas",
   insurance: "Insurance",
@@ -224,7 +225,9 @@ export default function FirmDetailPage() {
           </CardHeader>
           <CardContent>
             <ul className="grid gap-2 text-sm sm:grid-cols-2">
-              {ONBOARDING_STEPS.map((step) => (
+              {ONBOARDING_STEPS.filter(
+                (step) => step !== "lawyer" || data.accountType === "individual",
+              ).map((step) => (
                 <li key={step} className="flex items-center justify-between gap-3">
                   {STEP_LABELS[step]} <DoneBadge done={data.steps[step]} />
                 </li>

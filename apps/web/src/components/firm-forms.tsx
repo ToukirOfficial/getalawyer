@@ -7,7 +7,7 @@ import { type AreaDto, type FirmProfileDto, LANGUAGES, MAX_UPLOAD_MB } from "@ga
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { useFormAction } from "@/lib/use-form";
-import { CheckGroup, FormError, TextAreaField, TextField } from "./form";
+import { CheckGroup, FormError, TextAreaField, TextField, TickField } from "./form";
 import { ErrorState, LoadingBlock } from "./states";
 import { Button } from "./ui/button";
 
@@ -144,6 +144,8 @@ export function OfficesAreasForm({ firm, onSaved, saveLabel = "Save" }: FormProp
       : [blankOffice()],
   );
   const [areaIds, setAreaIds] = useState<string[]>(firm.areaIds);
+  const [remoteOnly, setRemoteOnly] = useState(firm.remoteOnly);
+  const individual = firm.accountType === "individual";
   const form = useFormAction();
 
   const change = (key: number, patch: Partial<OfficeRow>) =>
@@ -164,11 +166,12 @@ export function OfficesAreasForm({ firm, onSaved, saveLabel = "Save" }: FormProp
             postcode: office.postcode,
           })),
           areaIds,
+          remoteOnly: individual && remoteOnly,
         },
       });
     });
     if (ok && saved) {
-      toast.success("Offices and areas saved.");
+      toast.success(individual ? "Saved." : "Offices and areas saved.");
       onSaved(saved);
     }
   }
@@ -178,71 +181,83 @@ export function OfficesAreasForm({ firm, onSaved, saveLabel = "Save" }: FormProp
 
   return (
     <form onSubmit={submit} className="grid max-w-xl gap-6" noValidate>
-      <div className="grid gap-4">
-        {offices.map((office, index) => (
-          <fieldset key={office.key} className="grid gap-3 rounded-xl border bg-card p-4">
-            <legend className="flex w-full items-center justify-between px-1 text-sm font-medium">
-              Office {index + 1}
-            </legend>
-            <TextField
-              label="Address line 1"
-              autoComplete="address-line1"
-              value={office.line1}
-              onChange={(e) => change(office.key, { line1: e.target.value })}
-              required
-              error={form.fields[`offices.${index}.line1`]}
-            />
-            <TextField
-              label="Address line 2"
-              autoComplete="address-line2"
-              value={office.line2}
-              onChange={(e) => change(office.key, { line2: e.target.value })}
-              hint="Optional."
-            />
-            <div className="grid gap-3 sm:grid-cols-2">
+      {individual ? (
+        <TickField checked={remoteOnly} onChange={(e) => setRemoteOnly(e.target.checked)}>
+          I work remotely and have no office. Clients meet me by video or phone.
+        </TickField>
+      ) : null}
+      {individual && remoteOnly ? null : (
+        <div className="grid gap-4">
+          {form.fields.offices ? (
+            <p className="text-sm text-destructive">{form.fields.offices}</p>
+          ) : null}
+          {offices.map((office, index) => (
+            <fieldset key={office.key} className="grid gap-3 rounded-xl border bg-card p-4">
+              <legend className="flex w-full items-center justify-between px-1 text-sm font-medium">
+                Office {index + 1}
+              </legend>
               <TextField
-                label="Town or city"
-                autoComplete="address-level2"
-                value={office.town}
-                onChange={(e) => change(office.key, { town: e.target.value })}
+                label="Address line 1"
+                autoComplete="address-line1"
+                value={office.line1}
+                onChange={(e) => change(office.key, { line1: e.target.value })}
                 required
-                error={form.fields[`offices.${index}.town`]}
+                error={form.fields[`offices.${index}.line1`]}
               />
               <TextField
-                label="Postcode"
-                autoComplete="postal-code"
-                value={office.postcode}
-                onChange={(e) => change(office.key, { postcode: e.target.value })}
-                required
-                error={form.fields[`offices.${index}.postcode`]}
+                label="Address line 2"
+                autoComplete="address-line2"
+                value={office.line2}
+                onChange={(e) => change(office.key, { line2: e.target.value })}
+                hint="Optional."
               />
-            </div>
-            {offices.length > 1 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-10 w-fit text-destructive"
-                onClick={() => setOffices((rows) => rows.filter((row) => row.key !== office.key))}
-              >
-                <Trash2 aria-hidden /> Remove this office
-              </Button>
-            ) : null}
-          </fieldset>
-        ))}
-        {offices.length < 10 ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 w-fit"
-            onClick={() => setOffices((rows) => [...rows, blankOffice()])}
-          >
-            <Plus aria-hidden /> Add another office
-          </Button>
-        ) : null}
-      </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <TextField
+                  label="Town or city"
+                  autoComplete="address-level2"
+                  value={office.town}
+                  onChange={(e) => change(office.key, { town: e.target.value })}
+                  required
+                  error={form.fields[`offices.${index}.town`]}
+                />
+                <TextField
+                  label="Postcode"
+                  autoComplete="postal-code"
+                  value={office.postcode}
+                  onChange={(e) => change(office.key, { postcode: e.target.value })}
+                  required
+                  error={form.fields[`offices.${index}.postcode`]}
+                />
+              </div>
+              {offices.length > 1 ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-11 w-fit text-destructive"
+                  onClick={() => setOffices((rows) => rows.filter((row) => row.key !== office.key))}
+                >
+                  <Trash2 aria-hidden /> Remove this office
+                </Button>
+              ) : null}
+            </fieldset>
+          ))}
+          {offices.length < 10 ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 w-fit"
+              onClick={() => setOffices((rows) => [...rows, blankOffice()])}
+            >
+              <Plus aria-hidden /> Add another office
+            </Button>
+          ) : null}
+        </div>
+      )}
       <CheckGroup
-        legend="Areas of law the firm offers"
-        options={areas.data.map((area) => ({ value: area.id, label: area.name }))}
+        legend={individual ? "Areas of law you offer" : "Areas of law the firm offers"}
+        options={areas.data
+          .filter((area) => firm.register.regulator !== "iaa" || area.immigration)
+          .map((area) => ({ value: area.id, label: area.name }))}
         value={areaIds}
         onChange={setAreaIds}
         error={form.fields.areaIds}

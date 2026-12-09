@@ -63,6 +63,7 @@ export class OnboardingService {
       languages: firm.languages,
       logoFileId: firm.logoFileId,
       areaIds: firm.areas.map((area) => area.areaId),
+      remoteOnly: firm.remoteOnly,
       offices: firm.offices.map((o) => ({
         id: o.id,
         line1: o.line1,
@@ -109,8 +110,15 @@ export class OnboardingService {
     const areaIds = [...new Set(input.areaIds)];
     const firm = await this.db.firm.findUniqueOrThrow({
       where: { id: user.firmId },
-      select: { regulator: true, iaaLevel: true, iaaCategories: true },
+      select: { regulator: true, iaaLevel: true, iaaCategories: true, accountType: true },
     });
+    const individual = firm.accountType === "individual";
+    if (input.remoteOnly && !individual) {
+      throw new UnprocessableEntityException({
+        message: "Some fields need fixing",
+        fields: [{ field: "offices", message: "A firm needs at least one office" }],
+      });
+    }
     const areas = await this.db.areaOfLaw.findMany({
       where: { id: { in: areaIds } },
       select: { immigration: true, blocked: true },
@@ -127,13 +135,17 @@ export class OnboardingService {
       );
     }
     await this.db.$transaction(async (tx) => {
+      await tx.firm.update({
+        where: { id: user.firmId },
+        data: { remoteOnly: input.remoteOnly },
+      });
       const existing = await tx.office.findMany({
         where: { firmId: user.firmId },
         select: { id: true },
       });
       const mine = new Set(existing.map((office) => office.id));
       const kept = new Set<string>();
-      for (const { id, ...office } of input.offices) {
+      for (const { id, ...office } of input.remoteOnly ? [] : input.offices) {
         // An id from another firm is treated as a new office: it can never touch theirs.
         if (id && mine.has(id)) {
           // The map position is looked up again, in case the postcode changed.
@@ -146,10 +158,23 @@ export class OnboardingService {
       await tx.office.deleteMany({
         where: { firmId: user.firmId, id: { in: [...mine].filter((id) => !kept.has(id)) } },
       });
+      // An individual's areas are their lawyer areas, so both lists stay the same.
       await tx.firmArea.deleteMany({ where: { firmId: user.firmId } });
       await tx.firmArea.createMany({
         data: areaIds.map((areaId) => ({ firmId: user.firmId, areaId })),
       });
+      if (individual) {
+        const lawyer = await tx.lawyerProfile.findFirst({
+          where: { firmId: user.firmId },
+          select: { id: true },
+        });
+        if (lawyer) {
+          await tx.lawyerArea.deleteMany({ where: { lawyerId: lawyer.id } });
+          await tx.lawyerArea.createMany({
+            data: areaIds.map((areaId) => ({ lawyerId: lawyer.id, areaId })),
+          });
+        }
+      }
     });
     await this.queue.add("offices.locate", { firmId: user.firmId });
     return this.profile(user);
@@ -164,9 +189,34 @@ export class OnboardingService {
         languages: true,
         stripePaymentMethodId: true,
         payoutsReady: true,
+        accountType: true,
+        remoteOnly: true,
         _count: { select: { offices: true, areas: true } },
       },
     });
+    // P-39: an individual's own lawyer details are part of set-up.
+    let lawyer = true;
+    if (firm.accountType === "individual") {
+      const profile = await this.db.lawyerProfile.findFirst({
+        where: { firmId },
+        select: {
+          photoFileId: true,
+          _count: { select: { areas: true } },
+          documents: {
+            where: {
+              type: "practising_certificate",
+              status: { in: ["pending", "approved"] },
+              expiresOn: { gt: startOfToday() },
+            },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      });
+      lawyer = Boolean(
+        profile?.photoFileId && profile._count.areas > 0 && profile.documents.length > 0,
+      );
+    }
     const insurance = await this.db.document.count({
       where: {
         firmId,
@@ -177,8 +227,9 @@ export class OnboardingService {
       },
     });
     return {
+      lawyer,
       profile: Boolean(firm.about) && firm.languages.length > 0,
-      offices: firm._count.offices > 0 && firm._count.areas > 0,
+      offices: (firm._count.offices > 0 || firm.remoteOnly) && firm._count.areas > 0,
       insurance: insurance > 0,
       legal: !(await this.legal.needsAcceptance(firmId)),
       card: firm.stripePaymentMethodId !== null,

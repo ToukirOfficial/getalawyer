@@ -144,8 +144,11 @@ export class SellingService {
     // P-41 (PRD 5.10): the firm must be allowed to offer it, and each lawyer to deliver it.
     const firm = await this.db.firm.findUniqueOrThrow({
       where: { id: firmId },
-      select: { regulator: true, iaaLevel: true, iaaCategories: true },
+      select: { regulator: true, iaaLevel: true, iaaCategories: true, remoteOnly: true },
     });
+    if (firm.remoteOnly && input.modes.includes("in_person")) {
+      throw fieldError("modes", "You work remotely, so you cannot offer in-person meetings.");
+    }
     const facts = {
       area: link.area,
       requiredIaaLevel: input.requiredIaaLevel,
