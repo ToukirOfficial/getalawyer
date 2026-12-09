@@ -52,8 +52,8 @@ export function invoiceNote(invoice: InvoiceDto): string {
 export function InvoiceLines({ invoice }: { invoice: InvoiceDto }) {
   return (
     <details className="mt-2 text-sm">
-      <summary className="inline-flex min-h-9 cursor-pointer items-center rounded-md px-1 text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-        {invoice.lines.length} {invoice.lines.length === 1 ? "line" : "lines"}
+      <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-md text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+        Show what is on it ({invoice.lines.length} {invoice.lines.length === 1 ? "line" : "lines"})
       </summary>
       <ul className="mt-1 divide-y rounded-lg border">
         {invoice.lines.map((line, index) => (
@@ -120,19 +120,19 @@ export function InvoicesPanel() {
                 </div>
                 <span className="font-medium tabular-nums">{formatPounds(invoice.totalPence)}</span>
                 <InvoiceStatusPill status={invoice.status} />
-                {invoice.pdfReady ? (
-                  <a
-                    href={`/api/portal/invoices/${invoice.id}/pdf`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={buttonVariants({ variant: "outline", className: "h-10" })}
-                  >
-                    <FileText aria-hidden /> PDF
-                    <span className="sr-only">for {monthLabel(invoice.period)}</span>
-                  </a>
-                ) : null}
               </div>
               <p className="mt-1 text-sm text-muted-foreground">{invoiceNote(invoice)}</p>
+              {invoice.pdfReady ? (
+                <a
+                  href={`/api/portal/invoices/${invoice.id}/pdf`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={buttonVariants({ variant: "outline", className: "mt-3 h-11" })}
+                >
+                  <FileText aria-hidden /> Download PDF
+                  <span className="sr-only">for {monthLabel(invoice.period)}</span>
+                </a>
+              ) : null}
               <InvoiceLines invoice={invoice} />
             </li>
           ))}
@@ -280,7 +280,7 @@ export function ExportBookings() {
             value={from}
             max={to || undefined}
             onChange={(e) => setFrom(e.target.value)}
-            className="h-10 w-40 text-base md:text-base"
+            className="h-11 w-40 text-base md:text-base"
           />
         </label>
         <label className="grid gap-1 text-sm font-medium">
@@ -290,14 +290,14 @@ export function ExportBookings() {
             value={to}
             min={from || undefined}
             onChange={(e) => setTo(e.target.value)}
-            className="h-10 w-40 text-base md:text-base"
+            className="h-11 w-40 text-base md:text-base"
           />
         </label>
         {valid ? (
           <a
             href={`/api/portal/export/bookings?from=${from}&to=${to}`}
             download
-            className={buttonVariants({ variant: "outline", className: "h-10" })}
+            className={buttonVariants({ variant: "outline", className: "h-11" })}
           >
             <Download aria-hidden /> Download CSV
           </a>

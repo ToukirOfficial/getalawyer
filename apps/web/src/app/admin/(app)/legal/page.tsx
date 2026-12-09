@@ -130,7 +130,7 @@ export default function LegalDocumentsPage() {
                 </div>
                 <Button
                   variant="outline"
-                  className="h-10"
+                  className="h-11"
                   onClick={() => setEditing({ key, current })}
                 >
                   {canPublish ? "Edit" : "Read"}

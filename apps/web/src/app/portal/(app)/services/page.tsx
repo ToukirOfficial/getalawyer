@@ -447,7 +447,7 @@ export default function ServicesPage() {
                 >
                   <ArrowDown className="size-4.5" aria-hidden />
                 </Button>
-                <Button variant="outline" className="h-10" onClick={() => setEditing(service)}>
+                <Button variant="outline" className="h-11" onClick={() => setEditing(service)}>
                   Edit
                 </Button>
               </div>

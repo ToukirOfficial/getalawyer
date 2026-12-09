@@ -290,7 +290,7 @@ function InviteRow({ invite, onChanged }: { invite: InviteDto; onChanged: () => 
       <div className="flex gap-2">
         <Button
           variant="outline"
-          className="h-10"
+          className="h-11"
           disabled={busy}
           onClick={() =>
             run(
@@ -303,7 +303,7 @@ function InviteRow({ invite, onChanged }: { invite: InviteDto; onChanged: () => 
         </Button>
         <Button
           variant="ghost"
-          className="h-10"
+          className="h-11"
           disabled={busy}
           onClick={() =>
             run(

@@ -31,7 +31,7 @@ const VIEWS: [View, string][] = [
   ["day", "Day"],
   ["week", "Week"],
 ];
-const selectClass = "[&_select]:h-10 [&_select]:text-base";
+const selectClass = "[&_select]:h-11 [&_select]:text-base";
 
 function List({ lawyerId }: { lawyerId: string }) {
   const [page, setPage] = useState(1);
@@ -87,7 +87,7 @@ function List({ lawyerId }: { lawyerId: string }) {
             type="date"
             value={from}
             onChange={(e) => change(() => setFrom(e.target.value))}
-            className="h-10 w-40 text-base md:text-base"
+            className="h-11 w-40 text-base md:text-base"
           />
         </label>
       </div>
@@ -160,7 +160,7 @@ function Calendar({ days, lawyerId }: { days: 1 | 7; lawyerId: string }) {
           </Button>
           <Button
             variant="outline"
-            className="h-10"
+            className="h-11"
             disabled={first === today}
             onClick={() => setFirst(today)}
           >

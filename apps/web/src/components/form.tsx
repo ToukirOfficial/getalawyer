@@ -154,7 +154,7 @@ export function CheckGroup({
             <label
               key={option.value}
               className={cn(
-                "flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-sm transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+                "flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-sm transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
                 checked
                   ? "border-primary bg-secondary font-medium text-secondary-foreground"
                   : "bg-card hover:bg-muted",

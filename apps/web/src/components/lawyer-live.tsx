@@ -293,7 +293,7 @@ function PushToggle() {
           <FormError message={form.error} />
           <Button
             variant="outline"
-            className="h-10 w-fit"
+            className="h-11 w-fit"
             disabled={form.busy || !data}
             onClick={() => void form.run(on ? disable : enable)}
           >

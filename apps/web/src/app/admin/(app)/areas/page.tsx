@@ -193,7 +193,7 @@ export default function AreasPage() {
                   >
                     <ArrowDown className="size-4.5" aria-hidden />
                   </Button>
-                  <Button variant="outline" className="h-10" onClick={() => setEditing(area)}>
+                  <Button variant="outline" className="h-11" onClick={() => setEditing(area)}>
                     Edit
                   </Button>
                 </div>

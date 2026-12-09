@@ -137,12 +137,12 @@ export default function AppealsPage() {
             ) : null}
             {appeal.status === "pending" && canDecide ? (
               <div className="flex flex-wrap gap-2">
-                <Button className="h-10" onClick={() => decide(appeal, true, refresh)}>
+                <Button className="h-11" onClick={() => decide(appeal, true, refresh)}>
                   <Check aria-hidden /> Accept
                 </Button>
                 <Button
                   variant="outline"
-                  className="h-10"
+                  className="h-11"
                   onClick={() => decide(appeal, false, refresh)}
                 >
                   <X aria-hidden /> Reject

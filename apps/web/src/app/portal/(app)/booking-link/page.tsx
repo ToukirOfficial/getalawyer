@@ -71,7 +71,7 @@ export default function BookingLinkPage() {
             href={link.data.url}
             target="_blank"
             rel="noopener noreferrer"
-            className={buttonVariants({ variant: "ghost", className: "-mt-2 h-10 w-fit px-2.5" })}
+            className={buttonVariants({ variant: "ghost", className: "-mt-2 h-11 w-fit px-2.5" })}
           >
             Open the booking page <ExternalLink aria-hidden />
           </a>

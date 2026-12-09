@@ -25,6 +25,8 @@ export interface NavItem {
   roles: readonly Role[];
   /** Extra condition, for links that only matter in some states. */
   when?: (me: MeDto) => boolean;
+  /** Wording for an individual lawyer, who has no firm around them. */
+  individual?: { label?: string; group?: string };
 }
 
 const MeContext = createContext<MeDto | null>(null);
@@ -62,7 +64,7 @@ function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "relative flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+                    "relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
                     active
                       ? "bg-card text-foreground shadow-sm ring-1 ring-border before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary"
                       : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
@@ -168,7 +170,11 @@ export function AppShell({
     );
   }
 
-  const items = nav.filter((item) => item.roles.includes(me.role) && (item.when?.(me) ?? true));
+  const individual = me.firm?.accountType === "individual";
+  const items = nav
+    .filter((item) => item.roles.includes(me.role) && (item.when?.(me) ?? true))
+    .map((item) => (individual && item.individual ? { ...item, ...item.individual } : item));
+  const workspaceTitle = individual && area === "portal" ? "Lawyer portal" : title;
   const logout = async () => {
     await api("/auth/logout", { method: "POST" }).catch(() => undefined);
     router.replace(loginPath);
@@ -180,7 +186,9 @@ export function AppShell({
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{me.name}</p>
-        <p className="truncate text-xs text-muted-foreground">{ROLE_LABELS[me.role]}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {individual ? "Individual lawyer" : ROLE_LABELS[me.role]}
+        </p>
       </div>
       <Button
         variant="ghost"
@@ -204,7 +212,7 @@ export function AppShell({
       </Link>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{me.firm?.name ?? "Get A Lawyer"}</p>
-        <p className="truncate text-xs text-muted-foreground">{title}</p>
+        <p className="truncate text-xs text-muted-foreground">{workspaceTitle}</p>
       </div>
       <ThemeToggle />
     </div>

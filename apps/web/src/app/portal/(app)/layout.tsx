@@ -68,6 +68,7 @@ const NAV: NavItem[] = [
     label: "Firm profile",
     icon: Building2,
     roles: FIRM_MANAGERS,
+    individual: { group: "Your practice", label: "Public profile" },
   },
   {
     href: "/portal/services",
@@ -112,6 +113,7 @@ const NAV: NavItem[] = [
     label: "Documents",
     icon: FileText,
     roles: FIRM_ROLES,
+    individual: { group: "Your practice" },
   },
   { href: "/portal/payouts", group: "Money", label: "Payouts", icon: Landmark, roles: ["owner"] },
   { href: "/portal/billing", group: "Money", label: "Billing", icon: CreditCard, roles: ["owner"] },

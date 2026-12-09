@@ -60,7 +60,7 @@ export default function InvoicesPage() {
               <div className="min-w-0 flex-1 basis-64">
                 <Link
                   href={`/admin/firms/${invoice.firm.id}`}
-                  className="font-medium underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
                 >
                   {invoice.firm.name}
                 </Link>
@@ -87,9 +87,9 @@ export default function InvoicesPage() {
                   href={`/api/admin/invoices/${invoice.id}/pdf`}
                   target="_blank"
                   rel="noreferrer"
-                  className={buttonVariants({ variant: "outline", className: "h-10" })}
+                  className={buttonVariants({ variant: "outline", className: "h-11" })}
                 >
-                  <FileText aria-hidden /> PDF
+                  <FileText aria-hidden /> Download PDF
                   <span className="sr-only">of {invoice.number}</span>
                 </a>
               ) : null}
@@ -97,14 +97,14 @@ export default function InvoicesPage() {
                 <>
                   <Button
                     variant="outline"
-                    className="h-10"
+                    className="h-11"
                     onClick={() => open(retry(invoice), refresh)}
                   >
                     <RotateCw aria-hidden /> Retry charge
                   </Button>
                   <Button
                     variant="outline"
-                    className="h-10"
+                    className="h-11"
                     onClick={() => open(markPaid(invoice), refresh)}
                   >
                     <BadgeCheck aria-hidden /> Mark paid

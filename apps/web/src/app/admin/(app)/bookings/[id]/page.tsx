@@ -87,7 +87,7 @@ export default function AdminBookingPage({ params }: { params: Promise<{ id: str
     <>
       <Link
         href="/admin/bookings"
-        className={buttonVariants({ variant: "ghost", className: "mb-3 -ml-2.5 h-10 px-2.5" })}
+        className={buttonVariants({ variant: "ghost", className: "mb-3 -ml-2.5 h-11 px-2.5" })}
       >
         <ArrowLeft aria-hidden /> Bookings
       </Link>
@@ -105,12 +105,12 @@ export default function AdminBookingPage({ params }: { params: Promise<{ id: str
         <div className="flex flex-wrap items-center gap-2">
           <BookingStatusBadge status={booking.status} />
           {canRefund ? (
-            <Button className="h-10" onClick={() => setOpen("refund")}>
+            <Button className="h-11" onClick={() => setOpen("refund")}>
               <Banknote aria-hidden /> Refund
             </Button>
           ) : null}
           {openDispute ? null : (
-            <Button variant="outline" className="h-10" onClick={() => setOpen("dispute")}>
+            <Button variant="outline" className="h-11" onClick={() => setOpen("dispute")}>
               <LifeBuoy aria-hidden /> Open a dispute
             </Button>
           )}

@@ -66,7 +66,7 @@ export default function DisputePage({ params }: { params: Promise<{ id: string }
     <>
       <Link
         href="/admin/disputes"
-        className={buttonVariants({ variant: "ghost", className: "mb-3 -ml-2.5 h-10 px-2.5" })}
+        className={buttonVariants({ variant: "ghost", className: "mb-3 -ml-2.5 h-11 px-2.5" })}
       >
         <ArrowLeft aria-hidden /> Disputes
       </Link>

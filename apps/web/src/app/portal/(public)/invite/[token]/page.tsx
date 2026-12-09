@@ -92,7 +92,7 @@ export default function InvitePage() {
             errors={fields}
           />
         ) : null}
-        <label className="flex items-start gap-3 text-sm">
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 text-sm">
           <input
             type="checkbox"
             name="acceptTerms"

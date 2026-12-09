@@ -16,7 +16,7 @@ export function SiteHeader() {
         <nav aria-label="Main" className="flex items-center gap-1">
           <Link
             href="/find"
-            className={buttonVariants({ variant: "ghost", className: "h-10 px-3" })}
+            className={buttonVariants({ variant: "ghost", className: "h-11 px-3" })}
           >
             Find a lawyer
           </Link>
@@ -24,7 +24,7 @@ export function SiteHeader() {
             href="/portal/login"
             className={buttonVariants({
               variant: "ghost",
-              className: "hidden h-10 px-3 sm:inline-flex",
+              className: "hidden h-11 px-3 sm:inline-flex",
             })}
           >
             Firm log in
@@ -32,7 +32,7 @@ export function SiteHeader() {
           <ThemeToggle />
           <Link
             href="/portal/signup"
-            className={buttonVariants({ className: "ml-1 hidden h-10 px-4 md:inline-flex" })}
+            className={buttonVariants({ className: "ml-1 hidden h-11 px-4 md:inline-flex" })}
           >
             Join as a firm
           </Link>

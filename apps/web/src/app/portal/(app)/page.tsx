@@ -90,7 +90,7 @@ export default function PortalHome() {
             <CardContent className="grid gap-3 text-sm text-muted-foreground">
               Each lawyer gets an email link, sets a password and uploads their practising
               certificate.
-              <Link href="/portal/team" className={buttonVariants({ className: "h-10 w-fit" })}>
+              <Link href="/portal/team" className={buttonVariants({ className: "h-11 w-fit" })}>
                 Open team <ArrowRight aria-hidden />
               </Link>
             </CardContent>

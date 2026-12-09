@@ -74,7 +74,7 @@ export function FreeTimes({ slug, serviceId }: { slug: string; serviceId: string
   return open ? (
     <Times slug={slug} serviceId={serviceId} />
   ) : (
-    <Button variant="outline" className="h-10 w-fit" onClick={() => setOpen(true)}>
+    <Button variant="outline" className="h-11 w-fit" onClick={() => setOpen(true)}>
       See free times
     </Button>
   );

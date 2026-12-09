@@ -51,7 +51,7 @@ export function AdminList<T extends { id: string }>({
                 setStatus(e.target.value);
                 setPage(1);
               }}
-              className="[&_select]:h-10 [&_select]:text-base [&_select]:capitalize"
+              className="[&_select]:h-11 [&_select]:text-base [&_select]:capitalize"
             >
               <NativeSelectOption value="">Any status</NativeSelectOption>
               {statuses.map((s) => (

@@ -74,7 +74,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
     <>
       <Link
         href="/portal/bookings"
-        className={buttonVariants({ variant: "ghost", className: "mb-3 -ml-2.5 h-10 px-2.5" })}
+        className={buttonVariants({ variant: "ghost", className: "mb-3 -ml-2.5 h-11 px-2.5" })}
       >
         <ArrowLeft aria-hidden /> Bookings
       </Link>

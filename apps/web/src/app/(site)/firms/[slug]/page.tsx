@@ -266,7 +266,7 @@ export default async function FirmPage({ params }: Props) {
                 href={office.mapUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-2 inline-flex min-h-10 items-center gap-1.5 font-medium text-primary underline underline-offset-4"
+                className="mt-2 inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline underline-offset-4"
               >
                 <MapPin className="size-4" aria-hidden />
                 Open in Google Maps
@@ -278,7 +278,7 @@ export default async function FirmPage({ params }: Props) {
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <a
             href={`tel:${firm.phone}`}
-            className="inline-flex min-h-10 items-center gap-1.5 font-medium"
+            className="inline-flex min-h-11 items-center gap-1.5 font-medium"
           >
             <Phone className="size-4" aria-hidden />
             {firm.phone}
@@ -288,7 +288,7 @@ export default async function FirmPage({ params }: Props) {
               href={firm.website}
               target="_blank"
               rel="noopener noreferrer nofollow"
-              className="inline-flex min-h-10 items-center gap-1.5 font-medium text-primary underline underline-offset-4"
+              className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline underline-offset-4"
             >
               Firm website
               <ExternalLink className="size-3.5" aria-hidden />

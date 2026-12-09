@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import {
@@ -22,9 +23,9 @@ import { FirmProfileForm, OfficesAreasForm } from "@/components/firm-forms";
 import { FormError } from "@/components/form";
 import { LawyerForm, type MyLawyer } from "@/components/lawyer-details";
 import { LegalAccept } from "@/components/legal-accept";
-import { ErrorState, LoadingBlock } from "@/components/states";
+import { EmptyState, ErrorState, LoadingBlock } from "@/components/states";
 import { DoneBadge } from "@/components/status-badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 type ScreenKey = "lawyer" | "profile" | "offices" | "documents" | "payouts" | "send";
 interface Screen {
@@ -273,6 +274,7 @@ export default function OnboardingPage() {
   const individual = me.firm?.accountType === "individual";
   const state = useApi<OnboardingDto>("/portal/onboarding");
   const firm = useApi<FirmProfileDto>("/portal/firm");
+  const sent = state.data?.status === "pending" || state.data?.status === "approved";
   const error = state.error ?? firm.error;
   const reload = () => {
     state.reload();
@@ -282,18 +284,32 @@ export default function OnboardingPage() {
   return (
     <>
       <PageHeader title={individual ? "Set up your account" : "Set up your firm"}>
-        {individual ? "Six" : "Five"} short steps. Your answers are saved as you go.
+        {sent
+          ? null
+          : `${individual ? "Six" : "Five"} short steps. Your answers are saved as you go.`}
       </PageHeader>
       {error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : !state.data || !firm.data ? (
         <LoadingBlock />
-      ) : state.data.status === "pending" || state.data.status === "approved" ? (
-        <p className="text-sm text-muted-foreground">
+      ) : sent ? (
+        <EmptyState
+          title={state.data.status === "pending" ? "Sent for review" : "Approved"}
+          action={
+            <Link
+              href={state.data.status === "pending" ? "/portal/waiting" : "/portal"}
+              className={buttonVariants({ size: "touch" })}
+            >
+              {state.data.status === "pending"
+                ? "See where your review is"
+                : "Go to your dashboard"}
+            </Link>
+          }
+        >
           {state.data.status === "pending"
-            ? "Your firm has been sent for review. You can still update it from the menu."
-            : "Your firm is approved. Change its details from the menu."}
-        </p>
+            ? `We are checking your ${individual ? "details" : "firm"}. You can still change ${individual ? "them" : "its details"} from the menu.`
+            : `Change your ${individual ? "details" : "firm's details"} from the menu.`}
+        </EmptyState>
       ) : (
         <Wizard state={state.data} firm={firm.data} reload={reload} />
       )}
