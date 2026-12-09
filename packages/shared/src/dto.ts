@@ -15,6 +15,8 @@ import type {
   OnboardingStep,
   PriceType,
   Regulator,
+  IaaCategory,
+  AccountType,
   Role,
   ServiceMode,
   Settings,
@@ -24,6 +26,17 @@ import type {
   DataRequestKind,
   NotificationKey,
 } from "./enums.js";
+
+/** A regulator entry and the public register page to check it on (S-22). */
+export interface RegisterDto {
+  regulator: Regulator;
+  number: string;
+  url: string;
+  /** True when the link opens the entry itself; otherwise the register's search page. */
+  direct: boolean;
+  iaaLevel: number | null;
+  iaaCategories: IaaCategory[];
+}
 
 /** What every list endpoint returns. */
 export interface Page<T> {
@@ -45,6 +58,8 @@ export interface MeDto {
     name: string;
     slug: string;
     status: FirmStatus;
+    accountType: AccountType;
+    regulator: Regulator;
     /** A newer version of the firm terms or DPA is waiting for the owner. */
     needsLegal: boolean;
   } | null;
@@ -76,6 +91,8 @@ export interface MemberDto {
     regulatorNumber: string;
     languages: string[];
     areas: string[];
+    /** The owner confirmed this person works for the firm (PRD W2 step 3). */
+    worksForUsAt: string | null;
   } | null;
   joinedAt: string;
 }
@@ -107,6 +124,8 @@ export interface AreaDto {
   name: string;
   slug: string;
   crisis: boolean;
+  /** Immigration work: IAA advisers may only take these areas. */
+  immigration: boolean;
 }
 
 export interface AuditLogDto {
@@ -142,7 +161,8 @@ export interface OfficeDto {
 export interface FirmProfileDto {
   name: string;
   slug: string;
-  sraNumber: string;
+  accountType: AccountType;
+  register: RegisterDto;
   status: FirmStatus;
   phone: string;
   about: string | null;
@@ -224,7 +244,9 @@ export interface AdminAreaDto extends AreaDto {
 export interface AdminFirmRowDto {
   id: string;
   name: string;
-  sraNumber: string;
+  accountType: AccountType;
+  regulator: Regulator;
+  regulatorNumber: string;
   status: FirmStatus;
   town: string | null;
   lawyers: number;
@@ -249,7 +271,18 @@ export interface AdminLawyerDto extends AdminLawyerRowDto {
   photoFileId: string | null;
   rejectionReason: string | null;
   /** The regulator's public register, to check the name and number against. */
-  registerUrl: string;
+  register: RegisterDto;
+  publicAccess: boolean;
+  immigrationAuthorised: boolean;
+  /** SRA solicitors: what the SRA register said (PRD 5.10 check 1). Null for the others. */
+  sraLookup: {
+    found: boolean;
+    name: string | null;
+    practising: boolean;
+    freelance: boolean;
+    checkedAt: string;
+  } | null;
+  worksForUsAt: string | null;
   documents: DocumentDto[];
 }
 
@@ -257,7 +290,8 @@ export interface AdminFirmDto {
   id: string;
   name: string;
   slug: string;
-  sraNumber: string;
+  accountType: AccountType;
+  register: RegisterDto;
   status: FirmStatus;
   phone: string;
   about: string | null;
@@ -273,14 +307,13 @@ export interface AdminFirmDto {
   approvedAt: string | null;
   registerConfirmedAt: string | null;
   createdAt: string;
-  /** What the SRA register said at the last look-up. Confirm the firm through these details. */
+  /** SRA firms: what the SRA register said at the last look-up. Null for the other regulators. */
   sra: {
     name: string;
     authorised: boolean;
     checkedAt: string;
-    registerUrl: string;
     offices: { address: string; postcode: string; phone: string; email: string }[];
-  };
+  } | null;
   steps: Record<OnboardingStep, boolean>;
   members: { id: string; name: string; email: string; role: Role; removed: boolean }[];
   lawyers: AdminLawyerRowDto[];
@@ -310,6 +343,8 @@ export interface ServiceDto {
   keyStages: string | null;
   timescale: string | null;
   vatNote: string | null;
+  requiredIaaLevel: number | null;
+  iaaCategory: IaaCategory | null;
   hidden: boolean;
 }
 
@@ -319,13 +354,23 @@ export interface FirmLawyerDto {
   status: LawyerStatus;
 }
 
+/** A lawyer on the services screen, with what they may deliver (PRD 5.10). */
+export interface ServiceLawyerDto extends FirmLawyerDto {
+  regulator: Regulator;
+  iaaLevel: number | null;
+  iaaCategories: IaaCategory[];
+  immigrationAuthorised: boolean;
+}
+
 /** Everything the services screen needs in one answer. */
 export interface ServicesDto {
   services: ServiceDto[];
-  lawyers: FirmLawyerDto[];
+  lawyers: ServiceLawyerDto[];
   /** The firm's own areas of law. */
-  areas: { id: string; name: string }[];
+  areas: { id: string; name: string; immigration: boolean }[];
   limits: { minPence: number; maxPence: number };
+  /** The firm's regulator; an IAA firm's level and categories cap its services. */
+  firm: { regulator: Regulator; iaaLevel: number | null; iaaCategories: IaaCategory[] };
 }
 
 export interface TalkNowPriceDto {
@@ -359,6 +404,11 @@ export type SettingsDto = Settings;
 export interface FirmCardDto {
   slug: string;
   name: string;
+  /** Regulator badge (C-05): SRA, BSB, CILEx or IAA with its level. */
+  regulator: Regulator;
+  iaaLevel: number | null;
+  /** One lawyer on their own: the firm page is their profile too (P-39). */
+  individual: boolean;
   logoFileId: string | null;
   areas: string[];
   languages: string[];
@@ -380,6 +430,8 @@ export interface LawyerCardDto {
   name: string;
   photoFileId: string | null;
   firm: { slug: string; name: string };
+  regulator: Regulator;
+  iaaLevel: number | null;
   areas: string[];
   languages: string[];
   online: boolean;
@@ -445,8 +497,8 @@ export interface FirmPageDto extends FirmCardDto {
   website: string | null;
   phone: string;
   vatNote: string | null;
-  sraNumber: string;
-  sraRegisterUrl: string;
+  accountType: AccountType;
+  register: RegisterDto;
   offices: {
     line1: string;
     line2: string | null;
@@ -463,9 +515,7 @@ export interface LawyerPageDto extends LawyerCardDto {
   rating: number | null;
   reviews: number;
   reviewList: PublicReviewDto[];
-  regulator: Regulator;
-  regulatorNumber: string;
-  registerUrl: string;
+  register: RegisterDto;
   services: {
     id: string;
     name: string;

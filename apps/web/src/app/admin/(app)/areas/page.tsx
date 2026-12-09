@@ -40,6 +40,7 @@ function AreaDialog({
       name: data.get("name"),
       intro: data.get("intro"),
       crisis: data.get("crisis") === "on",
+      immigration: data.get("immigration") === "on",
       blocked: data.get("blocked") === "on",
     };
     const ok = await form.run(() =>
@@ -81,6 +82,10 @@ function AreaDialog({
           />
           <TickField name="crisis" defaultChecked={current?.crisis}>
             Crisis area: clients tick &quot;this service is not for emergencies&quot; before paying.
+          </TickField>
+          <TickField name="immigration" defaultChecked={current?.immigration}>
+            Immigration work: services need an IAA level and category, and IAA firms can only offer
+            these areas.
           </TickField>
           <TickField name="blocked" defaultChecked={current?.blocked}>
             Blocked: cannot be offered at all (personal injury, because of the referral fee ban).
@@ -149,6 +154,11 @@ export default function AreasPage() {
                   {area.crisis ? (
                     <span className="rounded-full bg-warn-soft px-2.5 py-0.5 text-xs font-medium text-warn">
                       Crisis
+                    </span>
+                  ) : null}
+                  {area.immigration ? (
+                    <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                      Immigration
                     </span>
                   ) : null}
                   {area.blocked ? (

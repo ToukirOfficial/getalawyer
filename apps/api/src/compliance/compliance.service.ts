@@ -328,16 +328,21 @@ export class ComplianceService implements OnModuleInit {
     const done: string[] = [];
     const since = new Date(`${day}T00:00:00Z`);
     const firms = await this.db.firm.findMany({
-      where: { status: { in: ["approved", "suspended"] }, sraCheckedAt: { lt: since } },
-      select: { id: true, name: true, sraNumber: true, status: true, sraAuthorised: true },
+      where: {
+        regulator: "sra",
+        accountType: "firm",
+        status: { in: ["approved", "suspended"] },
+        OR: [{ sraCheckedAt: { lt: since } }, { sraCheckedAt: null }],
+      },
+      select: { id: true, name: true, regulatorNumber: true, status: true, sraAuthorised: true },
     });
     for (const firm of firms) {
       let entry;
       try {
-        entry = await this.sra.lookup(firm.sraNumber);
+        entry = await this.sra.lookup(firm.regulatorNumber);
       } catch (error) {
         // The register being down is never a reason to suspend anyone.
-        this.logger.error(`SRA look-up failed for ${firm.sraNumber}: ${(error as Error).message}`);
+        this.logger.error(`SRA look-up failed for ${firm.regulatorNumber}: ${(error as Error).message}`);
         continue;
       }
       const authorised = entry?.authorised ?? false;

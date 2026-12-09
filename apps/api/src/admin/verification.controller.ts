@@ -12,6 +12,8 @@ import {
   firmApproveSchema,
   type IdParam,
   idParamSchema,
+  type ImmigrationAuthInput,
+  immigrationAuthSchema,
   type Page,
   PLATFORM_ROLES,
   type ReasonInput,
@@ -143,5 +145,16 @@ export class VerificationController {
     @Param({ schema: idParamSchema }) p: IdParam,
   ): Promise<void> {
     return this.verification.unsuspendLawyer(user, p.id);
+  }
+
+  @Roles("platform_admin")
+  @HttpCode(204)
+  @Post("lawyers/:id/immigration")
+  setImmigration(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) p: IdParam,
+    @Body({ schema: immigrationAuthSchema }) body: ImmigrationAuthInput,
+  ): Promise<void> {
+    return this.verification.setImmigration(user, p.id, body.authorised);
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { REGULATOR_SHORT } from "@gal/shared";
 import type { FirmProfileDto } from "@gal/shared";
 import { useApi } from "@/lib/use-api";
 import { PageHeader } from "@/components/app-shell";
@@ -26,8 +27,10 @@ export default function FirmPage() {
                 {firm.data.name} <FirmStatusBadge status={firm.data.status} />
               </CardTitle>
               <CardDescription>
-                SRA number {firm.data.sraNumber}. The name comes from the SRA register; contact us
-                to change it.
+                {REGULATOR_SHORT[firm.data.register.regulator]} number {firm.data.register.number}.
+                {firm.data.register.regulator === "sra"
+                  ? " The name comes from the SRA register; contact us to change it."
+                  : " To change the name or number, contact us."}
               </CardDescription>
             </CardHeader>
             <CardContent>

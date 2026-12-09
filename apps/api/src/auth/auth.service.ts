@@ -187,7 +187,16 @@ export class AuthService {
         email: true,
         member: {
           select: {
-            firm: { select: { id: true, name: true, slug: true, status: true } },
+            firm: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                status: true,
+                accountType: true,
+                regulator: true,
+              },
+            },
             lawyer: { select: { id: true, status: true } },
           },
         },

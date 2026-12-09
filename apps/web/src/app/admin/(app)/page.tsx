@@ -1,5 +1,6 @@
 "use client";
 
+import { REGULATOR_SHORT } from "@gal/shared";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { AdminDashboardDto, AuditLogDto, Page, VerificationQueueDto } from "@gal/shared";
@@ -106,8 +107,8 @@ export default function AdminHome() {
       key: firm.id,
       href: `/admin/firms/${firm.id}`,
       name: firm.name,
-      kind: "Firm",
-      detail: `SRA ${firm.sraNumber}${firm.submittedAt ? `, sent ${formatDate(firm.submittedAt)}` : ""}`,
+      kind: firm.accountType === "individual" ? "Individual" : "Firm",
+      detail: `${REGULATOR_SHORT[firm.regulator]} ${firm.regulatorNumber}${firm.submittedAt ? `, sent ${formatDate(firm.submittedAt)}` : ""}`,
     })),
     ...queue.data.lawyers.map((lawyer) => ({
       key: lawyer.id,

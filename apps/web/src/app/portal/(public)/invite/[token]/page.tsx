@@ -21,7 +21,11 @@ export default function InvitePage() {
   const { token } = useParams<{ token: string }>();
   const router = useRouter();
   const invite = useApi<InvitePreviewDto>(`/invites/${token}`);
-  const [choices, setChoices] = useState<LawyerChoices>({ areaIds: [], languages: ["English"] });
+  const [choices, setChoices] = useState<LawyerChoices>({
+    areaIds: [],
+    languages: ["English"],
+    iaaCategories: [],
+  });
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);

@@ -3,7 +3,13 @@
 import { useState } from "react";
 import { MoreHorizontal, UserPlus } from "lucide-react";
 import { toast } from "sonner";
-import { type InviteDto, type MemberDto, ROLE_LABELS, type TeamDto } from "@gal/shared";
+import {
+  type InviteDto,
+  type MemberDto,
+  REGULATOR_SHORT,
+  ROLE_LABELS,
+  type TeamDto,
+} from "@gal/shared";
 import { api, asApiError } from "@/lib/api";
 import { formatDate, initials } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
@@ -162,9 +168,36 @@ function MemberRow({
         {member.lawyer ? (
           <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <LawyerStatusBadge status={member.lawyer.status} />
-            {member.lawyer.regulator.toUpperCase()} {member.lawyer.regulatorNumber}
+            {member.lawyer.worksForUsAt ? null : (
+              <span className="rounded-full bg-warn-soft px-2 py-0.5 font-medium text-warn">
+                Not yet confirmed by the owner
+              </span>
+            )}
+            {REGULATOR_SHORT[member.lawyer.regulator]} {member.lawyer.regulatorNumber}
             {member.lawyer.areas.length ? ` · ${member.lawyer.areas.join(", ")}` : ""}
           </p>
+        ) : null}
+        {isOwner && member.lawyer && !member.lawyer.worksForUsAt ? (
+          <div className="mt-2 grid gap-1">
+            <Button
+              size="touch"
+              variant="outline"
+              className="w-fit"
+              disabled={busy}
+              onClick={() =>
+                run(
+                  () =>
+                    api(`/portal/members/${member.id}/works-for-us`, { method: "POST" }),
+                  `You confirmed ${member.name} works for the firm.`,
+                )
+              }
+            >
+              Confirm {member.name} works for us
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Our team checks this before {member.name} can take bookings.
+            </p>
+          </div>
         ) : null}
       </div>
       {canChange ? (

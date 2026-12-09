@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { LawyerStatus } from "@gal/shared";
+import type { IaaCategory, LawyerStatus, Regulator } from "@gal/shared";
 import { api, asApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { PageHeader, useMe } from "@/components/app-shell";
@@ -22,18 +22,30 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 interface MyLawyer {
   id: string;
   status: LawyerStatus;
-  regulator: string;
+  regulator: Regulator;
   regulatorNumber: string;
+  iaaLevel: number | null;
+  iaaCategories: IaaCategory[];
+  publicAccess: boolean;
   languages: string[];
   areaIds: string[];
   photoFileId: string | null;
   certificateExpiry: string | null;
 }
 
-function LawyerForm({ current, onSaved }: { current: MyLawyer | null; onSaved: () => void }) {
+function LawyerForm({
+  current,
+  onSaved,
+  lockedRegulator,
+}: {
+  current: MyLawyer | null;
+  onSaved: () => void;
+  lockedRegulator?: Regulator;
+}) {
   const [choices, setChoices] = useState<LawyerChoices>({
     areaIds: current?.areaIds ?? [],
     languages: current?.languages ?? ["English"],
+    iaaCategories: current?.iaaCategories ?? [],
   });
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string>();
@@ -68,6 +80,7 @@ function LawyerForm({ current, onSaved }: { current: MyLawyer | null; onSaved: (
         defaults={current ?? {}}
         filesRequired={!current}
         errors={fields}
+        lockedRegulator={lockedRegulator}
       />
       <FormError message={error} />
       <Button type="submit" size="touch" className="w-fit" disabled={busy}>
@@ -106,6 +119,9 @@ export default function SettingsPage() {
               key={lawyer.data?.id ?? "new"}
               current={lawyer.data ?? null}
               onSaved={lawyer.reload}
+              lockedRegulator={
+                me.firm?.accountType === "individual" ? me.firm.regulator : undefined
+              }
             />
           )}
         </CardContent>

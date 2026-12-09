@@ -32,6 +32,7 @@ const select = {
   slug: true,
   intro: true,
   crisis: true,
+  immigration: true,
   blocked: true,
   sortOrder: true,
 } as const;

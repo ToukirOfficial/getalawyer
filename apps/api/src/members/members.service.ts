@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from "@nestjs/common";
 import {
   type InviteAcceptInput,
@@ -24,10 +25,12 @@ import { AuditService } from "../common/audit.service.js";
 import type { FirmUser } from "../common/decorators.js";
 import { APP_CONFIG, type AppConfig } from "../config.js";
 import { DOCUMENT_TYPES, FilesService, IMAGE_TYPES } from "../files/files.service.js";
-import type { FirmRole, Prisma, StoredFile } from "../generated/prisma/client.js";
+import { type FirmRole, Prisma, type StoredFile } from "../generated/prisma/client.js";
 import { LegalService } from "../legal/legal.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.module.js";
+import { adviserProblem, areaAllowed, type Practitioner } from "../rules/regulators.js";
+import { SraService } from "../sra/sra.service.js";
 
 export interface LawyerFiles {
   photo?: Express.Multer.File;
@@ -41,6 +44,10 @@ const toFirmRole = (role: "lawyer" | "firm_admin"): FirmRole =>
 const BAD_INVITE =
   "This invite link has expired or was cancelled. Ask your firm to send a new one.";
 
+/** A 422 the forms show next to one field. */
+const fieldError = (field: string, message: string) =>
+  new UnprocessableEntityException({ message: "Some fields need fixing", fields: [{ field, message }] });
+
 @Injectable()
 export class MembersService {
   constructor(
@@ -53,6 +60,7 @@ export class MembersService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(LegalService) private readonly legal: LegalService,
+    @Inject(SraService) private readonly sra: SraService,
   ) {}
 
   async team(user: FirmUser): Promise<TeamDto> {
@@ -85,6 +93,7 @@ export class MembersService {
               regulatorNumber: m.lawyer.regulatorNumber,
               languages: m.lawyer.languages,
               areas: m.lawyer.areas.map((a) => a.area.name).sort(),
+              worksForUsAt: m.lawyer.worksForUsAt?.toISOString() ?? null,
             }
           : null,
         joinedAt: m.createdAt.toISOString(),
@@ -251,7 +260,52 @@ export class MembersService {
     } catch (error) {
       await this.files.discard(written);
       throw error;
+    } finally {
+      if (details && written.length > 0) await this.askOwnerToConfirm(invite.firmId, invite.name);
     }
+  }
+
+  /** PRD W2 step 3: the owner confirms a new lawyer works for the firm before the check. */
+  private async askOwnerToConfirm(firmId: string, name: string): Promise<void> {
+    const owners = await this.db.user.findMany({
+      where: { member: { firmId, role: "owner", removedAt: null }, status: "active" },
+      select: { email: true },
+    });
+    await this.notify.emailAll(
+      owners.map((o) => o.email),
+      {
+        firmId,
+        subject: `Confirm ${name} works for your firm`,
+        text: `${name} has joined your firm on Get A Lawyer. Confirm they work for you so we can check them on their register.\n${this.notify.link("/portal/team")}`,
+      },
+    );
+  }
+
+  /** Owner only: "This person works for us" (PRD W2 step 3). */
+  async confirmWorksForUs(user: FirmUser, memberId: string): Promise<void> {
+    const member = await this.db.firmMember.findFirst({
+      where: { id: memberId, firmId: user.firmId, removedAt: null },
+      include: { lawyer: { select: { id: true, worksForUsAt: true } } },
+    });
+    if (!member?.lawyer) throw new NotFoundException("Lawyer not found");
+    if (member.lawyer.worksForUsAt) return;
+    const lawyerId = member.lawyer.id;
+    await this.db.$transaction(async (tx) => {
+      await tx.lawyerProfile.update({
+        where: { id: lawyerId },
+        data: { worksForUsAt: new Date(), worksForUsById: user.id },
+      });
+      await this.audit.log(
+        {
+          actor: user,
+          action: "lawyer.works_for_us",
+          entity: "LawyerProfile",
+          entityId: lawyerId,
+          firmId: user.firmId,
+        },
+        tx,
+      );
+    });
   }
 
   /** The signed-in member's own lawyer profile, if any. */
@@ -270,6 +324,9 @@ export class MembersService {
       status: lawyer.status,
       regulator: lawyer.regulator,
       regulatorNumber: lawyer.regulatorNumber,
+      iaaLevel: lawyer.iaaLevel,
+      iaaCategories: lawyer.iaaCategories,
+      publicAccess: lawyer.publicAccess,
       languages: lawyer.languages,
       areaIds: lawyer.areas.map((a) => a.areaId),
       photoFileId: lawyer.photoFileId,
@@ -298,6 +355,8 @@ export class MembersService {
           types,
           written,
           existing: existing ?? undefined,
+          // The owner or front desk adding their own details is the firm itself.
+          confirmedBy: user.role === "lawyer" ? null : user.id,
         }),
       );
     } catch (error) {
@@ -310,9 +369,13 @@ export class MembersService {
   private lawyerDetails(input: InviteAcceptInput): LawyerDetailsInput {
     const parsed = lawyerDetailsSchema.safeParse(input);
     if (!parsed.success) {
-      throw new BadRequestException(
-        "Fill in your regulator, number, areas, languages and expiry date",
-      );
+      throw new UnprocessableEntityException({
+        message: "Fill in your regulator, number, areas, languages and expiry date",
+        fields: parsed.error.issues.map((i) => ({
+          field: String(i.path[0] ?? ""),
+          message: i.message,
+        })),
+      });
     }
     return parsed.data;
   }
@@ -341,16 +404,58 @@ export class MembersService {
       types: { photo: string | null; certificate: string | null };
       written: StoredFile[];
       existing?: { id: string; regulator: string; regulatorNumber: string };
+      confirmedBy?: string | null;
     },
   ): Promise<void> {
     const { details, uploads, types, written, existing } = args;
+    const firm = await tx.firm.findUniqueOrThrow({
+      where: { id: args.firmId },
+      select: {
+        accountType: true,
+        regulator: true,
+        regulatorNumber: true,
+        iaaLevel: true,
+        iaaCategories: true,
+      },
+    });
+    const iaa = details.regulator === "iaa";
+    const practitioner: Practitioner = {
+      regulator: details.regulator,
+      iaaLevel: iaa ? (details.iaaLevel ?? null) : null,
+      iaaCategories: iaa ? (details.iaaCategories ?? []) : [],
+      immigrationAuthorised: false,
+    };
+    const firmAsPractitioner: Practitioner = { ...firm, immigrationAuthorised: false };
+    const problem = adviserProblem(firmAsPractitioner, practitioner);
+    if (problem) throw fieldError(practitioner.iaaLevel === null ? "iaaLevel" : "iaaCategories", problem);
+    if (
+      firm.accountType === "individual" &&
+      (details.regulator !== firm.regulator ||
+        details.regulatorNumber.toUpperCase() !== firm.regulatorNumber)
+    ) {
+      throw fieldError(
+        "regulatorNumber",
+        "Your regulator and number are those you signed up with. To change them, contact us.",
+      );
+    }
+    const publicAccess = details.regulator === "bsb" && details.publicAccess === true;
+    if (firm.accountType === "individual" && details.regulator === "bsb" && !publicAccess) {
+      throw fieldError("publicAccess", "Individual accounts are for Public Access barristers.");
+    }
     const areas = await tx.areaOfLaw.findMany({
-      where: { id: { in: details.areaIds }, blocked: false },
-      select: { id: true },
+      where: { id: { in: details.areaIds } },
+      select: { id: true, immigration: true, blocked: true },
     });
     if (areas.length !== new Set(details.areaIds).size) {
-      throw new BadRequestException("One of the areas of law cannot be chosen");
+      throw fieldError("areaIds", "One of the areas of law cannot be chosen");
     }
+    // PRD 5.10: blocked areas never; IAA (the firm or the adviser) immigration and asylum only.
+    if (!areas.every((a) => areaAllowed(practitioner, a) && areaAllowed(firmAsPractitioner, a))) {
+      throw fieldError("areaIds", "IAA advisers and IAA firms can offer immigration and asylum only");
+    }
+    // SRA solicitors: the register answer is shown to the verifier (PRD 5.10 check 1).
+    const sraEntry =
+      details.regulator === "sra" ? await this.sra.lookupSolicitor(details.regulatorNumber) : null;
     const store = async (file: Express.Multer.File, mime: string, isPublic: boolean) => {
       const row = await this.files.store(tx, file, {
         firmId: args.firmId,
@@ -375,7 +480,17 @@ export class MembersService {
     const data = {
       regulator: details.regulator,
       regulatorNumber: details.regulatorNumber.toUpperCase(),
+      iaaLevel: practitioner.iaaLevel,
+      iaaCategories: [...practitioner.iaaCategories],
+      publicAccess,
       languages: details.languages,
+      ...(details.regulator === "sra"
+        ? {
+            registerName: sraEntry?.name ?? null,
+            registerData: sraEntry ? { ...sraEntry } : { found: false },
+            registerCheckedAt: new Date(),
+          }
+        : { registerName: null, registerData: Prisma.DbNull, registerCheckedAt: null }),
       ...(photo ? { photoFileId: photo.id } : {}),
     };
     const lawyer = existing
@@ -388,7 +503,14 @@ export class MembersService {
           },
         })
       : await tx.lawyerProfile.create({
-          data: { ...data, firmId: args.firmId, memberId: args.memberId },
+          data: {
+            ...data,
+            firmId: args.firmId,
+            memberId: args.memberId,
+            ...(args.confirmedBy
+              ? { worksForUsAt: new Date(), worksForUsById: args.confirmedBy }
+              : {}),
+          },
         });
     await tx.lawyerArea.deleteMany({ where: { lawyerId: lawyer.id } });
     await tx.lawyerArea.createMany({

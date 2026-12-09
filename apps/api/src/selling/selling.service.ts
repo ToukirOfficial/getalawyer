@@ -19,6 +19,7 @@ import {
 import type { FirmUser } from "../common/decorators.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.module.js";
+import { canDeliver, serviceProblem } from "../rules/regulators.js";
 import { SettingsService } from "../settings/settings.service.js";
 
 const serviceInclude = {
@@ -43,8 +44,16 @@ const toServiceDto = (service: ServiceRow): ServiceDto => ({
   keyStages: service.keyStages,
   timescale: service.timescale,
   vatNote: service.vatNote,
+  requiredIaaLevel: service.requiredIaaLevel,
+  iaaCategory: service.iaaCategory,
   hidden: service.hidden,
 });
+
+const fieldError = (field: string, message: string) =>
+  new UnprocessableEntityException({
+    message: "Some fields need fixing",
+    fields: [{ field, message }],
+  });
 
 const pounds = (pence: number): string => `£${(pence / 100).toFixed(pence % 100 === 0 ? 0 : 2)}`;
 
@@ -71,25 +80,42 @@ export class SellingService {
   }
 
   async services(user: FirmUser): Promise<ServicesDto> {
-    const [services, lawyers, areas, limits] = await Promise.all([
+    const [services, lawyers, areas, limits, firm] = await Promise.all([
       this.db.service.findMany({
         where: { firmId: user.firmId },
         include: serviceInclude,
         orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       }),
-      this.lawyers(user.firmId),
+      this.db.lawyerProfile.findMany({
+        where: { firmId: user.firmId, member: { removedAt: null } },
+        select: {
+          id: true,
+          status: true,
+          regulator: true,
+          iaaLevel: true,
+          iaaCategories: true,
+          immigrationAuthorised: true,
+          member: { select: { user: { select: { name: true } } } },
+        },
+        orderBy: { createdAt: "asc" },
+      }),
       this.db.firmArea.findMany({
         where: { firmId: user.firmId, area: { blocked: false } },
-        select: { area: { select: { id: true, name: true } } },
+        select: { area: { select: { id: true, name: true, immigration: true } } },
         orderBy: { area: { sortOrder: "asc" } },
       }),
       this.settings.priceLimits(),
+      this.db.firm.findUniqueOrThrow({
+        where: { id: user.firmId },
+        select: { regulator: true, iaaLevel: true, iaaCategories: true },
+      }),
     ]);
     return {
       services: services.map(toServiceDto),
-      lawyers,
+      lawyers: lawyers.map(({ member, ...lawyer }) => ({ ...lawyer, name: member.user.name })),
       areas: areas.map((link) => link.area),
       limits,
+      firm,
     };
   }
 
@@ -109,18 +135,47 @@ export class SellingService {
         });
       }
     }
-    const area = await this.db.firmArea.findFirst({
+    const link = await this.db.firmArea.findFirst({
       where: { firmId, areaId: input.areaId, area: { blocked: false } },
-      select: { areaId: true },
+      select: { area: { select: { immigration: true, blocked: true } } },
     });
-    if (!area) throw new BadRequestException("Pick one of your firm's areas of law");
+    if (!link) throw new BadRequestException("Pick one of your firm's areas of law");
+
+    // P-41 (PRD 5.10): the firm must be allowed to offer it, and each lawyer to deliver it.
+    const firm = await this.db.firm.findUniqueOrThrow({
+      where: { id: firmId },
+      select: { regulator: true, iaaLevel: true, iaaCategories: true },
+    });
+    const facts = {
+      area: link.area,
+      requiredIaaLevel: input.requiredIaaLevel,
+      iaaCategory: input.iaaCategory,
+    };
+    const problem = serviceProblem({ ...firm, immigrationAuthorised: false }, facts);
+    if (problem) {
+      throw fieldError(link.area.immigration ? "requiredIaaLevel" : "areaId", problem);
+    }
 
     const lawyerIds = [...new Set(input.lawyerIds)];
-    const mine = await this.db.lawyerProfile.count({
+    const lawyers = await this.db.lawyerProfile.findMany({
       where: { id: { in: lawyerIds }, firmId, member: { removedAt: null } },
+      select: {
+        regulator: true,
+        iaaLevel: true,
+        iaaCategories: true,
+        immigrationAuthorised: true,
+        member: { select: { user: { select: { name: true } } } },
+      },
     });
-    if (mine !== lawyerIds.length) {
+    if (lawyers.length !== lawyerIds.length) {
       throw new BadRequestException("One of the lawyers is not in your firm");
+    }
+    const cannot = lawyers.find((lawyer) => !canDeliver(lawyer, facts));
+    if (cannot) {
+      throw fieldError(
+        "lawyerIds",
+        `${cannot.member.user.name} is not allowed to deliver this service under their regulator's rules.`,
+      );
     }
     return lawyerIds;
   }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { REGULATOR_SHORT } from "@gal/shared";
 import { ChevronRight } from "lucide-react";
 import type { AdminFirmRowDto, AdminLawyerRowDto } from "@gal/shared";
 import { formatDate } from "@/lib/format";
@@ -17,7 +18,8 @@ export function FirmRowLink({ firm }: { firm: AdminFirmRowDto }) {
             <FirmStatusBadge status={firm.status} />
           </span>
           <span className="block truncate text-sm text-muted-foreground">
-            SRA {firm.sraNumber}
+            {REGULATOR_SHORT[firm.regulator]} {firm.regulatorNumber}
+            {firm.accountType === "individual" ? " · individual" : ""}
             {firm.town ? ` · ${firm.town}` : ""} · {firm.lawyers}{" "}
             {firm.lawyers === 1 ? "lawyer" : "lawyers"} ·{" "}
             {firm.submittedAt

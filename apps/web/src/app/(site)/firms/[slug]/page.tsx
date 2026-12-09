@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BadgeCheck, CalendarClock, ExternalLink, MapPin, Phone } from "lucide-react";
+import { CalendarClock, ExternalLink, MapPin, Phone } from "lucide-react";
+import { RegisterLink } from "@/components/register-link";
 import { type FirmPageDto, type PublicServiceDto, SERVICE_MODE_LABELS } from "@gal/shared";
 import { formatDayTime, formatDuration, formatPounds, priceLine } from "@/lib/format";
 import { publicApi } from "@/lib/server-api";
@@ -113,17 +114,7 @@ export default async function FirmPage({ params }: Props) {
         <div className="grid min-w-0 flex-1 gap-2">
           <h1 className="text-3xl font-semibold tracking-tight">{firm.name}</h1>
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <a
-              href={firm.sraRegisterUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 font-medium text-ok underline-offset-4 hover:underline"
-            >
-              <BadgeCheck className="size-4" aria-hidden />
-              Regulated by the SRA · No. {firm.sraNumber}
-              <ExternalLink className="size-3.5" aria-hidden />
-              <span className="sr-only">(opens the SRA register in a new tab)</span>
-            </a>
+            <RegisterLink register={firm.register} />
             <span className="text-muted-foreground">{firm.languages.join(", ")}</span>
           </p>
           <ul className="flex flex-wrap gap-1.5">

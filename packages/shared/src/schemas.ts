@@ -15,6 +15,11 @@ import {
   OUTCOMES,
   PRICE_TYPES,
   REGULATORS,
+  ACCOUNT_TYPES,
+  FIRM_REGULATORS,
+  INDIVIDUAL_REGULATORS,
+  IAA_CATEGORIES,
+  type Regulator,
   SEARCH_MILES,
   SERVICE_MODES,
   SETTINGS,
@@ -79,20 +84,66 @@ export const resetPasswordSchema = z.object({
 });
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
-export const firmSignupSchema = z.object({
-  firmName: text(120),
-  sraNumber: z
-    .string()
-    .trim()
-    .regex(/^\d{4,8}$/, "Enter the firm's SRA number (digits only)"),
-  ownerName: text(100),
-  email: emailSchema,
-  phone: phoneSchema,
-  password: passwordSchema,
-  acceptTerms: z.literal(true, "Accept the firm terms to continue"),
-  ...honeypot,
-  ...turnstile,
-});
+const regulatorNumberSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9 ]{3,14}$/, "Enter the number on the register")
+  .transform((value) => value.replace(/\s+/g, "").toUpperCase());
+
+const iaaLevelSchema = z.coerce.number().int().min(1, "Pick a level").max(3, "Pick a level");
+const iaaCategoriesSchema = z.array(z.enum(IAA_CATEGORIES)).max(2);
+
+/**
+ * P-01 and P-39: a firm signs up, or one lawyer on their own (owner and lawyer in one login).
+ * Which regulators may open which account follows PRD 5.10.
+ */
+export const firmSignupSchema = z
+  .object({
+    accountType: z.enum(ACCOUNT_TYPES).default("firm"),
+    regulator: z.enum(REGULATORS).default("sra"),
+    regulatorNumber: regulatorNumberSchema,
+    /** The firm's name. An individual account takes the lawyer's own name. */
+    firmName: text(120).optional(),
+    ownerName: text(100),
+    email: emailSchema,
+    phone: phoneSchema,
+    password: passwordSchema,
+    iaaLevel: iaaLevelSchema.optional(),
+    iaaCategories: iaaCategoriesSchema.optional(),
+    /** BSB individuals: "I am a Public Access barrister". */
+    publicAccess: z.boolean().optional(),
+    acceptTerms: z.literal(true, "Accept the firm terms to continue"),
+    ...honeypot,
+    ...turnstile,
+  })
+  .superRefine((v, ctx) => {
+    const issue = (path: string, message: string) =>
+      ctx.addIssue({ code: "custom", path: [path], message });
+    const allowed: readonly Regulator[] =
+      v.accountType === "firm" ? FIRM_REGULATORS : INDIVIDUAL_REGULATORS;
+    if (!allowed.includes(v.regulator)) {
+      issue(
+        "regulator",
+        v.regulator === "iaa"
+          ? "The IAA registers organisations, so IAA advisers join as a firm, even a sole adviser."
+          : "Barristers join as individual lawyers. Firms regulated by the BSB cannot join yet.",
+      );
+    }
+    if (v.accountType === "firm" && !v.firmName) issue("firmName", "Enter the firm's name");
+    if (v.regulator === "sra" && !/^\d{4,8}$/.test(v.regulatorNumber.replace(/^SRA/, ""))) {
+      issue("regulatorNumber", "Enter the SRA number (digits only)");
+    }
+    if (v.regulator === "iaa") {
+      if (!v.iaaLevel) issue("iaaLevel", "Pick the firm's IAA level");
+      if (!v.iaaCategories?.length) issue("iaaCategories", "Pick at least one category");
+    }
+    if (v.accountType === "individual" && v.regulator === "bsb" && v.publicAccess !== true) {
+      issue(
+        "publicAccess",
+        "Individual accounts are for Public Access barristers. Tick the box if you are one.",
+      );
+    }
+  });
 export type FirmSignupInput = z.infer<typeof firmSignupSchema>;
 
 export const inviteCreateSchema = z.object({
@@ -120,12 +171,17 @@ const futureDate = z.iso
     "The date must be in the future",
   );
 
+/** A multipart tick box: "true" or "on" when ticked. */
+const formTick = z.preprocess((v) => v === true || v === "true" || v === "on", z.boolean());
+
 export const lawyerDetailsSchema = z.object({
   regulator: z.enum(REGULATORS),
-  regulatorNumber: z
-    .string()
-    .trim()
-    .regex(/^[A-Za-z0-9]{3,12}$/, "Enter the number on the register"),
+  regulatorNumber: regulatorNumberSchema,
+  /** IAA advisers only: their level and categories (PRD W2 step 2). */
+  iaaLevel: z.preprocess((v) => (v === "" ? undefined : v), iaaLevelSchema.optional()),
+  iaaCategories: jsonList(z.enum(IAA_CATEGORIES)).pipe(iaaCategoriesSchema).optional(),
+  /** BSB only: "I am a Public Access barrister". */
+  publicAccess: formTick.optional(),
   areaIds: jsonList(z.uuid()).pipe(z.array(z.uuid()).min(1, "Pick at least one area").max(10)),
   languages: jsonList(z.enum(LANGUAGES)).pipe(
     z.array(z.enum(LANGUAGES)).min(1, "Pick at least one language").max(10),
@@ -140,6 +196,9 @@ export const inviteAcceptSchema = z.object({
   acceptTerms: z.preprocess((v) => v === true || v === "true", z.literal(true, "Accept the terms")),
   regulator: lawyerDetailsSchema.shape.regulator.optional(),
   regulatorNumber: lawyerDetailsSchema.shape.regulatorNumber.optional(),
+  iaaLevel: lawyerDetailsSchema.shape.iaaLevel,
+  iaaCategories: lawyerDetailsSchema.shape.iaaCategories,
+  publicAccess: lawyerDetailsSchema.shape.publicAccess,
   areaIds: lawyerDetailsSchema.shape.areaIds.optional(),
   languages: lawyerDetailsSchema.shape.languages.optional(),
   certificateExpiry: lawyerDetailsSchema.shape.certificateExpiry.optional(),
@@ -263,10 +322,16 @@ export const adminLawyerQuerySchema = pageQuerySchema.extend({
 });
 export type AdminLawyerQuery = z.infer<typeof adminLawyerQuerySchema>;
 
+/** CILEx lawyers: our team's tick that they are authorised for immigration work (PRD 5.10). */
+export const immigrationAuthSchema = z.object({ authorised: z.boolean() });
+export type ImmigrationAuthInput = z.infer<typeof immigrationAuthSchema>;
+
 export const areaSchema = z.object({
   name: text(60),
   intro: optionalText(600),
   crisis: z.boolean().default(false),
+  /** Immigration work: needs an IAA level and category, and a CILEx lawyer needs authorisation. */
+  immigration: z.boolean().default(false),
   blocked: z.boolean().default(false),
 });
 export type AreaInput = z.infer<typeof areaSchema>;
@@ -298,6 +363,12 @@ export const serviceSchema = z
     keyStages: optionalText(1000),
     timescale: optionalText(300),
     vatNote: optionalText(200),
+    /** Immigration and asylum services only (PRD 5.10). */
+    requiredIaaLevel: iaaLevelSchema.nullish().transform((value) => value ?? null),
+    iaaCategory: z
+      .enum(IAA_CATEGORIES)
+      .nullish()
+      .transform((value) => value ?? null),
     hidden: z.boolean().default(false),
   })
   .superRefine((service, ctx) => {

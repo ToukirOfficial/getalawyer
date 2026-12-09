@@ -4,6 +4,7 @@ import { CalendarClock, MapPin, Star } from "lucide-react";
 import type { FirmCardDto, LawyerCardDto } from "@gal/shared";
 import { formatDayTime, formatPounds, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { regulatorName } from "./register-link";
 
 /** A logo or photo, or the initials when there is none. */
 export function Picture({
@@ -47,6 +48,21 @@ export function OnlineBadge({ count }: { count?: number }) {
   );
 }
 
+/** PRD 5.10: which register the firm or lawyer is on, so clients can compare like with like. */
+export function RegulatorBadge({
+  regulator,
+  iaaLevel,
+}: {
+  regulator: FirmCardDto["regulator"];
+  iaaLevel: number | null;
+}) {
+  return (
+    <span className="inline-flex h-6 items-center rounded-full border px-2.5 text-xs font-medium whitespace-nowrap">
+      {regulatorName(regulator, iaaLevel)}
+    </span>
+  );
+}
+
 const Tags = ({ items }: { items: string[] }) => (
   <ul className="flex flex-wrap gap-1.5">
     {items.map((item) => (
@@ -76,6 +92,12 @@ export function FirmCard({ firm }: { firm: FirmCardDto }) {
             <p className="text-sm whitespace-nowrap">
               from <strong className="text-base">{formatPounds(firm.fromPence)}</strong>
             </p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <RegulatorBadge regulator={firm.regulator} iaaLevel={firm.iaaLevel} />
+          {firm.individual ? (
+            <span className="text-xs text-muted-foreground">Individual lawyer</span>
           ) : null}
         </div>
         <Tags items={firm.areas} />
@@ -127,7 +149,10 @@ export function LawyerCard({ lawyer, showFirm }: { lawyer: LawyerCardDto; showFi
           {showFirm ? `${lawyer.firm.name} · ` : ""}
           {lawyer.areas.join(", ")}
         </p>
-        <p className="text-sm text-muted-foreground">{lawyer.languages.join(", ")}</p>
+        <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <RegulatorBadge regulator={lawyer.regulator} iaaLevel={lawyer.iaaLevel} />
+          {lawyer.languages.join(", ")}
+        </p>
         {lawyer.online ? (
           <div>
             <OnlineBadge />

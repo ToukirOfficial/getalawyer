@@ -210,7 +210,7 @@ describe("invites", () => {
       .set("Origin", ORIGIN)
       .field("password", PASSWORD)
       .field("acceptTerms", "true")
-      .expect(400);
+      .expect(422);
     expect(await t.db.user.findUnique({ where: { email } })).toBeNull();
     const profile = await t.db.lawyerProfile.findFirstOrThrow({
       where: { member: { user: { email: lawyer.email } } },
@@ -228,7 +228,7 @@ describe("invites", () => {
       .field("areaIds", JSON.stringify([blocked.id]))
       .field("languages", JSON.stringify(["English"]))
       .field("certificateExpiry", "2099-01-31")
-      .expect(400);
+      .expect(422);
   });
 });
 

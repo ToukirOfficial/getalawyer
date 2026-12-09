@@ -17,7 +17,7 @@ import { PresenceService } from "../directory/presence.service.js";
 import { PrismaClient } from "../generated/prisma/client.js";
 import { decideFee } from "../rules/fees.js";
 import { addDays, fromLondon, toLondon } from "../rules/london-time.js";
-import { TEST_REGISTER } from "../sra/sra.service.js";
+import { TEST_REGISTER, TEST_SOLICITORS } from "../sra/sra.service.js";
 
 /**
  * Demo data for development: made-up firms and people only. Safe to run again: it clears the
@@ -107,10 +107,25 @@ interface SeedLawyer {
   number: string;
   areas: string[];
   languages: string[];
+  /** Default SRA. */
+  regulator?: "sra" | "bsb" | "cilex" | "iaa";
+  iaaLevel?: number;
+  publicAccess?: boolean;
+  /** CILEx only: our team's immigration tick (PRD 5.10). */
+  immigrationAuthorised?: boolean;
 }
 
 const FIRMS: {
+  /** The firm's regulator number. SRA firms take their name and offices from TEST_REGISTER. */
   sraNumber: string;
+  /** Default: an SRA firm. */
+  regulator?: "sra" | "cilex" | "iaa";
+  /** Individual accounts: the owner is the one lawyer (PRD 5.10). */
+  individual?: boolean;
+  /** Non-SRA firms are not on the SRA register, so their name and phone are given here. */
+  name?: string;
+  phone?: string;
+  iaaLevel?: number;
   /** Default: approved and fully set up. "pending" waits in the verification queue. */
   status?: "pending";
   about: string;
@@ -146,6 +161,16 @@ const FIRMS: {
         number: "SRA700102",
         areas: ["Immigration", "Housing"],
         languages: ["English", "French"],
+      },
+      {
+        // CILEx lawyer without immigration authorisation yet: left off immigration services.
+        name: "Dylan Hughes",
+        email: "dylan@harbourfinch.example",
+        number: "CX204411",
+        regulator: "cilex",
+        immigrationAuthorised: false,
+        areas: ["Immigration", "Employment"],
+        languages: ["English", "Welsh"],
       },
     ],
   },
@@ -204,6 +229,80 @@ const FIRMS: {
         number: "SRA700601",
         areas: ["Immigration"],
         languages: ["English", "Welsh"],
+      },
+    ],
+  },
+  {
+    // An IAA-registered firm (made-up number): immigration only, level 2.
+    sraNumber: "F201900001",
+    regulator: "iaa",
+    name: "Moorside Immigration Advice",
+    phone: "0113 496 0123",
+    iaaLevel: 2,
+    about:
+      "IAA-registered immigration advisers in Bradford. Visa applications, extensions and family routes, explained step by step.",
+    town: "Bradford",
+    postcode: "BD1 1HY",
+    lat: 53.7938,
+    lng: -1.7524,
+    owner: { name: "Hamid Moor", email: "owner@moorside.example" },
+    lawyers: [
+      {
+        name: "Sana Iqbal",
+        email: "sana@moorside.example",
+        number: "F201900001",
+        regulator: "iaa",
+        iaaLevel: 2,
+        areas: ["Immigration"],
+        languages: ["English", "Urdu", "Punjabi"],
+      },
+    ],
+  },
+  {
+    // A freelance solicitor on their own (SRA ID 800001 is freelance in the test register).
+    sraNumber: "800001",
+    individual: true,
+    name: "Sam Freelance",
+    phone: "0114 496 0021",
+    about:
+      "A freelance solicitor in Sheffield for employment problems: settlement agreements, dismissals and workplace disputes.",
+    town: "Sheffield",
+    postcode: "S1 2HE",
+    lat: 53.3811,
+    lng: -1.4701,
+    owner: { name: "Sam Freelance", email: "sam@freelance.example" },
+    lawyers: [
+      {
+        name: "Sam Freelance",
+        email: "sam@freelance.example",
+        number: "800001",
+        areas: ["Employment"],
+        languages: ["English"],
+      },
+    ],
+  },
+  {
+    // A Public Access barrister (made-up BSB number).
+    sraNumber: "BSB48213",
+    individual: true,
+    name: "Eleanor Marsh",
+    phone: "0161 496 0077",
+    about:
+      "A Public Access barrister in Manchester. Advice on housing and employment cases that may go to a tribunal or court.",
+    town: "Manchester",
+    postcode: "M2 3WQ",
+    lat: 53.4794,
+    lng: -2.2453,
+    owner: { name: "Eleanor Marsh", email: "eleanor@marsh-chambers.example" },
+    lawyers: [
+      {
+        name: "Eleanor Marsh",
+        email: "eleanor@marsh-chambers.example",
+        number: "BSB48213",
+        regulator: "bsb",
+        publicAccess: true,
+        areas: ["Housing", "Employment"],
+        languages: ["English"],
       },
     ],
   },
@@ -270,11 +369,21 @@ async function main(): Promise<void> {
   const areas = new Map<string, string>();
   for (const [index, area] of AREAS.entries()) {
     const row = await db.areaOfLaw.create({
-      data: { ...area, slug: slugify(area.name), sortOrder: index },
+      data: {
+        ...area,
+        slug: slugify(area.name),
+        sortOrder: index,
+        immigration: area.name === "Immigration",
+      },
     });
     areas.set(area.name, row.id);
   }
 
+  // Immigration services need a required IAA level and category (PRD 5.10).
+  const iaaFor = (area: string) =>
+    area === "Immigration"
+      ? { requiredIaaLevel: 1, iaaCategory: "immigration" as const }
+      : { requiredIaaLevel: null, iaaCategory: null };
   const nextYear = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 9, 31));
   const storeFile = async (firmId: string, storageName: string, originalName: string) => {
     const dir = path.join(config.storageDir, firmId);
@@ -286,27 +395,37 @@ async function main(): Promise<void> {
   };
   for (const seed of FIRMS) {
     const approved = seed.status !== "pending";
-    const register = TEST_REGISTER.find((f) => f.sraNumber === seed.sraNumber)!;
+    const regulator = seed.regulator ?? (seed.individual ? seed.lawyers[0]!.regulator : undefined);
+    const sraFirm = (regulator ?? "sra") === "sra" && !seed.individual;
+    const register = sraFirm ? TEST_REGISTER.find((f) => f.sraNumber === seed.sraNumber)! : null;
+    const solicitor = seed.individual
+      ? TEST_SOLICITORS.find((f) => f.sraNumber === seed.sraNumber)
+      : undefined;
+    const name = register?.name ?? seed.name!;
     const firm = await db.firm.create({
       data: {
-        name: register.name,
-        slug: slugify(register.name),
-        sraNumber: register.sraNumber,
+        name,
+        slug: slugify(name),
+        regulator: regulator ?? "sra",
+        regulatorNumber: seed.sraNumber,
+        accountType: seed.individual ? "individual" : "firm",
+        iaaLevel: seed.iaaLevel ?? null,
+        iaaCategories: seed.iaaLevel ? ["immigration"] : [],
         status: approved ? "approved" : "pending",
-        phone: register.offices[0]!.phone,
-        sraName: register.name,
-        sraAuthorised: true,
-        sraData: { offices: register.offices },
-        sraCheckedAt: new Date(),
+        phone: register?.offices[0]!.phone ?? seed.phone!,
+        sraName: register?.name ?? null,
+        sraAuthorised: register ? true : null,
+        sraData: register ? { offices: register.offices } : undefined,
+        sraCheckedAt: register ? new Date() : null,
         about: seed.about,
         languages: [...new Set(seed.lawyers.flatMap((lawyer) => lawyer.languages))],
         submittedAt: new Date(),
         approvedAt: approved ? new Date() : null,
         registerConfirmedAt: approved ? new Date() : null,
         // Stand-in Stripe ids: nothing here exists at Stripe.
-        stripeAccountId: `acct_standin_seed${seed.sraNumber}`,
+        stripeAccountId: `acct_standin_seed${seed.sraNumber.toLowerCase()}`,
         payoutsReady: true,
-        stripeCustomerId: `cus_standin_seed${seed.sraNumber}`,
+        stripeCustomerId: `cus_standin_seed${seed.sraNumber.toLowerCase()}`,
         stripePaymentMethodId: "pm_standin",
         cardBrand: "visa",
         cardLast4: "4242",
@@ -356,17 +475,27 @@ async function main(): Promise<void> {
       });
       return db.firmMember.create({ data: { firmId: firm.id, userId: user.id, role } });
     };
-    await addMember(seed.owner, "owner");
+    const owner = await addMember(seed.owner, "owner");
     if (seed.admin) await addMember(seed.admin, "admin");
     const lawyerIdsByArea = new Map<string, string[]>();
     for (const lawyer of seed.lawyers) {
-      const member = await addMember(lawyer, "lawyer");
+      // An individual account's owner is its one lawyer.
+      const member = seed.individual ? owner : await addMember(lawyer, "lawyer");
+      const lawyerRegulator = lawyer.regulator ?? "sra";
       const profile = await db.lawyerProfile.create({
         data: {
           firmId: firm.id,
           memberId: member.id,
-          regulator: "sra",
+          regulator: lawyerRegulator,
           regulatorNumber: lawyer.number,
+          iaaLevel: lawyer.iaaLevel ?? null,
+          iaaCategories: lawyer.iaaLevel ? ["immigration"] : [],
+          publicAccess: lawyer.publicAccess ?? false,
+          immigrationAuthorised: lawyer.immigrationAuthorised ?? false,
+          registerName: solicitor?.name ?? null,
+          registerData: solicitor ? { ...solicitor } : undefined,
+          registerCheckedAt: solicitor ? new Date() : null,
+          worksForUsAt: new Date(),
           languages: lawyer.languages,
           status: approved ? "approved" : "pending",
           areas: { create: lawyer.areas.map((name) => ({ areaId: areas.get(name)! })) },
@@ -388,6 +517,10 @@ async function main(): Promise<void> {
         },
       });
       for (const area of lawyer.areas) {
+        // PRD 5.10: a CILEx lawyer without immigration authorisation cannot deliver it.
+        if (area === "Immigration" && lawyerRegulator === "cilex" && !lawyer.immigrationAuthorised) {
+          continue;
+        }
         lawyerIdsByArea.set(area, [...(lawyerIdsByArea.get(area) ?? []), profile.id]);
       }
       await db.workingHours.createMany({
@@ -401,6 +534,7 @@ async function main(): Promise<void> {
       data: {
         firmId: firm.id,
         areaId: areas.get(seed.lawyers[0]!.areas[0]!)!,
+        ...iaaFor(seed.lawyers[0]!.areas[0]!),
         name: "Free introduction call",
         description: "Fifteen minutes to tell us what has happened and hear how we can help.",
         durationMinutes: 15,
@@ -420,6 +554,7 @@ async function main(): Promise<void> {
             modes: [...service.modes],
             firmId: firm.id,
             areaId: areas.get(area)!,
+            ...iaaFor(area),
             sortOrder: sortOrder++,
             lawyers: { create: lawyerIds.map(asLawyer) },
           },
@@ -472,7 +607,7 @@ async function seedBookings(
   const soon = new Date(Math.ceil(now.getTime() / 60_000) * 60_000 + 8 * 60_000);
   const firms = await db.firm.findMany({
     where: { status: "approved" },
-    orderBy: { sraNumber: "asc" },
+    orderBy: { regulatorNumber: "asc" },
     include: {
       offices: { take: 1, orderBy: { createdAt: "asc" } },
       services: {
@@ -653,7 +788,7 @@ async function seedBookings(
 async function seedBilling(db: PrismaClient, config: AppConfig): Promise<void> {
   const firms = await db.firm.findMany({
     where: { status: "approved" },
-    orderBy: { sraNumber: "asc" },
+    orderBy: { regulatorNumber: "asc" },
     take: 2,
     include: { lawyers: { take: 1, orderBy: { createdAt: "asc" } } },
   });

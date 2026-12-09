@@ -113,6 +113,17 @@ export class MembersController {
     return this.members.changeRole(user, p.id, body.role);
   }
 
+  /** PRD W2 step 3: the owner confirms a new lawyer works for the firm. */
+  @Roles("owner")
+  @HttpCode(204)
+  @Post("portal/members/:id/works-for-us")
+  confirmWorksForUs(
+    @CurrentUser() user: FirmUser,
+    @Param({ schema: idParamSchema }) p: IdParam,
+  ): Promise<void> {
+    return this.members.confirmWorksForUs(user, p.id);
+  }
+
   @Roles("owner")
   @HttpCode(204)
   @Delete("portal/members/:id")

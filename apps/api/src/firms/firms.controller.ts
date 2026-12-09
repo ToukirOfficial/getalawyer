@@ -45,7 +45,7 @@ export class FirmsController {
     return this.db.areaOfLaw.findMany({
       where: { blocked: false },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, slug: true, crisis: true },
+      select: { id: true, name: true, slug: true, crisis: true, immigration: true },
     });
   }
 }

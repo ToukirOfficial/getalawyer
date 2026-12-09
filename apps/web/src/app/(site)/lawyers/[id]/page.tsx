@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BadgeCheck, ExternalLink } from "lucide-react";
-import { type LawyerPageDto, REGULATOR_LABELS } from "@gal/shared";
+import { RegisterLink } from "@/components/register-link";
+import { type LawyerPageDto } from "@gal/shared";
 import { formatDuration, formatPounds } from "@/lib/format";
 import { publicApi } from "@/lib/server-api";
 import { OnlineBadge, Picture } from "@/components/firm-card";
@@ -41,17 +41,7 @@ export default async function LawyerPage({ params }: Props) {
               {lawyer.firm.name}
             </Link>
           </p>
-          <a
-            href={lawyer.registerUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-ok underline-offset-4 hover:underline"
-          >
-            <BadgeCheck className="size-4" aria-hidden />
-            {REGULATOR_LABELS[lawyer.regulator]} · No. {lawyer.regulatorNumber}
-            <ExternalLink className="size-3.5" aria-hidden />
-            <span className="sr-only">(opens the regulator&apos;s register in a new tab)</span>
-          </a>
+          <RegisterLink register={lawyer.register} className="text-sm" />
           {lawyer.online ? (
             <div className="flex flex-wrap items-center gap-3">
               <OnlineBadge />

@@ -123,7 +123,7 @@ export async function signUpFirm(t: TestApp, sraNumber: string): Promise<Firm> {
     .set("Origin", ORIGIN)
     .send({
       firmName: `Test Firm ${sraNumber}`,
-      sraNumber,
+      regulatorNumber: sraNumber,
       ownerName: "Olga Owner",
       email: ownerEmail,
       phone: "07700 900123",

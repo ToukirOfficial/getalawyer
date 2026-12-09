@@ -6,6 +6,7 @@ import {
   UnprocessableEntityException,
 } from "@nestjs/common";
 import {
+  REGULATOR_SHORT,
   type FirmOfficesInput,
   type FirmProfileDto,
   type FirmProfileInput,
@@ -21,6 +22,7 @@ import { LegalService } from "../legal/legal.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.module.js";
 import { QueueService } from "../queue/queue.service.js";
+import { areaAllowed, toRegister } from "../rules/regulators.js";
 
 export const startOfToday = (): Date =>
   new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
@@ -48,7 +50,11 @@ export class OnboardingService {
     return {
       name: firm.name,
       slug: firm.slug,
-      sraNumber: firm.sraNumber,
+      accountType: firm.accountType,
+      register: toRegister(
+        { ...firm, number: firm.regulatorNumber },
+        firm.accountType === "individual" ? "person" : "organisation",
+      ),
       status: firm.status,
       phone: firm.phone,
       about: firm.about,
@@ -101,9 +107,24 @@ export class OnboardingService {
 
   async saveOffices(user: FirmUser, input: FirmOfficesInput): Promise<FirmProfileDto> {
     const areaIds = [...new Set(input.areaIds)];
-    const areas = await this.db.areaOfLaw.count({ where: { id: { in: areaIds }, blocked: false } });
-    if (areas !== areaIds.length) {
+    const firm = await this.db.firm.findUniqueOrThrow({
+      where: { id: user.firmId },
+      select: { regulator: true, iaaLevel: true, iaaCategories: true },
+    });
+    const areas = await this.db.areaOfLaw.findMany({
+      where: { id: { in: areaIds } },
+      select: { immigration: true, blocked: true },
+    });
+    if (areas.length !== areaIds.length) {
       throw new BadRequestException("One of the areas of law cannot be chosen");
+    }
+    // PRD 5.10: blocked areas never; IAA firms immigration and asylum only.
+    if (!areas.every((area) => areaAllowed({ ...firm, immigrationAuthorised: false }, area))) {
+      throw new BadRequestException(
+        firm.regulator === "iaa"
+          ? "IAA-registered firms can offer immigration and asylum only"
+          : "One of the areas of law cannot be chosen",
+      );
     }
     await this.db.$transaction(async (tx) => {
       const existing = await tx.office.findMany({
@@ -213,7 +234,7 @@ export class OnboardingService {
     await this.notify.emailAll(await this.notify.platformAdmins(), {
       firmId: firm.id,
       subject: `Firm ready for review: ${firm.name}`,
-      text: `${firm.name} (SRA ${firm.sraNumber}) has finished set-up and is waiting in the verification queue.\n${this.notify.link("/admin/verification")}`,
+      text: `${firm.name} (${REGULATOR_SHORT[firm.regulator]} ${firm.regulatorNumber}) has finished set-up and is waiting in the verification queue.\n${this.notify.link("/admin/verification")}`,
     });
     return this.onboarding(user);
   }

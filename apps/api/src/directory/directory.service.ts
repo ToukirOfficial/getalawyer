@@ -13,7 +13,7 @@ import {
   type SlotsQuery,
   type TalkNowMinutes,
 } from "@gal/shared";
-import { REGISTERS } from "../admin/verification.service.js";
+import { toRegister } from "../rules/regulators.js";
 import { AvailabilityService } from "../availability/availability.service.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.module.js";
@@ -46,6 +46,11 @@ const cardSelect = {
   id: true,
   slug: true,
   name: true,
+  regulator: true,
+  regulatorNumber: true,
+  iaaLevel: true,
+  iaaCategories: true,
+  accountType: true,
   logoFileId: true,
   languages: true,
   bufferMinutes: true,
@@ -77,6 +82,8 @@ export const lawyerSelect = {
   languages: true,
   regulator: true,
   regulatorNumber: true,
+  iaaLevel: true,
+  iaaCategories: true,
   member: { select: { user: { select: { name: true } } } },
   firm: { select: { slug: true, name: true } },
   areas: {
@@ -92,6 +99,8 @@ export const toLawyerCard = (lawyer: LawyerRow, online: Set<string>): LawyerCard
   name: lawyer.member.user.name,
   photoFileId: lawyer.photoFileId,
   firm: lawyer.firm,
+  regulator: lawyer.regulator,
+  iaaLevel: lawyer.iaaLevel,
   areas: lawyer.areas.map((link) => link.area.name),
   languages: lawyer.languages,
   online: online.has(lawyer.id),
@@ -183,6 +192,9 @@ export class DirectoryService {
     return {
       slug: firm.slug,
       name: firm.name,
+      regulator: firm.regulator,
+      iaaLevel: firm.iaaLevel,
+      individual: firm.accountType === "individual",
       logoFileId: firm.logoFileId,
       areas: firm.areas.map((link) => link.area.name),
       languages: firm.languages,
@@ -279,7 +291,6 @@ export class DirectoryService {
         website: true,
         phone: true,
         vatNote: true,
-        sraNumber: true,
         offices: {
           select: { line1: true, line2: true, town: true, postcode: true },
           orderBy: { createdAt: "asc" },
@@ -311,8 +322,11 @@ export class DirectoryService {
       website: firm.website,
       phone: firm.phone,
       vatNote: firm.vatNote,
-      sraNumber: firm.sraNumber,
-      sraRegisterUrl: REGISTERS.sra,
+      accountType: firm.accountType,
+      register: toRegister(
+        { ...firm, number: firm.regulatorNumber },
+        firm.accountType === "individual" ? "person" : "organisation",
+      ),
       offices: firm.offices.map((office) => ({
         ...office,
         mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
@@ -400,9 +414,7 @@ export class DirectoryService {
       ...toLawyerCard(lawyer, online),
       ...(await this.rating({ lawyerId: id })),
       reviewList: await this.newestReviews({ lawyerId: id }),
-      regulator: lawyer.regulator,
-      regulatorNumber: lawyer.regulatorNumber,
-      registerUrl: REGISTERS[lawyer.regulator],
+      register: toRegister({ ...lawyer, number: lawyer.regulatorNumber }, "person"),
       services,
     };
   }

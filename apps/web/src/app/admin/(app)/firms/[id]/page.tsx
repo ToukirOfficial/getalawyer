@@ -1,8 +1,9 @@
 "use client";
 
+import { RegisterLink, regulatorName } from "@/components/register-link";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ExternalLink, Eye } from "lucide-react";
+import { Eye } from "lucide-react";
 import { type AdminFirmDto, ONBOARDING_STEPS, ROLE_LABELS } from "@gal/shared";
 import { api, asApiError } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -144,8 +145,10 @@ export default function FirmDetailPage() {
         }
       >
         <span className="inline-flex flex-wrap items-center gap-2">
-          <FirmStatusBadge status={data.status} /> SRA {data.sraNumber} · joined{" "}
-          {formatDate(data.createdAt)}
+          <FirmStatusBadge status={data.status} />{" "}
+          {data.accountType === "individual" ? "Individual lawyer · " : ""}
+          {regulatorName(data.register.regulator, data.register.iaaLevel)} {data.register.number} ·
+          joined {formatDate(data.createdAt)}
         </span>
       </PageHeader>
 
@@ -166,47 +169,47 @@ export default function FirmDetailPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>SRA register</CardTitle>
+            <CardTitle>Register</CardTitle>
             <CardDescription>
-              Confirm the firm through these contact details, never the ones the applicant typed.
+              Confirm the {data.accountType === "individual" ? "lawyer" : "firm"} through the
+              contact details on the register, never the ones the applicant typed.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <Facts
-              items={[
-                ["Name on register", data.sra.name],
-                [
-                  "Authorised",
-                  <span
-                    key="a"
-                    className={data.sra.authorised ? "text-ok" : "font-medium text-destructive"}
-                  >
-                    {data.sra.authorised ? "Yes" : "No"}
-                  </span>,
-                ],
-                ["Looked up", formatDateTime(data.sra.checkedAt)],
-                ...data.sra.offices.map((office, index): [string, React.ReactNode] => [
-                  `Register office ${index + 1}`,
-                  <span key={index}>
-                    {office.address}, {office.postcode}
-                    <br />
-                    {office.phone} · {office.email}
-                  </span>,
-                ]),
-                [
-                  "Confirmed by us",
-                  data.registerConfirmedAt ? formatDateTime(data.registerConfirmedAt) : "Not yet",
-                ],
-              ]}
-            />
-            <a
-              href={data.sra.registerUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex w-fit items-center gap-1.5 text-sm text-primary underline underline-offset-4"
-            >
-              Open the SRA register <ExternalLink className="size-3.5" aria-hidden />
-            </a>
+            <RegisterLink register={data.register} className="text-sm" />
+            {data.sra ? (
+              <Facts
+                items={[
+                  ["Name on register", data.sra.name],
+                  [
+                    "Authorised",
+                    <span
+                      key="a"
+                      className={data.sra.authorised ? "text-ok" : "font-medium text-destructive"}
+                    >
+                      {data.sra.authorised ? "Yes" : "No"}
+                    </span>,
+                  ],
+                  ["Looked up", formatDateTime(data.sra.checkedAt)],
+                  ...data.sra.offices.map((office, index): [string, React.ReactNode] => [
+                    `Register office ${index + 1}`,
+                    <span key={index}>
+                      {office.address}, {office.postcode}
+                      <br />
+                      {office.phone} · {office.email}
+                    </span>,
+                  ]),
+                  [
+                    "Confirmed by us",
+                    data.registerConfirmedAt ? formatDateTime(data.registerConfirmedAt) : "Not yet",
+                  ],
+                ]}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                There is no automatic look-up for this register. Check the entry by hand.
+              </p>
+            )}
           </CardContent>
         </Card>
 

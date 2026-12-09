@@ -21,12 +21,37 @@ export type FirmStatus = (typeof FIRM_STATUSES)[number];
 export const LAWYER_STATUSES = ["pending", "approved", "rejected", "suspended"] as const;
 export type LawyerStatus = (typeof LAWYER_STATUSES)[number];
 
-export const REGULATORS = ["sra", "bsb", "cilex"] as const;
+export const REGULATORS = ["sra", "bsb", "cilex", "iaa"] as const;
 export type Regulator = (typeof REGULATORS)[number];
 export const REGULATOR_LABELS: Record<Regulator, string> = {
   sra: "Solicitors Regulation Authority (SRA)",
   bsb: "Bar Standards Board (BSB)",
   cilex: "CILEx Regulation",
+  iaa: "Immigration Advice Authority (IAA)",
+};
+/** Short names for badges. */
+export const REGULATOR_SHORT: Record<Regulator, string> = {
+  sra: "SRA",
+  bsb: "BSB",
+  cilex: "CILEx",
+  iaa: "IAA",
+};
+
+/** PRD 5.10: a firm, or one lawyer on their own (owner and lawyer in one login). */
+export const ACCOUNT_TYPES = ["firm", "individual"] as const;
+export type AccountType = (typeof ACCOUNT_TYPES)[number];
+/** Who may open each kind of account (PRD 5.10 table). BSB firms are not in the MVP. */
+export const FIRM_REGULATORS = ["sra", "cilex", "iaa"] as const satisfies readonly Regulator[];
+/** IAA registers organisations, so an IAA adviser joins as a firm. */
+export const INDIVIDUAL_REGULATORS = ["sra", "bsb", "cilex"] as const satisfies readonly Regulator[];
+
+export const IAA_LEVELS = [1, 2, 3] as const;
+export type IaaLevel = (typeof IAA_LEVELS)[number];
+export const IAA_CATEGORIES = ["immigration", "asylum_protection"] as const;
+export type IaaCategory = (typeof IAA_CATEGORIES)[number];
+export const IAA_CATEGORY_LABELS: Record<IaaCategory, string> = {
+  immigration: "Immigration",
+  asylum_protection: "Asylum and protection",
 };
 
 /** Languages a firm or lawyer can offer. A fixed list keeps the directory filter clean. */

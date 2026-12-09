@@ -13,7 +13,6 @@ import type {
   AdminLawyerQuery,
   AdminLawyerRowDto,
   Page,
-  Regulator,
   Role,
   VerificationQueueDto,
 } from "@gal/shared";
@@ -24,16 +23,28 @@ import { OnboardingService, startOfToday } from "../firms/onboarding.service.js"
 import type { FirmStatus, LawyerStatus, Prisma } from "../generated/prisma/client.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.module.js";
+import { toRegister } from "../rules/regulators.js";
 import type { SraOffice } from "../sra/sra.service.js";
 
 const PAGE_SIZE = 25;
 
-/** The public registers an admin checks a firm or lawyer against. */
-export const REGISTERS: Record<Regulator, string> = {
-  sra: "https://www.sra.org.uk/consumers/register/",
-  bsb: "https://www.barstandardsboard.org.uk/",
-  cilex: "https://cilexregulation.org.uk/",
-};
+/** What the SRA register said about a solicitor at the last look-up (PRD 5.10 check 1). */
+export function lawyerSraLookup(lawyer: {
+  regulator: string;
+  registerName: string | null;
+  registerData: Prisma.JsonValue;
+  registerCheckedAt: Date | null;
+}): AdminLawyerDto["sraLookup"] {
+  if (lawyer.regulator !== "sra" || !lawyer.registerCheckedAt) return null;
+  const data = (lawyer.registerData ?? {}) as { practising?: boolean; freelance?: boolean };
+  return {
+    found: lawyer.registerName !== null,
+    name: lawyer.registerName,
+    practising: data.practising === true,
+    freelance: data.freelance === true,
+    checkedAt: lawyer.registerCheckedAt.toISOString(),
+  };
+}
 
 const firmRowInclude = {
   offices: { select: { town: true }, orderBy: { createdAt: "asc" }, take: 1 },
@@ -44,7 +55,9 @@ type FirmRow = Prisma.FirmGetPayload<{ include: typeof firmRowInclude }>;
 const toFirmRow = (firm: FirmRow): AdminFirmRowDto => ({
   id: firm.id,
   name: firm.name,
-  sraNumber: firm.sraNumber,
+  accountType: firm.accountType,
+  regulator: firm.regulator,
+  regulatorNumber: firm.regulatorNumber,
   status: firm.status,
   town: firm.offices[0]?.town ?? null,
   lawyers: firm._count.lawyers,
@@ -134,7 +147,7 @@ export class VerificationService {
         ? {
             OR: [
               { name: { contains: q.q, mode: "insensitive" } },
-              { sraNumber: { contains: q.q } },
+              { regulatorNumber: { contains: q.q, mode: "insensitive" } },
             ],
           }
         : {}),
@@ -177,7 +190,11 @@ export class VerificationService {
       id: firm.id,
       name: firm.name,
       slug: firm.slug,
-      sraNumber: firm.sraNumber,
+      accountType: firm.accountType,
+      register: toRegister(
+        { ...firm, number: firm.regulatorNumber },
+        firm.accountType === "individual" ? "person" : "organisation",
+      ),
       status: firm.status,
       phone: firm.phone,
       about: firm.about,
@@ -199,13 +216,15 @@ export class VerificationService {
       approvedAt: firm.approvedAt?.toISOString() ?? null,
       registerConfirmedAt: firm.registerConfirmedAt?.toISOString() ?? null,
       createdAt: firm.createdAt.toISOString(),
-      sra: {
-        name: firm.sraName,
-        authorised: firm.sraAuthorised,
-        checkedAt: firm.sraCheckedAt.toISOString(),
-        registerUrl: REGISTERS.sra,
-        offices: sra?.offices ?? [],
-      },
+      sra:
+        firm.sraName !== null && firm.sraCheckedAt !== null
+          ? {
+              name: firm.sraName,
+              authorised: firm.sraAuthorised ?? false,
+              checkedAt: firm.sraCheckedAt.toISOString(),
+              offices: sra?.offices ?? [],
+            }
+          : null,
       steps: await this.onboarding.steps(firm.id),
       members: firm.members.map((m) => ({
         id: m.id,
@@ -382,7 +401,11 @@ export class VerificationService {
       areas: lawyer.areas.map((a) => a.area.name),
       photoFileId: lawyer.photoFileId,
       rejectionReason: lawyer.rejectionReason,
-      registerUrl: REGISTERS[lawyer.regulator],
+      register: toRegister({ ...lawyer, number: lawyer.regulatorNumber }, "person"),
+      publicAccess: lawyer.publicAccess,
+      immigrationAuthorised: lawyer.immigrationAuthorised,
+      sraLookup: lawyerSraLookup(lawyer),
+      worksForUsAt: lawyer.worksForUsAt?.toISOString() ?? null,
       documents: lawyer.documents.map(toDocumentDto),
     };
   }
@@ -431,6 +454,36 @@ export class VerificationService {
       firmId: lawyer.firmId,
       subject: `${lawyer.member.user.name}: ${opts.subject}`,
       text: opts.lines.join("\n"),
+    });
+  }
+
+  /** CILEx lawyers only: whether they may deliver immigration services (PRD 5.10). */
+  async setImmigration(actor: AuthUser, id: string, authorised: boolean): Promise<void> {
+    const lawyer = await this.db.lawyerProfile.findUnique({
+      where: { id },
+      select: { regulator: true, firmId: true, immigrationAuthorised: true },
+    });
+    if (!lawyer) throw new NotFoundException("Lawyer not found");
+    if (lawyer.regulator !== "cilex") {
+      throw new UnprocessableEntityException(
+        "Only CILEx lawyers need this tick. SRA and BSB lawyers can do immigration work already.",
+      );
+    }
+    if (lawyer.immigrationAuthorised === authorised) return;
+    await this.db.$transaction(async (tx) => {
+      await tx.lawyerProfile.update({ where: { id }, data: { immigrationAuthorised: authorised } });
+      await this.audit.log(
+        {
+          actor,
+          action: "lawyer.immigration_authorised",
+          entity: "LawyerProfile",
+          entityId: id,
+          firmId: lawyer.firmId,
+          before: { immigrationAuthorised: lawyer.immigrationAuthorised },
+          after: { immigrationAuthorised: authorised },
+        },
+        tx,
+      );
     });
   }
 

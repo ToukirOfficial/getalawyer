@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Clock, ShieldCheck } from "lucide-react";
+import { regulatorName } from "@/components/register-link";
 import { loadStripe, type Stripe, type StripeElements } from "@stripe/stripe-js";
 import {
   type BookingSource,
@@ -654,7 +655,10 @@ export function BookingFlow({
           <Picture fileId={firm.logoFileId} name={firm.name} className="size-11" />
           <div className="min-w-0">
             <p className="truncate font-semibold">{firm.name}</p>
-            <p className="text-sm text-ok">Regulated by the SRA, no. {firm.sraNumber}</p>
+            <p className="text-sm text-ok">
+              Regulated by the {regulatorName(firm.register.regulator, firm.register.iaaLevel)}, no.{" "}
+              {firm.register.number}
+            </p>
           </div>
         </div>
         {service ? (

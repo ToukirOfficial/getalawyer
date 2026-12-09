@@ -47,6 +47,19 @@ enum Regulator {
   sra
   bsb
   cilex
+  iaa
+}
+
+/// PRD 5.10: a firm, or one lawyer on their own (owner and lawyer in one login).
+enum AccountType {
+  firm
+  individual
+}
+
+/// IAA categories of advice (PRD 5.10).
+enum IaaCategory {
+  immigration
+  asylum_protection
 }
 
 enum DocumentType {
@@ -214,49 +227,54 @@ model UserToken {
 }
 
 model Firm {
-  id                    String     @id @default(uuid(7)) @db.Uuid
+  id                    String        @id @default(uuid(7)) @db.Uuid
   name                  String
-  slug                  String     @unique
-  sraNumber             String     @unique
-  status                FirmStatus @default(draft)
+  slug                  String        @unique
+  regulator             Regulator     @default(sra)
+  regulatorNumber       String
+  accountType           AccountType   @default(firm)
+  /// IAA firms only: the level (1–3) and categories it is registered for. They cap its advisers.
+  iaaLevel              Int?
+  iaaCategories         IaaCategory[] @default([])
+  status                FirmStatus    @default(draft)
   phone                 String
-  /// What the SRA register said at the last look-up.
-  sraName               String
-  sraAuthorised         Boolean
-  sraData               Json
-  sraCheckedAt          DateTime
+  /// What the SRA register said at the last look-up (SRA only; empty for the other regulators).
+  sraName               String?
+  sraAuthorised         Boolean?
+  sraData               Json?
+  sraCheckedAt          DateTime?
   rejectionReason       String?
   suspendedReason       String?
   about                 String?
   website               String?
   vatNote               String?
   languages             String[]
-  logoFileId            String?    @db.Uuid
+  logoFileId            String?       @db.Uuid
   submittedAt           DateTime?
   approvedAt            DateTime?
   /// Admin confirmed the firm through the contact details on the SRA register (PRD 5.10).
   registerConfirmedAt   DateTime?
-  registerConfirmedById String?    @db.Uuid
+  registerConfirmedById String?       @db.Uuid
   /// Stripe Connect (Express) account that receives client payments.
-  stripeAccountId       String?    @unique
-  payoutsReady          Boolean    @default(false)
+  stripeAccountId       String?       @unique
+  payoutsReady          Boolean       @default(false)
   /// Stripe customer and card used for the monthly fee invoice.
-  stripeCustomerId      String?    @unique
+  stripeCustomerId      String?       @unique
   stripePaymentMethodId String?
   cardBrand             String?
   cardLast4             String?
   /// A monthly invoice went unpaid after every retry: hidden from the marketplace (PRD 5.8.7).
-  feesOverdue           Boolean    @default(false)
+  feesOverdue           Boolean       @default(false)
   /// Set when the nightly job suspended the firm: "document" (insurance expired) or
   /// "register" (no longer authorised). A new approved document lifts a "document" one.
   autoSuspension        String?
   /// Booking settings (PRD W3 step 4).
-  cutoffHours           Int        @default(24)
-  bufferMinutes         Int        @default(0)
-  windowDays            Int        @default(60)
-  minNoticeMinutes      Int        @default(120)
-  createdAt             DateTime   @default(now())
-  updatedAt             DateTime   @updatedAt
+  cutoffHours           Int           @default(24)
+  bufferMinutes         Int           @default(0)
+  windowDays            Int           @default(60)
+  minNoticeMinutes      Int           @default(120)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 
   members       FirmMember[]
   lawyers       LawyerProfile[]
@@ -273,6 +291,7 @@ model Firm {
   invoiceLines  InvoiceLine[]
   feeAppeals    FeeAppeal[]
 
+  @@unique([regulator, regulatorNumber])
   @@index([status])
 }
 
@@ -293,19 +312,33 @@ model FirmMember {
 }
 
 model LawyerProfile {
-  id              String       @id @default(uuid(7)) @db.Uuid
-  firmId          String       @db.Uuid
-  memberId        String       @unique @db.Uuid
-  regulator       Regulator
-  regulatorNumber String
-  languages       String[]
-  photoFileId     String?      @db.Uuid
-  status          LawyerStatus @default(pending)
-  rejectionReason String?
+  id                    String        @id @default(uuid(7)) @db.Uuid
+  firmId                String        @db.Uuid
+  memberId              String        @unique @db.Uuid
+  regulator             Regulator
+  regulatorNumber       String
+  /// IAA advisers: level 1–3 and categories, capped by an IAA firm's own.
+  iaaLevel              Int?
+  iaaCategories         IaaCategory[] @default([])
+  /// BSB: the barrister says they are Public Access; the verifier confirms it on the register.
+  publicAccess          Boolean       @default(false)
+  /// CILEx: the register shows immigration authorisation (ticked by the verifier).
+  immigrationAuthorised Boolean       @default(false)
+  /// PRD W2 step 3: the owner confirmed this person works for the firm.
+  worksForUsAt          DateTime?
+  worksForUsById        String?       @db.Uuid
+  /// SRA solicitors: what the SRA register said at the last look-up (incl. freelance status).
+  registerName          String?
+  registerData          Json?
+  registerCheckedAt     DateTime?
+  languages             String[]
+  photoFileId           String?       @db.Uuid
+  status                LawyerStatus  @default(pending)
+  rejectionReason       String?
   /// "document" when the nightly job suspended the lawyer for an expired certificate.
-  autoSuspension  String?
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  autoSuspension        String?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 
   firm      Firm                @relation(fields: [firmId], references: [id], onDelete: Cascade)
   member    FirmMember          @relation(fields: [memberId], references: [id], onDelete: Cascade)
@@ -323,18 +356,20 @@ model LawyerProfile {
 }
 
 model AreaOfLaw {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  name      String   @unique
-  slug      String   @unique
+  id          String   @id @default(uuid(7)) @db.Uuid
+  name        String   @unique
+  slug        String   @unique
   /// Opening text of the area's public page.
-  intro     String?
+  intro       String?
   /// Shows the "not for emergencies" tick before payment.
-  crisis    Boolean  @default(false)
+  crisis      Boolean  @default(false)
   /// Cannot be offered at all (personal injury: referral fee ban).
-  blocked   Boolean  @default(false)
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  blocked     Boolean  @default(false)
+  /// Immigration and asylum: services need a required IAA level and category (PRD 5.10).
+  immigration Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   lawyers  LawyerArea[]
   firms    FirmArea[]
@@ -531,27 +566,30 @@ model WebhookEvent {
 
 /// Something a client can book (PRD 5.2), with the SRA price-transparency fields.
 model Service {
-  id              String        @id @default(uuid(7)) @db.Uuid
-  firmId          String        @db.Uuid
-  areaId          String        @db.Uuid
-  name            String
-  description     String
-  durationMinutes Int
-  modes           ServiceMode[]
-  priceType       PriceType
+  id               String        @id @default(uuid(7)) @db.Uuid
+  firmId           String        @db.Uuid
+  areaId           String        @db.Uuid
+  name             String
+  description      String
+  durationMinutes  Int
+  modes            ServiceMode[]
+  priceType        PriceType
   /// The full price in pence. 0 for a free service.
-  pricePence      Int
+  pricePence       Int
   /// Paid at booking for a deposit service; the rest is paid to the firm directly.
-  depositPence    Int?
-  included        String
-  notIncluded     String?
-  keyStages       String?
-  timescale       String?
-  vatNote         String?
-  hidden          Boolean       @default(false)
-  sortOrder       Int           @default(0)
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  depositPence     Int?
+  included         String
+  notIncluded      String?
+  keyStages        String?
+  timescale        String?
+  vatNote          String?
+  /// Immigration areas only: the lowest IAA level and the category an adviser needs.
+  requiredIaaLevel Int?
+  iaaCategory      IaaCategory?
+  hidden           Boolean       @default(false)
+  sortOrder        Int           @default(0)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
   firm      Firm            @relation(fields: [firmId], references: [id], onDelete: Cascade)
   area      AreaOfLaw       @relation(fields: [areaId], references: [id], onDelete: Restrict)

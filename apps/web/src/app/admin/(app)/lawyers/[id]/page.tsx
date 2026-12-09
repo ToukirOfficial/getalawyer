@@ -1,9 +1,9 @@
 "use client";
 
+import { RegisterLink } from "@/components/register-link";
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ExternalLink } from "lucide-react";
 import { type AdminLawyerDto, REGULATOR_LABELS } from "@gal/shared";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -149,6 +149,23 @@ export default function LawyerDetailPage() {
                     ["Email", data.email],
                     ["Regulator", REGULATOR_LABELS[data.regulator]],
                     ["Number", data.regulatorNumber],
+                    ...(data.regulator === "bsb"
+                      ? [["Public Access", data.publicAccess ? "Yes" : "No"] as [string, string]]
+                      : []),
+                    ...(data.regulator === "cilex"
+                      ? [
+                          [
+                            "Immigration work",
+                            data.immigrationAuthorised ? "Authorised by our team" : "Not authorised",
+                          ] as [string, string],
+                        ]
+                      : []),
+                    [
+                      "Works for the firm",
+                      data.worksForUsAt
+                        ? `Confirmed ${formatDate(data.worksForUsAt)}`
+                        : "Not yet confirmed by the owner",
+                    ],
                     ["Areas of law", data.areas.join(", ")],
                     ["Languages", data.languages.join(", ")],
                     [
@@ -167,14 +184,55 @@ export default function LawyerDetailPage() {
                 />
               </div>
             </div>
-            <a
-              href={data.registerUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex w-fit items-center gap-1.5 text-sm text-primary underline underline-offset-4"
-            >
-              Open the regulator&apos;s website <ExternalLink className="size-3.5" aria-hidden />
-            </a>
+            <RegisterLink register={data.register} className="text-sm" />
+            {data.sraLookup ? (
+              <p
+                className={
+                  data.sraLookup.found && data.sraLookup.practising
+                    ? "rounded-lg bg-muted px-3 py-2 text-sm"
+                    : "rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn"
+                }
+              >
+                {data.sraLookup.found
+                  ? `SRA register: ${data.sraLookup.name ?? "name not given"}, ${
+                      data.sraLookup.practising ? "practising" : "not practising"
+                    }${data.sraLookup.freelance ? ", freelance" : ""}.`
+                  : "Not found on the SRA register."}{" "}
+                Looked up {formatDate(data.sraLookup.checkedAt)}.
+              </p>
+            ) : null}
+            {data.regulator === "cilex" && me.role === "platform_admin" ? (
+              <Button
+                size="touch"
+                variant="outline"
+                className="w-fit"
+                onClick={() =>
+                  setAction({
+                    title: data.immigrationAuthorised
+                      ? `Stop ${data.name} doing immigration work?`
+                      : `Authorise ${data.name} for immigration work?`,
+                    description: data.immigrationAuthorised
+                      ? "They are taken off immigration services at their next change."
+                      : "CILEx lawyers need CILEx immigration authorisation. Check it on the CILEx register first.",
+                    confirmLabel: data.immigrationAuthorised ? "Remove" : "Authorise",
+                    destructive: data.immigrationAuthorised,
+                    tick: data.immigrationAuthorised
+                      ? undefined
+                      : "I checked their immigration authorisation on the CILEx register.",
+                    done: "Saved.",
+                    run: () =>
+                      api(`/admin/lawyers/${data.id}/immigration`, {
+                        method: "POST",
+                        json: { authorised: !data.immigrationAuthorised },
+                      }),
+                  })
+                }
+              >
+                {data.immigrationAuthorised
+                  ? "Remove immigration authorisation"
+                  : "Authorise for immigration work"}
+              </Button>
+            ) : null}
           </CardContent>
         </Card>
         <section>

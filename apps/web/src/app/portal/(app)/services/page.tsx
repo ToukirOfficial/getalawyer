@@ -5,11 +5,16 @@ import Link from "next/link";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
+  IAA_CATEGORIES,
+  IAA_CATEGORY_LABELS,
+  IAA_LEVELS,
+  type IaaCategory,
   PRICE_TYPES,
   type PriceType,
   SERVICE_MODE_LABELS,
   SERVICE_MODES,
   type ServiceDto,
+  type ServiceLawyerDto,
   type ServicesDto,
 } from "@gal/shared";
 import { api, asApiError } from "@/lib/api";
@@ -44,6 +49,31 @@ const PRICE_TYPE_LABELS: Record<PriceType, string> = {
 };
 const DURATIONS = [15, 30, 45, 60, 75, 90, 105, 120];
 
+/**
+ * Who to offer in the lawyer list. The API makes the real check (PRD 5.10); this only hides
+ * people it would refuse: on immigration work an IAA adviser needs the level and category,
+ * and a CILEx lawyer needs our team's authorisation tick.
+ */
+function canOffer(
+  lawyer: ServiceLawyerDto,
+  immigration: boolean,
+  level: number | null,
+  category: IaaCategory | null,
+): boolean {
+  if (!immigration) return lawyer.regulator !== "iaa";
+  if (lawyer.regulator === "iaa") {
+    return (
+      lawyer.iaaLevel !== null &&
+      level !== null &&
+      lawyer.iaaLevel >= level &&
+      category !== null &&
+      lawyer.iaaCategories.includes(category)
+    );
+  }
+  if (lawyer.regulator === "cilex") return lawyer.immigrationAuthorised;
+  return true;
+}
+
 function ServiceDialog({
   service,
   data,
@@ -60,9 +90,22 @@ function ServiceDialog({
   const current = service === "new" ? undefined : service;
   const [priceType, setPriceType] = useState<PriceType>(current?.priceType ?? "paid");
   const [modes, setModes] = useState<string[]>(current?.modes ?? ["video"]);
-  const [lawyerIds, setLawyerIds] = useState<string[]>(
-    current?.lawyerIds ?? data.lawyers.map((lawyer) => lawyer.id),
+  const [areaId, setAreaId] = useState<string>(current?.area.id ?? data.areas[0]?.id ?? "");
+  const immigration = data.areas.find((a) => a.id === areaId)?.immigration ?? false;
+  const iaaFirm = data.firm.regulator === "iaa";
+  const levels = IAA_LEVELS.filter((l) => !iaaFirm || l <= (data.firm.iaaLevel ?? 3));
+  const categories = IAA_CATEGORIES.filter((c) => !iaaFirm || data.firm.iaaCategories.includes(c));
+  const [level, setLevel] = useState<number>(current?.requiredIaaLevel ?? levels[0] ?? 1);
+  const [category, setCategory] = useState<IaaCategory>(
+    current?.iaaCategory ?? categories[0] ?? "immigration",
   );
+  const offered = data.lawyers.filter((lawyer) =>
+    canOffer(lawyer, immigration, immigration ? level : null, immigration ? category : null),
+  );
+  const [lawyerIds, setLawyerIds] = useState<string[]>(
+    current?.lawyerIds ?? offered.map((lawyer) => lawyer.id),
+  );
+  const chosen = lawyerIds.filter((id) => offered.some((lawyer) => lawyer.id === id));
   const limits = `Between ${formatPounds(data.limits.minPence)} and ${formatPounds(data.limits.maxPence)}.`;
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -71,14 +114,16 @@ function ServiceDialog({
     const text = (name: string) => String(input.get(name) ?? "");
     const json = {
       name: text("name"),
-      areaId: text("areaId"),
+      areaId,
+      requiredIaaLevel: immigration ? level : null,
+      iaaCategory: immigration ? category : null,
       description: text("description"),
       durationMinutes: Number(text("durationMinutes")),
       modes,
       priceType,
       pricePence: priceType === "free" ? 0 : toPence(text("price")),
       depositPence: priceType === "deposit" ? toPence(text("deposit")) : null,
-      lawyerIds,
+      lawyerIds: chosen,
       included: text("included"),
       notIncluded: text("notIncluded"),
       keyStages: text("keyStages"),
@@ -120,7 +165,8 @@ function ServiceDialog({
             <SelectField
               label="Area of law"
               name="areaId"
-              defaultValue={current?.area.id}
+              value={areaId}
+              onChange={(event) => setAreaId(event.target.value)}
               error={form.fields.areaId}
             >
               {data.areas.map((area) => (
@@ -142,6 +188,35 @@ function ServiceDialog({
               ))}
             </SelectField>
           </div>
+          {immigration ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SelectField
+                label="IAA level needed"
+                value={level}
+                onChange={(event) => setLevel(Number(event.target.value))}
+                hint="Only advisers at this level or above can deliver it."
+                error={form.fields.requiredIaaLevel}
+              >
+                {levels.map((l) => (
+                  <option key={l} value={l}>
+                    Level {l}
+                  </option>
+                ))}
+              </SelectField>
+              <SelectField
+                label="IAA category"
+                value={category}
+                onChange={(event) => setCategory(event.target.value as IaaCategory)}
+                error={form.fields.iaaCategory}
+              >
+                {categories.map((c) => (
+                  <option key={c} value={c}>
+                    {IAA_CATEGORY_LABELS[c]}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
+          ) : null}
           <TextAreaField
             label="Short description"
             name="description"
@@ -196,10 +271,15 @@ function ServiceDialog({
           ) : null}
           <CheckGroup
             legend="Lawyers who deliver it"
-            options={data.lawyers.map((lawyer) => ({ value: lawyer.id, label: lawyer.name }))}
-            value={lawyerIds}
+            options={offered.map((lawyer) => ({ value: lawyer.id, label: lawyer.name }))}
+            value={chosen}
             onChange={setLawyerIds}
-            error={form.fields.lawyerIds}
+            error={
+              form.fields.lawyerIds ??
+              (offered.length === 0
+                ? "Nobody in the firm can deliver this yet. Check the IAA level and category."
+                : undefined)
+            }
           />
           <TextAreaField
             label="What is included"
