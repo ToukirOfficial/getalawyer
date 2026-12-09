@@ -2,8 +2,10 @@
 
 > One place where UK law firms show their services and prices, take bookings and instant video calls, and pay **only when we bring them a new client**.
 
-Owner: SETS Tech · Version: 1.0 · Date: 3 December 2026
+Owner: SETS Tech · Version: 1.1 · Date: 9 December 2026
 Related files: `features.md` (every feature with "done when"), `CLAUDE.md` (how we build). Claude writes `plan.md` and `ASSUMPTIONS.md` from these.
+
+**What changed in 1.1:** individual lawyers can join on their own ("individual account"); firms and lawyers regulated by the **IAA, CILEx Regulation and BSB** can join, not only the SRA; every account gets an identity match and a register re-check; a new `platform_verifier` role with conflict-of-interest rules. See 5.10, 5.13, W1, W1b and W11. Build this after the phases already in `plan.md`.
 
 ---
 
@@ -45,9 +47,13 @@ Use these exact words in code, UI and docs.
 
 | Word | Meaning |
 |---|---|
-| **Firm** | A law firm regulated by the SRA (BSB or CILEx later). The paying customer. |
+| **Firm** | The paying customer: one account on Get A Lawyer. Its `accountType` is `firm` (a law firm or IAA-registered organisation with a team) or `individual` (one lawyer working alone). |
+| **Individual account** | A firm of one: the same person is the owner and the only lawyer. Cannot invite other members. |
+| **Regulator** | Who authorises the firm or lawyer: `sra` (solicitors), `bsb` (barristers), `cilex` (CILEx Regulation) or `iaa` (Immigration Advice Authority). |
+| **Register** | The regulator's free public list: SRA Solicitors Register, BSB Barristers' Register, CILEx Authorised Practitioners Directory (and Authorised Entity Directory for firms), IAA Adviser Register. |
 | **Firm member** | A person who works for a firm and has a login. Role: `owner`, `admin` or `lawyer`. |
-| **Lawyer** | A firm member who gives advice and takes calls. Has a regulator number. |
+| **Lawyer** | A firm member who gives advice and takes calls: a solicitor, barrister, CILEx lawyer or IAA adviser. Has a regulator and a regulator number. |
+| **Verifier** | Platform staff (`platform_verifier`) who check firms and lawyers against the registers. Sees verification data only. |
 | **Client** | A member of the public. No account, no password. Identified by email + phone. |
 | **Service** | Something a firm sells, e.g. "Spouse visa consultation, 30 min, £90". |
 | **Booking** | One client getting one service from one firm. Covers **both** talk-now calls and appointments. |
@@ -66,12 +72,14 @@ Use these exact words in code, UI and docs.
 |---|---|---|
 | Client (public) | Client website | Find a firm, talk now or book, pay, join the call, review |
 | Firm owner | Firm portal | Everything for the firm: profile, services, prices, members, payouts, billing |
+| Individual lawyer | Firm portal + lawyer app | Owner and lawyer in one login. Everything a firm owner does except inviting members, plus going online and taking calls. |
 | Firm admin (front desk) | Firm portal | Manage bookings, services, availability for all lawyers. No payouts or billing. |
 | Lawyer | Lawyer app (same portal, installable PWA) | Go online, accept calls, see own bookings and calendar |
 | Platform admin (SETS Tech) | Admin panel | Verify firms and lawyers, refunds, disputes, fee appeals, settings |
 | Platform support | Admin panel | Read everything, handle disputes. Cannot change settings or refund. |
+| Platform verifier | Admin panel | Verification queue, re-checks, firm and lawyer profiles, documents. **Cannot** see bookings, clients, income, fees, invoices, disputes or appeals, and cannot impersonate. |
 
-**One person = one login.** A lawyer belongs to **one firm** in the MVP.
+**One person = one login.** A lawyer belongs to **one firm** in the MVP. An individual account that wants to add colleagues signs up again as a `firm`.
 
 ---
 
@@ -159,13 +167,41 @@ Rules:
 - Disputes: acknowledged within **24 hours**, resolved within **5 working days**.
 
 ### 5.10 Verification and compliance
-- Only **firms** sign up. Lawyers join by **invitation** from their firm.
-- Firm checks: SRA number → **SRA data API** lookup (authorised, name, offices). Admin then **confirms by calling or emailing the contact details on the SRA register**, never the details the applicant typed.
-- Lawyer checks: name + regulator number checked against the register by admin (link shown in the admin panel).
-- Documents: firm **insurance** (expiry date) and each lawyer's **practising certificate** (expiry date). Reminder **30 days** before expiry. On expiry → automatic **suspension** (hidden, can't go online, no new bookings; existing bookings stay).
-- **Daily SRA sync** at 03:00: if a firm is no longer authorised → suspend and alert admin.
-- **Personal injury** is a blocked area of law (referral fee ban).
-- Every approval, rejection and suspension is written to the **audit log**.
+**Who can sign up:**
+- A **firm** (`accountType = firm`) signs up; its lawyers join by **invitation**.
+- An **individual lawyer** (`accountType = individual`) signs up on their own. They are owner and lawyer in one.
+- Nobody goes live until a verifier or admin has **approved** them. There is no automatic approval.
+
+**Who is allowed, by regulator:**
+
+| Regulator | Firm account | Individual account | Must be true on the register |
+|---|---|---|---|
+| `sra` | Yes (SRA-authorised firm) | Yes, only an **SRA-regulated freelance** solicitor | Firm: authorised. Solicitor: practising, and "SRA-regulated freelance" for an individual account |
+| `bsb` | No (MVP) | Yes, only a **Public Access** barrister | Practising, Public Access authorised, no current suspension |
+| `cilex` | Yes (CILEx Authorised Entity) | Yes (Chartered Legal Executive or CILEX Practitioner authorised to practise on their own) | Listed in the directory, authorised for the areas they offer |
+| `iaa` | Yes (IAA-registered organisation, incl. a sole trader) | No: the IAA registers organisations, so a sole adviser joins as a firm with one lawyer | Organisation registered; each adviser named at a level |
+
+Lawyers invited into a firm can be any of the four types, each checked on their own register.
+
+**The four checks (all needed before approval):**
+1. **Register check.** The verifier opens the register link the admin panel builds for that regulator and number, and ticks what they saw: name matches, practising / registered, the condition in the table above, no current suspension or disciplinary bar. SRA firms and SRA solicitors also get the **SRA data API** result shown automatically (use the API's freelance field where it has one). BSB, CILEx and IAA checks are manual in the MVP.
+2. **Contact check.** The verifier confirms by calling or emailing the **contact details on the register**, never the details the applicant typed.
+3. **Identity check.** The name on the applicant's **Stripe-verified payout account** must match the name on the register (shown side by side). For an individual account this is the lawyer. For a firm it is the owner, and each invited lawyer is covered by checks 1 and 2 plus the firm owner confirming they work there.
+4. **Video check (individual accounts only).** A short video call with the verifier, camera on, showing photo ID that matches the register name. The verifier ticks "Video check done". No recording.
+
+**Area-of-law limits by regulator:**
+- **Immigration and asylum** services can only be delivered by: an IAA adviser at or above the service's **required IAA level** (1, 2 or 3) and in the right **category** (`immigration` and/or `asylum_protection`); a solicitor; a Public Access barrister; or a CILEx lawyer whose directory entry shows immigration authorisation.
+- A firm's IAA level and categories cap what its advisers can offer. Services above that level can't be created.
+- IAA firms and IAA-only advisers can offer **immigration and asylum services only**.
+- **Personal injury** stays a blocked area of law for everyone (referral fee ban).
+
+**Documents and staying valid:**
+- Every account uploads **professional indemnity insurance** (with expiry). Individual accounts must show their own cover: a freelance solicitor can't rely on a firm's policy.
+- Each lawyer uploads their **practising certificate or registration proof** (with expiry).
+- Reminder **30 days** and **7 days** before expiry. On expiry → automatic **suspension** (hidden, can't go online, no new bookings; existing bookings stay).
+- **Daily SRA sync** at 03:00 for SRA firms and SRA solicitors: no longer authorised (or no longer freelance, for an individual account) → suspend and alert admin.
+- **Re-check every 90 days** for BSB, CILEx and IAA accounts and lawyers: the system creates a re-check task. The verifier repeats check 1. If it fails → suspend with reason. Overdue tasks show in red on the admin dashboard.
+- Every approval, rejection, check tick, re-check and suspension is written to the **audit log** with who did it.
 
 ### 5.11 Safety
 - Every page footer: *"If you or someone else is in immediate danger, call 999."*
@@ -178,6 +214,15 @@ Rules:
 - Consent records: which terms version, when, IP address.
 - Clients can ask for export or deletion (admin tool).
 - Video calls are **never recorded** in the MVP.
+
+### 5.13 Conflicts of interest (platform staff)
+Platform staff may also run or work for a firm on Get A Lawyer. Firms must be able to trust that their data isn't seen by a competitor.
+- Every platform user has an optional **linked firm** (the firm they own or work for), set by an admin.
+- A staff member **can't act on their linked firm**: no approval, rejection, check tick, re-check, suspension, refund, dispute or fee-appeal decision. The API returns 403 and the queue shows "Needs another verifier".
+- `platform_verifier` sees verification data only (5.10): firm and lawyer profiles, register numbers, register contact details, documents. **Never** bookings, client details, income, fees or invoices of any firm.
+- Verifiers accept a short **confidentiality and conflict declaration** (versioned, like other legal documents) before their first login. Verification data is used only to verify; never for sales, marketing or a staff member's own firm.
+- Firms see a line in the firm terms: who verifies them, and that verifiers can't see their bookings or clients.
+- Every page a verifier opens about a firm is written to the audit log.
 
 ---
 
@@ -223,26 +268,45 @@ Each workflow lists the steps in order. "System" means the API does it automatic
 ### W1. Firm joins
 ```mermaid
 flowchart LR
-  A[1 Sign up: firm name, SRA number, owner details] --> B[2 System: SRA API lookup]
+  A[1 Sign up: firm, regulator + number, owner] --> B[2 System: SRA API lookup, if SRA]
   B --> C[3 Owner: profile, offices, areas, languages]
   C --> D[4 Owner: insurance upload, DPA, card on file]
   D --> E[5 Owner: Stripe payouts set-up]
-  E --> F[6 Admin: confirm via register contact, approve]
+  E --> F[6 Verifier: register, contact, identity checks]
   F --> G[7 Firm is live]
 ```
-1. Owner signs up with firm name, SRA number, own name, email, phone, password.
-2. System looks up the SRA number. Not found or not authorised → stop with a clear message.
-3. Owner completes the profile: logo, about, offices, areas of law, languages, VAT note.
+1. Owner picks **"I'm a firm"**, then the regulator (`sra`, `cilex` or `iaa`), and enters firm name, regulator number, own name, email, phone, password. IAA firms also enter their **level** and **categories**.
+2. SRA: system looks up the number; not found or not authorised → stop with a clear message. CILEx / IAA: no automatic lookup, goes to the verifier.
+3. Owner completes the profile: logo, about, offices, areas of law, languages, VAT note. Areas are limited by regulator (5.10).
 4. Owner uploads insurance (with expiry), accepts the DPA and firm terms, adds a card for fees.
-5. Owner connects Stripe payouts (Stripe Express onboarding).
-6. Admin sees the firm in the **verification queue**, contacts the firm using the **register** details, then **approves** or **rejects** (reason required).
+5. Owner connects Stripe payouts (Stripe Express onboarding). This gives the verified name for the identity check.
+6. A verifier (not linked to this firm, 5.13) does checks 1–3 from 5.10 in the **verification queue**, then **approves** or **rejects** (reason required).
 7. Approved firm is live. Its page shows once it has at least one service and one approved lawyer.
+
+### W1b. Individual lawyer joins
+```mermaid
+flowchart LR
+  A[1 Sign up: I'm an individual lawyer] --> B[2 Regulator + number]
+  B --> C[3 Profile, areas, insurance, certificate]
+  C --> D[4 Stripe payouts]
+  D --> E[5 Book video check]
+  E --> F[6 Verifier: register, contact, identity, video]
+  F --> G[7 Live]
+```
+1. Lawyer picks **"I'm an individual lawyer"**, then the regulator (`sra`, `bsb` or `cilex`; IAA advisers are sent to the firm sign-up with a short explanation), regulator number, name, email, phone, password.
+2. SRA: system looks up the number; if the register doesn't show **SRA-regulated freelance**, stop with a clear message ("Individual accounts are for freelance solicitors. If you work for a firm, ask it to invite you."). BSB: lawyer ticks "I am a Public Access barrister", checked by the verifier.
+3. Lawyer completes one combined profile: photo, about, office or "remote only", areas, languages, VAT note, own insurance, practising certificate (with expiry), DPA and terms, card for fees.
+4. Lawyer connects Stripe payouts.
+5. Lawyer picks a time for the **video check** from the verifiers' free slots (uses the normal slot system, no payment).
+6. Verifier does all four checks (5.10), then approves or rejects with a reason.
+7. Approved → firm page and lawyer profile are the same page. The lawyer can go online and take bookings.
 
 ### W2. Firm adds a lawyer
 1. Owner or admin enters the lawyer's name and email → invite email (link valid 7 days).
-2. Lawyer sets a password, adds photo, regulator number, languages, areas, practising certificate (with expiry).
-3. Admin checks the lawyer against the register and **approves** or **rejects**.
-4. Lawyer installs the app and turns on push alerts.
+2. Lawyer sets a password, adds photo, **regulator and number** (IAA: level and categories; BSB: Public Access), languages, areas, practising certificate or registration proof (with expiry).
+3. Owner confirms "This person works for us". A verifier does checks 1 and 2 (5.10) for the lawyer and **approves** or **rejects**.
+4. Not available to individual accounts.
+5. Lawyer installs the app and turns on push alerts.
 
 ### W3. Firm sets up services and availability
 1. Owner/admin creates services (5.2) and talk-now prices.
@@ -311,10 +375,17 @@ flowchart TD
 3. Admin refunds (full/partial) or closes with a reason. Client and firm are emailed.
 
 ### W10. Compliance (daily, automatic)
-1. 03:00 every day: check document expiry dates and SRA status.
+1. 03:00 every day: check document expiry dates and SRA status (firms and SRA solicitors, including freelance status for individual accounts).
 2. 30 days and 7 days before expiry: reminder emails.
 3. Expired or no longer authorised: suspend, email firm and admin, log it.
-4. New valid document uploaded → admin re-approves → suspension lifted.
+4. Create **re-check tasks** for BSB, CILEx and IAA accounts and lawyers last checked 90 days ago.
+5. New valid document uploaded → verifier re-approves → suspension lifted.
+
+### W11. Register re-check (every 90 days, BSB / CILEx / IAA)
+1. Task appears in the verifier's **Re-checks** list, oldest first. Tasks for a verifier's linked firm are hidden from them.
+2. Verifier opens the register link and ticks the same items as check 1.
+3. Still valid → task closed, next re-check in 90 days. Not valid → suspend with reason, email the firm, log it.
+4. Task not done after 14 days → shown in red on the admin dashboard.
 
 ---
 
@@ -329,7 +400,9 @@ flowchart TD
 | Call / appointment finished | Receipt email + review link | — | — | — |
 | No-show | Email | Email | Email | — |
 | Refund | Email | — | Email | — |
-| Firm signs up | — | — | Welcome email | Email + queue |
+| Firm or individual signs up | — | — | Welcome email | Email + queue |
+| Video check booked (individual) | — | Email + calendar invite | — | Email + calendar invite (verifier) |
+| Re-check failed → suspended | — | Email | Email | Email |
 | Approved / rejected | — | Email | Email | — |
 | Document expiring / expired | — | Email | Email | Email on expiry |
 | Monthly invoice | — | — | Email | — |
@@ -343,9 +416,9 @@ Until go-live, email and SMS go to the log (and a `messages` table admin can rea
 
 **Client website:** Home · Directory (firms + online lawyers) · Area-of-law page · Firm page · Lawyer profile · Talk now (steps) · Book (steps) · Device check · Payment · Waiting · Call room · Thank you + review · My booking (secure link) · Legal pages · 404
 
-**Firm portal / lawyer app:** Sign up · Login · Firm onboarding wizard · Accept invite · Dashboard (online switch for lawyers) · Incoming request · Call room · Bookings (list + calendar) · Booking detail · Services · Talk-now prices · Availability · Team · Firm profile · Documents · Payouts · Billing & invoices · Booking link & widget · Settings
+**Firm portal / lawyer app:** Sign up (choose "I'm a firm" or "I'm an individual lawyer", then regulator) · Book video check (individual) · Login · Firm onboarding wizard · Accept invite · Dashboard (online switch for lawyers) · Incoming request · Call room · Bookings (list + calendar) · Booking detail · Services · Talk-now prices · Availability · Team · Firm profile · Documents · Payouts · Billing & invoices · Booking link & widget · Settings
 
-**Admin panel:** Login · Dashboard · Verification queue · Firms · Firm detail · Lawyers · Bookings · Booking detail (timeline) · Disputes · Fee appeals · Invoices · Areas of law · Legal documents · Settings · Audit log · Playbook
+**Admin panel:** Login · Dashboard · Verification queue (checklist per regulator) · Re-checks · Verifier availability · Staff (roles, linked firm) · Firms · Firm detail · Lawyers · Bookings · Booking detail (timeline) · Disputes · Fee appeals · Invoices · Areas of law · Legal documents · Settings · Audit log · Playbook
 
 ---
 
@@ -421,7 +494,10 @@ flowchart TD
 | Price min / max | £0 / £500 per booking (admin setting) |
 | Cancel cut-off | 24 hours (firm can set 2–48) |
 | Pilot areas of law | Immigration, Family, Employment, Housing |
-| Allow sole practitioners | Yes, as a firm with one lawyer |
+| Allow sole practitioners | Yes: SRA sole-practice firms and IAA sole traders as a firm with one lawyer; freelance solicitors, Public Access barristers and CILEx lawyers as an individual account |
+| BSB chambers / entities as firm accounts | No in MVP (barristers join as individuals) |
+| Re-check interval for BSB, CILEx, IAA | 90 days (admin setting) |
+| Video check for firm owners too | No (individual accounts only) |
 | Paid ranking | No |
 
 **Before go-live (not code):** solicitor review of fee model, firm terms, client terms, DPA and disclosure wording; ICO registration; DPAs with Stripe, Daily, hosting, email and SMS providers.

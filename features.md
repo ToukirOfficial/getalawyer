@@ -28,7 +28,7 @@ flowchart LR
   A --> API
   API --> S[Stripe Connect]
   API --> D[Daily video]
-  API --> R[SRA API]
+  API --> R[SRA API + register links]
   API --> M[Email + SMS + push]
   API --> CAL[Google / Outlook calendar]
 ```
@@ -36,9 +36,9 @@ flowchart LR
 | Area | MVP features | Later | AI |
 |---|---|---|---|
 | Client website | 26 | 5 | 3 |
-| Firm portal + lawyer app | 29 | 6 | 2 |
-| Admin panel | 18 | 1 | 2 |
-| System | 18 | 2 | 1 |
+| Firm portal + lawyer app | 32 | 6 | 2 |
+| Admin panel | 22 | 1 | 2 |
+| System | 21 | 2 | 1 |
 
 ---
 
@@ -51,7 +51,7 @@ flowchart LR
 | C-02 | **Directory** | Lists approved firms and online lawyers. Online lawyers first. Paged. | MVP |
 | C-03 | **Filters** | Area of law, language, location (town or postcode, distance), "online now", appointment mode. Filters stay in the URL. | MVP |
 | C-04 | **Firm card** | Logo, name, areas, languages, town, rating, "from £X", green badge if a lawyer is online | MVP |
-| C-05 | **Firm page** | About, offices with map link, services with prices, lawyers, reviews, SRA badge + register link, "Talk now" and "Book" buttons | MVP |
+| C-05 | **Firm page** | About, offices with map link, services with prices, lawyers, reviews, regulator badge (SRA / BSB / CILEx / IAA, with IAA level) + register link, "Talk now" and "Book" buttons | MVP |
 | C-06 | **Service details** | Shows price, duration, modes, what's included and not, key stages, timescale, VAT note (SRA price-transparency format) | MVP |
 | C-07 | **Lawyer profile** | Photo, name, firm, regulator + number + register link, areas, languages, online badge, reviews | MVP |
 | C-08 | **Area-of-law pages** | `/immigration-lawyer` style pages with intro text and matching firms, good for Google | MVP |
@@ -107,11 +107,11 @@ One web app at `/portal`, installable as a PWA. What a person sees depends on th
 ### 2.1 Joining (PRD W1, W2)
 | ID | Feature | Done when | Stage |
 |---|---|---|---|
-| P-01 | **Firm sign-up** | Firm name, SRA number, owner name, email, phone, password. SRA lookup runs. Clear error if not found/authorised. | MVP |
+| P-01 | **Firm sign-up** | "I'm a firm" → regulator (SRA, CILEx, IAA) + number, firm name, owner name, email, phone, password. IAA: level + categories. SRA lookup runs for SRA; clear error if not found/authorised. (PRD W1) | MVP |
 | P-02 | **Onboarding wizard** | 5 steps with progress: profile → offices & areas → insurance + DPA + card → Stripe payouts → submit for review | MVP |
 | P-03 | **Waiting for approval screen** | Shows status and what happens next. Rejected → shows reason and "fix and resubmit". | MVP |
 | P-04 | **Invite a lawyer** | Owner/admin enters name + email. Email with 7-day link. Resend and cancel invite. | MVP |
-| P-05 | **Accept invite** | Lawyer sets password, photo, regulator + number, areas, languages, practising certificate + expiry | MVP |
+| P-05 | **Accept invite** | Lawyer sets password, photo, regulator (SRA, BSB, CILEx, IAA) + number (IAA: level + categories; BSB: Public Access), areas, languages, certificate + expiry. Owner confirms "works for us". | MVP |
 | P-06 | **Team page** | List members, role, status. Change role (admin ↔ lawyer). Remove member (future bookings must be moved first). | MVP |
 | P-07 | **Login, logout, reset password** | Email + password. Reset by email link. | MVP |
 
@@ -148,6 +148,9 @@ One web app at `/portal`, installable as a PWA. What a person sees depends on th
 | P-28 | **Invoices** | List of monthly invoices with PDF download and paid status | MVP |
 | P-29 | **Export** | Bookings as CSV for any date range | MVP |
 | P-30 | **Notifications settings** | Which emails/pushes each member gets | MVP |
+| P-39 | **Individual sign-up** | "I'm an individual lawyer" → SRA (must be SRA-regulated freelance), BSB (Public Access) or CILEx. IAA advisers sent to firm sign-up. One combined profile; owner + lawyer in one login; no Team page or invites. (PRD W1b) | MVP |
+| P-40 | **Book video check** | Individual picks a free verifier slot; email + calendar invite to both; reschedule once. (PRD 5.10 check 4) | MVP |
+| P-41 | **Regulator limits on services** | Areas and services limited by regulator; immigration/asylum services have a required IAA level + category; can't create a service the firm or lawyer isn't allowed to deliver. (PRD 5.10) | MVP |
 
 ### 2.5 Later and AI
 | ID | Feature | Stage |
@@ -167,9 +170,9 @@ One web app at `/portal`, installable as a PWA. What a person sees depends on th
 
 | ID | Feature | Done when | Stage |
 |---|---|---|---|
-| A-01 | **Admin login** | Roles `admin` and `support`. | MVP |
+| A-01 | **Admin login** | Roles `admin`, `support` and `platform_verifier`. Verifier sees verification data only (PRD 4, 5.13). | MVP |
 | A-02 | **Dashboard** | Live calls, today's bookings, firms waiting, open disputes, appeals, revenue this month | MVP |
-| A-03 | **Verification queue** | Firms and lawyers waiting. Shows SRA API result and register link. Approve / reject with reason. Tick "confirmed via register contact" required to approve a firm. | MVP |
+| A-03 | **Verification queue** | Firms, individuals and lawyers waiting. Register link built per regulator; SRA API result where SRA. Checklist per regulator (PRD 5.10): register check, contact via register details, Stripe name vs register name side by side, video check (individuals). Approve only when every required tick is done; reject with reason. Items for the verifier's linked firm show "Needs another verifier". | MVP |
 | A-04 | **Firms** | Search, filter by status. Detail: profile, members, services, documents, bookings, invoices. Suspend / unsuspend with reason. | MVP |
 | A-05 | **Lawyers** | Search across firms. Detail and suspend. | MVP |
 | A-06 | **Bookings** | Search and filter. Detail with full timeline (every status, join/leave times, payments, fee). | MVP |
@@ -184,7 +187,11 @@ One web app at `/portal`, installable as a PWA. What a person sees depends on th
 | A-15 | **Data requests** | Export or delete a client's data by email | MVP |
 | A-16 | **Playbook** | Plain-English rules for refunds, disputes and appeals | MVP |
 | A-17 | **Email/SMS log** | See every email and SMS (logged or sent) with status | MVP |
-| A-18 | **Impersonate (read-only)** | See the portal as a firm to help them, read-only, logged | MVP |
+| A-18 | **Impersonate (read-only)** | See the portal as a firm to help them, read-only, logged. Not for `platform_verifier` or for the staff member's linked firm. | MVP |
+| A-22 | **Re-checks** | 90-day register re-check tasks for BSB, CILEx, IAA (PRD W11). Pass → next date; fail → suspend with reason. Overdue 14 days → red on dashboard. | MVP |
+| A-23 | **Staff** | Admin adds staff, sets role and linked firm. Staff acting on their linked firm gets 403 (tested). (PRD 5.13) | MVP |
+| A-24 | **Verifier availability** | Verifiers set weekly slots for video checks (reuses the slot engine). | MVP |
+| A-25 | **Verifier declaration** | Confidentiality and conflict declaration, versioned; must be accepted before first login. | MVP |
 | A-19 | Pro plans and billing | — | Later |
 | A-20 | AI answer review queue | — | AI |
 | A-21 | AI trusted source library | — | AI |
@@ -205,14 +212,17 @@ One web app at `/portal`, installable as a PWA. What a person sees depends on th
 | S-08 | **Monthly invoicing** | 1st of month: build invoices, email, charge card, retries on day 3 and 7, hide firm if unpaid | MVP |
 | S-09 | **Video** | Daily rooms for talk now and video appointments. Join/leave webhooks. | MVP |
 | S-10 | **Reminders and outcome jobs** | 24 h / 1 h reminders, auto "attended" after 48 h | MVP |
-| S-11 | **SRA API client** | Lookup by SRA number + daily sync. Uses test data locally. | MVP |
-| S-12 | **Compliance job** | Daily 03:00: expiry reminders (30 and 7 days), auto-suspend, alerts | MVP |
+| S-11 | **SRA API client** | Lookup by SRA number (firms and solicitors, incl. freelance status) + daily sync. Uses test data locally. | MVP |
+| S-12 | **Compliance job** | Daily 03:00: expiry reminders (30 and 7 days), auto-suspend, alerts, create 90-day re-check tasks, suspend individual SRA accounts no longer freelance | MVP |
 | S-13 | **Calendar sync** | Google + Outlook OAuth, read busy times, write events, refresh tokens.  | MVP |
 | S-14 | **Email** | Templates for every event in PRD 8. Logged until go-live, SMTP added at go-live. | MVP |
 | S-15 | **SMS** | Confirmations and reminders. Logged until go-live, provider added at go-live. | MVP |
 | S-16 | **Web push** | VAPID push to lawyer devices. | MVP |
 | S-17 | **Consent records** | Store terms version, time, IP for clients and firms | MVP |
 | S-18 | **Health check** | `GET /api/health` returns 200 | MVP |
+| S-22 | **Register links** | One function builds the right register search link for each regulator + number (SRA, BSB, CILEx, IAA) | MVP |
+| S-23 | **Regulator rules** | One function decides which account types, areas and services each regulator / IAA level / category allows (PRD 5.10). Tested with a table of cases. | MVP |
+| S-24 | **Staff conflict guard** | Guard blocks any staff action on their linked firm and any verifier access to bookings, clients, money. Tested. (PRD 5.13) | MVP |
 | S-19 | Pro plan subscriptions | — | Later |
 | S-20 | Integrations API | — | Later |
 | S-21 | AI service: grounded answers, safety filter, logs (PRD 13) | — | AI |
@@ -236,6 +246,8 @@ One web app at `/portal`, installable as a PWA. What a person sees depends on th
 | Processing fee | £1 on paid firm-link bookings — admin setting |
 | Invoice day | 1st of the month, retries day 3 and 7 |
 | Document reminders | 30 and 7 days before expiry |
+| Register re-check (BSB, CILEx, IAA) | Every 90 days, overdue after 14 |
+| Verification checks | Register + contact + identity (+ video for individuals) |
 | Money | GBP, integers in pence |
 
 ---
