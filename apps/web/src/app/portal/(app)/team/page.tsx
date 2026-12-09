@@ -186,8 +186,7 @@ function MemberRow({
               disabled={busy}
               onClick={() =>
                 run(
-                  () =>
-                    api(`/portal/members/${member.id}/works-for-us`, { method: "POST" }),
+                  () => api(`/portal/members/${member.id}/works-for-us`, { method: "POST" }),
                   `You confirmed ${member.name} works for the firm.`,
                 )
               }

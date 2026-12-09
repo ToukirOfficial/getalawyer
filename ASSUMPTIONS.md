@@ -267,6 +267,20 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 201. The read-only view (A-18) lets platform staff see a firm's portal as its owner for 30 minutes. It covers portal pages and files only, refuses every change, and blocks joining calls and calendar linking. Starting and ending it is written to the audit log.
 202. Dashboard money: "Clients paid" is payments taken this UK month less refunds; "Our fees" is the platform fees earned on appointments this month. Disputes count as overdue after 24 hours without a reply.
 
+## Decided while building Phase 10
+
+203. Approval needs every check: three for a firm (register, contact, identity) and four for an individual (plus video). An invited lawyer needs register and contact; an individual's own lawyer is covered by the account's checks. Approve only appears, and the API only accepts it, when nothing is missing.
+204. Checks can be ticked only while the firm is in set-up or waiting, or the lawyer is waiting. Each tick saves who and when and is audited; an undo is audited too. Nobody ticks a check on their own linked firm.
+205. The register check asks the verifier to tick each thing seen on the register (name, active, the regulator's own condition, no restrictions). Re-checks use the same ticks.
+206. The video tick needs a booked check whose start time has passed; ticking it marks the check done.
+207. Re-checks are for BSB, CILEx and IAA accounts and lawyers. An individual is re-checked on the account only. A failed re-check suspends with the reason "Register re-check: …".
+208. An SRA individual who is no longer practising, or no longer freelance, is suspended by the nightly SRA sync.
+209. The `.ics` for a video check is a link in the email and on the page, not an attachment.
+210. Until Stripe is connected, the payout name is the owner's name when payouts are marked ready (stand-in for 175).
+211. A verifier's admin pages are Verification, Firms, Lawyers, Re-checks and Video checks; any other admin address sends them to Verification. Support can read the re-check list but not pass or fail.
+212. An invited SRA lawyer's register look-up is stored and shown to the verifier but does not block the invite. An owner or admin who adds their own lawyer details counts as confirmed as working for the firm.
+213. Phase 9's read-only firm view (A-18) is for platform admin and support only, never a verifier, and never on the staff member's own linked firm (PRD 5.13).
+
 ## Demo logins (local only)
 
 Every login uses the password in `SEED_PASSWORD` in `.env` (default in `.env.example`).
@@ -275,6 +289,7 @@ Every login uses the password in `SEED_PASSWORD` in `.env` (default in `.env.exa
 | ---------------- | ------------------------------------------- | --------------- |
 | Platform admin   | `admin@getalawyer.example`                  | `/admin/login`  |
 | Platform support | `support@getalawyer.example`                | `/admin/login`  |
+| Verifier         | `verifier@getalawyer.example`               | `/admin/login`  |
 | Firm owner       | `owner@harbourfinch.example`                | `/portal/login` |
 | Firm admin       | `admin@harbourfinch.example`                | `/portal/login` |
 | Lawyer           | `lawyer@harbourfinch.example`               | `/portal/login` |

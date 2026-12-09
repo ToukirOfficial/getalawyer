@@ -139,7 +139,18 @@ export class BillingService {
     });
     if (!firm || firm.payoutsReady === ready) return;
     await this.db.$transaction(async (tx) => {
-      await tx.firm.update({ where: { id: firm.id }, data: { payoutsReady: ready } });
+      // Identity check (PRD 5.10): the name on the verified payout account. Stand-in until the
+      // live Stripe account is read: the owner's name from sign-up.
+      const owner = ready
+        ? await tx.firmMember.findFirst({
+            where: { firmId: firm.id, role: "owner", removedAt: null },
+            select: { user: { select: { name: true } } },
+          })
+        : null;
+      await tx.firm.update({
+        where: { id: firm.id },
+        data: { payoutsReady: ready, ...(owner ? { payoutName: owner.user.name } : {}) },
+      });
       await this.audit.log(
         {
           actor,

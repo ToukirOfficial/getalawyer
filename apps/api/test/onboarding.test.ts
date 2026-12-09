@@ -9,6 +9,7 @@ import {
   PDF,
   platformUser,
   signUpFirm,
+  tickChecks,
   type TestApp,
 } from "./app.js";
 
@@ -161,10 +162,8 @@ describe("admin verification", () => {
       `/api/admin/firms/${firm.firmId}/unsuspend`,
     ];
     for (const path of paths) {
-      await post(support, path, { registerConfirmed: true, reason: "A good reason" }).expect(403);
-      await post(firm.owner, path, { registerConfirmed: true, reason: "A good reason" }).expect(
-        403,
-      );
+      await post(support, path, { reason: "A good reason" }).expect(403);
+      await post(firm.owner, path, { reason: "A good reason" }).expect(403);
     }
     await post(support, "/api/admin/areas", { name: "Tax" }).expect(403);
     await post(support, "/api/admin/legal/terms", {
@@ -174,32 +173,27 @@ describe("admin verification", () => {
     await support.get(`/api/admin/firms/${firm.firmId}`).expect(200);
   });
 
-  it("needs the register confirmation to approve, and a reason to reject", async () => {
-    await post(admin, `/api/admin/firms/${firm.firmId}/approve`).expect(422);
-    await post(admin, `/api/admin/firms/${firm.firmId}/approve`, {
-      registerConfirmed: false,
-    }).expect(422);
+  it("needs every check ticked to approve, and a reason to reject", async () => {
+    const refused = await post(admin, `/api/admin/firms/${firm.firmId}/approve`).expect(422);
+    expect((refused.body as { message: string }).message).toMatch(/register check/);
     await post(admin, `/api/admin/firms/${firm.firmId}/reject`, { reason: "" }).expect(422);
-    await post(admin, `/api/admin/firms/${other.firmId}/approve`, {
-      registerConfirmed: true,
-    }).expect(409);
+    await post(admin, `/api/admin/firms/${other.firmId}/approve`).expect(409);
   });
 
   it("approves, suspends and lifts, and writes each to the audit log", async () => {
-    await post(admin, `/api/admin/firms/${firm.firmId}/approve`, {
-      registerConfirmed: true,
-    }).expect(204);
+    await tickChecks(t, admin, "firm", firm.firmId);
+    await post(admin, `/api/admin/firms/${firm.firmId}/approve`).expect(204);
     const approved = await t.db.firm.findUniqueOrThrow({ where: { id: firm.firmId } });
     expect(approved.status).toBe("approved");
-    expect(approved.registerConfirmedAt).not.toBeNull();
+    expect(
+      await t.db.verificationCheck.count({ where: { firmId: firm.firmId, lawyerId: null } }),
+    ).toBe(3);
     const insurance = await t.db.document.findFirstOrThrow({
       where: { firmId: firm.firmId, type: "insurance" },
     });
     expect(insurance.status).toBe("approved");
 
-    await post(admin, `/api/admin/firms/${firm.firmId}/approve`, {
-      registerConfirmed: true,
-    }).expect(409);
+    await post(admin, `/api/admin/firms/${firm.firmId}/approve`).expect(409);
     await post(admin, `/api/admin/firms/${firm.firmId}/suspend`, {
       reason: "Insurance could not be confirmed",
     }).expect(204);
@@ -235,6 +229,8 @@ describe("admin verification", () => {
     });
     await post(support, `/api/admin/lawyers/${profile.id}/approve`).expect(403);
     await post(firm.owner, `/api/admin/lawyers/${profile.id}/approve`).expect(403);
+    await post(admin, `/api/admin/lawyers/${profile.id}/approve`).expect(422);
+    await tickChecks(t, admin, "lawyer", profile.id);
     await post(admin, `/api/admin/lawyers/${profile.id}/approve`).expect(204);
     const after = await t.db.lawyerProfile.findUniqueOrThrow({ where: { id: profile.id } });
     expect(after.status).toBe("approved");

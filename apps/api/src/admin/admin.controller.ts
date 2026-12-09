@@ -13,6 +13,7 @@ import {
 import { Roles } from "../common/decorators.js";
 import { addDays, fromLondon, toLondon } from "../rules/london-time.js";
 import { PrismaService } from "../prisma/prisma.module.js";
+import { RechecksService } from "../checks/rechecks.service.js";
 
 const PAGE_SIZE = 50;
 
@@ -20,7 +21,10 @@ const PAGE_SIZE = 50;
 @Roles(...PLATFORM_ROLES)
 @Controller("admin")
 export class AdminController {
-  constructor(@Inject(PrismaService) private readonly db: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly db: PrismaService,
+    @Inject(RechecksService) private readonly rechecks: RechecksService,
+  ) {}
 
   @Get("dashboard")
   async dashboard(): Promise<AdminDashboardDto> {
@@ -116,6 +120,7 @@ export class AdminController {
       },
       lawyers: { approved: approvedLawyers },
       messagesToday,
+      rechecks: await this.rechecks.counts(),
     };
   }
 

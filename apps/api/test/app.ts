@@ -240,3 +240,33 @@ export async function publishDeclaration(t: TestApp): Promise<void> {
     },
   });
 }
+
+/** Ticks every check a firm or lawyer needs before approval (PRD 5.10), as the given staff. */
+export async function tickChecks(
+  t: TestApp,
+  staff: Browser,
+  entity: "firm" | "lawyer",
+  id: string,
+): Promise<void> {
+  if (entity === "firm") {
+    // The stand-in for the Stripe-verified payout name.
+    await t.db.firm.updateMany({
+      where: { id, payoutName: null },
+      data: { payoutName: "Olga Owner" },
+    });
+  }
+  const detail = (await staff.get(`/api/admin/${entity}s/${id}`).expect(200)).body as {
+    checklist: { needed: string[]; registerTicks: { key: string }[] } | null;
+  };
+  for (const kind of detail.checklist?.needed ?? []) {
+    if (kind === "video") continue;
+    await staff
+      .post(`/api/admin/${entity}s/${id}/checks`)
+      .set("Origin", ORIGIN)
+      .send({
+        kind,
+        items: kind === "register" ? detail.checklist!.registerTicks.map((tick) => tick.key) : [],
+      })
+      .expect(204);
+  }
+}

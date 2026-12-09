@@ -15,6 +15,10 @@ import { DisputesService } from "./admin/disputes.service.js";
 import { AreasController } from "./admin/areas.controller.js";
 import { DataRequestsController } from "./admin/data-requests.controller.js";
 import { StaffController } from "./admin/staff.controller.js";
+import { ChecksController, PortalVideoCheckController } from "./checks/checks.controller.js";
+import { ChecksService } from "./checks/checks.service.js";
+import { RechecksService } from "./checks/rechecks.service.js";
+import { VideoChecksService } from "./checks/video-checks.service.js";
 import { StaffService } from "./admin/staff.service.js";
 import { DataRequestsService } from "./admin/data-requests.service.js";
 import { ImpersonationController } from "./admin/impersonation.controller.js";
@@ -131,6 +135,8 @@ export class AppModule {
         ImpersonationController,
         DataRequestsController,
         StaffController,
+        ChecksController,
+        PortalVideoCheckController,
         NotificationsController,
         CalendarController,
         SettingsController,
@@ -181,6 +187,9 @@ export class AppModule {
         ImpersonationService,
         DataRequestsService,
         StaffService,
+        ChecksService,
+        RechecksService,
+        VideoChecksService,
         CalendarService,
         // Order matters: rate limit, then login and role.
         { provide: APP_FILTER, useClass: UploadErrorsFilter },

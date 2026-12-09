@@ -168,12 +168,12 @@ export const isOverlap = (error: unknown): boolean => {
 };
 
 /** iCalendar text: commas, semicolons, backslashes and new lines are escaped. */
-const icsText = (value: string): string =>
+export const icsText = (value: string): string =>
   value
     .replaceAll("\\", "\\\\")
     .replaceAll(/([,;])/g, "\\$1")
     .replaceAll(/\r?\n/g, "\\n");
-const icsTime = (date: Date): string => date.toISOString().replaceAll(/[-:]|\.\d{3}/g, "");
+export const icsTime = (date: Date): string => date.toISOString().replaceAll(/[-:]|\.\d{3}/g, "");
 
 /**
  * Booking an appointment (PRD W5). A client picks a slot, it is held while they pay, and the

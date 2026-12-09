@@ -12,7 +12,7 @@ import { PrismaService } from "../prisma/prisma.module.js";
 import { addDays, fromLondon, toLondon } from "../rules/london-time.js";
 import { freeSlots, type Slot, type SlotLawyer } from "../rules/slots.js";
 
-const clock = (minute: number): string =>
+export const clock = (minute: number): string =>
   `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 
 export interface SlotQuestion {

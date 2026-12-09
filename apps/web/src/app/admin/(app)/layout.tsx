@@ -13,12 +13,14 @@ import {
   ScrollText,
   SlidersHorizontal,
   ReceiptText,
+  RefreshCw,
   Tags,
   UserCheck,
   UserX,
   Users,
+  Video,
 } from "lucide-react";
-import { type MeDto, PLATFORM_ROLES, STAFF_ROLES } from "@gal/shared";
+import { CHECKERS, type MeDto, PLATFORM_ROLES, STAFF_ROLES } from "@gal/shared";
 import { AppShell, type NavItem } from "@/components/app-shell";
 
 const NAV: NavItem[] = [
@@ -38,6 +40,20 @@ const NAV: NavItem[] = [
   },
   { href: "/admin/firms", group: "Checks", label: "Firms", icon: Building2, roles: STAFF_ROLES },
   { href: "/admin/lawyers", group: "Checks", label: "Lawyers", icon: Scale, roles: STAFF_ROLES },
+  {
+    href: "/admin/rechecks",
+    group: "Checks",
+    label: "Re-checks",
+    icon: RefreshCw,
+    roles: STAFF_ROLES,
+  },
+  {
+    href: "/admin/availability",
+    group: "Checks",
+    label: "Video checks",
+    icon: Video,
+    roles: CHECKERS,
+  },
   {
     href: "/admin/bookings",
     group: "Support",
@@ -125,7 +141,14 @@ const NAV: NavItem[] = [
 ];
 
 /** A verifier works only on checks, after accepting the declaration (A-23, A-25). */
-const VERIFIER_PAGES = ["/admin/verification", "/admin/firms", "/admin/lawyers"];
+const VERIFIER_PAGES = [
+  "/admin/verification",
+  "/admin/firms",
+  "/admin/lawyers",
+  "/admin/rechecks",
+  "/admin/availability",
+  "/admin/video-checks",
+];
 function redirect(me: MeDto, pathname: string): string | null {
   if (me.staff?.declarationNeeded) {
     return pathname === "/admin/declaration" ? null : "/admin/declaration";

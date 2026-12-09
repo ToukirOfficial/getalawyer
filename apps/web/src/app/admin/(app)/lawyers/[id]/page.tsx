@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { type AdminAction, ActionDialog, Facts } from "@/components/action-dialog";
 import { LinkedNotice } from "@/components/admin-rows";
+import { Checklist } from "@/components/checklist";
 import { PageHeader, useMe } from "@/components/app-shell";
 import { DocumentRow } from "@/components/documents";
 import { ErrorState, LoadingBlock } from "@/components/states";
@@ -19,31 +20,33 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 function actionsFor(
   lawyer: AdminLawyerDto,
+  ready: boolean,
 ): { label: string; primary?: boolean; action: AdminAction }[] {
   const post = (path: string, json?: unknown) =>
     api(`/admin/lawyers/${lawyer.id}/${path}`, { method: "POST", json });
   if (lawyer.status === "pending") {
-    return [
-      {
-        label: "Reject",
-        action: {
-          title: `Reject ${lawyer.name}?`,
-          description: "The lawyer and the firm are emailed the reason.",
-          confirmLabel: "Reject",
-          destructive: true,
-          reason: true,
-          done: "Lawyer rejected.",
-          run: ({ reason }) => post("reject", { reason }),
-        },
+    const reject = {
+      label: "Reject",
+      action: {
+        title: `Reject ${lawyer.name}?`,
+        description: "The lawyer and the firm are emailed the reason.",
+        confirmLabel: "Reject",
+        destructive: true,
+        reason: true,
+        done: "Lawyer rejected.",
+        run: ({ reason }: { reason: string }) => post("reject", { reason }),
       },
+    };
+    if (!ready) return [reject];
+    return [
+      reject,
       {
         label: "Approve",
         primary: true,
         action: {
           title: `Approve ${lawyer.name}?`,
-          description: "Their practising certificate is accepted with them.",
+          description: "Every check is done. Their practising certificate is accepted with them.",
           confirmLabel: "Approve",
-          tick: "I checked the name and number against the regulator's register and opened the certificate.",
           done: "Lawyer approved.",
           run: () => post("approve"),
         },
@@ -95,7 +98,11 @@ export default function LawyerDetailPage() {
   if (!data) return <LoadingBlock />;
   const linked = me.staff?.linkedFirm?.id === data.firm.id;
   const canCheck = (CHECKERS as readonly Role[]).includes(me.role) && !linked;
-  const actions = canCheck ? actionsFor(data) : [];
+  const checklist = data.checklist;
+  const ready =
+    !checklist ||
+    checklist.needed.every((kind) => checklist.done.some((check) => check.kind === kind));
+  const actions = canCheck ? actionsFor(data, ready) : [];
 
   return (
     <>
@@ -172,6 +179,9 @@ export default function LawyerDetailPage() {
                         ? `Confirmed ${formatDate(data.worksForUsAt)}`
                         : "Not yet confirmed by the owner",
                     ],
+                    ...(data.recheckDueOn
+                      ? ([["Next re-check", formatDate(data.recheckDueOn)]] as [string, string][])
+                      : []),
                     ["Areas of law", data.areas.join(", ")],
                     ["Languages", data.languages.join(", ")],
                     [
@@ -241,6 +251,14 @@ export default function LawyerDetailPage() {
             ) : null}
           </CardContent>
         </Card>
+        {checklist && (data.status === "pending" || checklist.done.length) ? (
+          <Checklist
+            checklist={checklist}
+            base={`/admin/lawyers/${data.id}`}
+            canAct={canCheck && data.status === "pending"}
+            onChanged={lawyer.reload}
+          />
+        ) : null}
         <section>
           <h2 className="mb-2 text-sm font-medium text-muted-foreground">
             Practising certificates ({data.documents.length})

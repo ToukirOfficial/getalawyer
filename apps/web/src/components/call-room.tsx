@@ -177,7 +177,10 @@ export function CallRoom({
   backHref,
   backLabel,
   booking,
+  note,
 }: {
+  /** Wording for calls that are not bookings (the video check): no charges or refunds. */
+  note?: { waiting: string; ended: string };
   /** The client's booking link, so their page hears about changes at once. */
   booking?: string;
   /** The call's API address: the client's link or the lawyer's booking. */
@@ -414,11 +417,13 @@ export function CallRoom({
                     ? `${other} would appear here. Your own camera, the clock and the buttons work as in a real call.`
                     : them
                       ? "You can still hear each other."
-                      : state.type === "instant"
-                        ? `The clock starts when you are both here. If they have not joined by ${formatTime(state.noShowAt)}, the call is closed and nothing is charged.`
-                        : state.role === "client"
-                          ? `If they have not joined by ${formatTime(state.noShowAt)}, you are refunded in full.`
-                          : `If they have not joined by ${formatTime(state.noShowAt)}, it counts as the client not coming.`}
+                      : note
+                        ? note.waiting
+                        : state.type === "instant"
+                          ? `The clock starts when you are both here. If they have not joined by ${formatTime(state.noShowAt)}, the call is closed and nothing is charged.`
+                          : state.role === "client"
+                            ? `If they have not joined by ${formatTime(state.noShowAt)}, you are refunded in full.`
+                            : `If they have not joined by ${formatTime(state.noShowAt)}, it counts as the client not coming.`}
                 </p>
               </div>
             </div>
@@ -525,27 +530,29 @@ export function CallRoom({
           {ended ? "The call has ended" : "There is no call to join"}
         </h1>
         <p className="text-muted-foreground">
-          {ended
-            ? state.role === "client"
-              ? "Thank you. You can leave a review or report a problem from your booking page."
-              : "The booking is marked completed."
-            : state.status === "no_show_firm"
-              ? state.type === "instant"
-                ? state.role === "client"
-                  ? "The lawyer did not join in time. You have not been charged. We are sorry."
-                  : "You did not join within 3 minutes, so the call was closed. The client was not charged."
-                : state.role === "client"
-                  ? "The lawyer did not join, so you are refunded in full. We are sorry."
-                  : "You did not join within the waiting time, so the client was refunded."
-              : state.status === "no_show_client"
+          {note
+            ? note.ended
+            : ended
+              ? state.role === "client"
+                ? "Thank you. You can leave a review or report a problem from your booking page."
+                : "The booking is marked completed."
+              : state.status === "no_show_firm"
                 ? state.type === "instant"
                   ? state.role === "client"
-                    ? "You did not join within 3 minutes, so the call was closed. You have not been charged."
-                    : "The client did not join within 3 minutes. Nothing is charged and you are free for the next call."
+                    ? "The lawyer did not join in time. You have not been charged. We are sorry."
+                    : "You did not join within 3 minutes, so the call was closed. The client was not charged."
                   : state.role === "client"
-                    ? "You did not join within the waiting time, so the appointment was closed."
-                    : "The client did not join within the waiting time."
-                : `This booking is ${BOOKING_STATUS_LABELS[state.status].toLowerCase()}.`}
+                    ? "The lawyer did not join, so you are refunded in full. We are sorry."
+                    : "You did not join within the waiting time, so the client was refunded."
+                : state.status === "no_show_client"
+                  ? state.type === "instant"
+                    ? state.role === "client"
+                      ? "You did not join within 3 minutes, so the call was closed. You have not been charged."
+                      : "The client did not join within 3 minutes. Nothing is charged and you are free for the next call."
+                    : state.role === "client"
+                      ? "You did not join within the waiting time, so the appointment was closed."
+                      : "The client did not join within the waiting time."
+                  : `This booking is ${BOOKING_STATUS_LABELS[state.status].toLowerCase()}.`}
         </p>
         {back}
       </div>

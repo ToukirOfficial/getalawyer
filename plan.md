@@ -145,7 +145,7 @@ Real time: one Socket.IO gateway — lawyer room (requests, new bookings), booki
 - Admin dashboard, data requests, read-only impersonate — A-02, A-15, A-18
 - Notification settings — P-30
 
-**Phase 10a — Regulators, register links and rules (PRD 1.1)**
+**Phase 10a — Regulators, register links and rules (PRD 1.1)** — done 9 Dec 2026
 
 - Migration: `iaa` regulator; firm regulator + number, account type, IAA level and categories; lawyer IAA level, categories, Public Access; service required IAA level + category; area `immigration` flag
 - `registerLink()` and `regulatorRules()` pure functions in `rules/`, each with a table of test cases — S-22, S-23
@@ -155,14 +155,14 @@ Real time: one Socket.IO gateway — lawyer room (requests, new bookings), booki
 - Areas and services limited by regulator; immigration services carry required IAA level + category; API refuses the rest, tested — P-41
 - Firm page and lawyer profile show the regulator badge, IAA level and the right register link — C-05, C-07
 
-**Phase 10b — Individual lawyer accounts**
+**Phase 10b — Individual lawyer accounts** — done 9 Dec 2026
 
 - Sign-up "I'm an individual lawyer": SRA (freelance only), BSB (Public Access) or CILEx; IAA sent to firm sign-up — P-39
 - One login as owner + lawyer; combined onboarding (photo, profile, office or remote only, areas, own insurance, certificate, DPA, card, payouts) — P-39, P-02
 - No Team page or invites for individuals: API returns 403, tested — P-39
 - Public site: for an individual the firm page and lawyer profile are one page — C-05, C-07
 
-**Phase 10c — Verifier role and conflict rules**
+**Phase 10c — Verifier role and conflict rules** — done 9 Dec 2026
 
 - `verifier` platform role; Staff page to add staff, set role and linked firm — A-01, A-23
 - Conflict guard: no staff action on their linked firm; verifier refused bookings, clients, money, disputes, appeals, messages, audit and impersonation; 403 tests for each — S-24
@@ -171,7 +171,7 @@ Real time: one Socket.IO gateway — lawyer room (requests, new bookings), booki
 - Every firm or lawyer page a verifier opens is written to the audit log
 - Every check tick, approval, rejection, re-check and suspension is written to the audit log with who did it — PRD 5.10
 
-**Phase 10d — The four checks, video check and re-checks**
+**Phase 10d — The four checks, video check and re-checks** — done 9 Dec 2026
 
 - Verification queue checklist per regulator: register ticks, contact via register, Stripe name beside register name, video (individuals); approve only when all ticked; "Needs another verifier" on linked items — A-03
 - Stripe-verified name saved from the payout account (stand-in: the sign-up name) — A-03

@@ -53,7 +53,7 @@ export default function VerificationPage() {
           New firms appear here when their owner sends them for review.
         </EmptyState>
       ) : (
-        <div className="grid gap-8">
+        <div className="grid grid-cols-1 gap-8">
           <Group title="Firms" count={data.firms.length}>
             {data.firms.map((firm) => (
               <FirmRowLink key={firm.id} firm={firm} />

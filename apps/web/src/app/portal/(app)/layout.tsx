@@ -15,6 +15,7 @@ import {
   Link2,
   Sun,
   Users,
+  Video,
 } from "lucide-react";
 import { FIRM_MANAGERS, FIRM_ROLES } from "@gal/shared";
 import { AppShell, type NavItem } from "@/components/app-shell";
@@ -43,6 +44,15 @@ const NAV: NavItem[] = [
     icon: ClipboardCheck,
     roles: FIRM_MANAGERS,
     when: (me) => me.firm?.status === "pending" || me.firm?.status === "suspended",
+  },
+  {
+    href: "/portal/video-check",
+    group: "Overview",
+    label: "Video check",
+    icon: Video,
+    roles: ["owner"],
+    // PRD 5.10 check 4: only individual lawyers, until they are approved.
+    when: (me) => me.firm?.accountType === "individual" && me.firm.status !== "approved",
   },
   { href: "/portal/my-day", group: "Bookings", label: "My day", icon: Sun, roles: FIRM_ROLES },
   {

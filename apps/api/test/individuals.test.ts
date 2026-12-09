@@ -43,9 +43,8 @@ const firmOf = async (browser: Browser) => {
 
 beforeAll(async () => {
   t = await createTestApp();
-  employmentId = (
-    await t.db.areaOfLaw.create({ data: { name: "Employment", slug: "employment" } })
-  ).id;
+  employmentId = (await t.db.areaOfLaw.create({ data: { name: "Employment", slug: "employment" } }))
+    .id;
   firm = await signUpFirm(t, "500001");
   solicitor = t.browser();
   await signUp(solicitor, { regulator: "sra", regulatorNumber: "800001" }).expect(201);
@@ -134,7 +133,8 @@ describe("an individual has no team (P-39)", () => {
 
 describe("combined set-up (P-39, P-02)", () => {
   it("the lawyer step is open until photo, areas and certificate are in", async () => {
-    const before = (await solicitor.get("/api/portal/onboarding").expect(200)).body as OnboardingDto;
+    const before = (await solicitor.get("/api/portal/onboarding").expect(200))
+      .body as OnboardingDto;
     expect(before.steps.lawyer).toBe(false);
     await solicitor
       .put("/api/portal/me/lawyer")

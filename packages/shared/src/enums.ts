@@ -64,6 +64,81 @@ export const FIRM_REGULATORS = ["sra", "cilex", "iaa"] as const satisfies readon
 /** IAA registers organisations, so an IAA adviser joins as a firm. */
 export const INDIVIDUAL_REGULATORS = ["sra", "bsb", "cilex"] as const satisfies readonly Regulator[];
 
+/** PRD 5.10: the four checks before approval. */
+export const CHECK_KINDS = ["register", "contact", "identity", "video"] as const;
+export type CheckKind = (typeof CHECK_KINDS)[number];
+export const CHECK_LABELS: Record<CheckKind, string> = {
+  register: "Register check",
+  contact: "Contact check",
+  identity: "Identity check",
+  video: "Video check",
+};
+export const CHECK_HINTS: Record<CheckKind, string> = {
+  register: "Open the register link and tick what you saw.",
+  contact:
+    "Call or email using the contact details on the register, never the ones the applicant typed.",
+  identity: "The name on the Stripe-verified payout account matches the name on the register.",
+  video: "Camera on, photo ID held up, and it matches the register name. Nothing is recorded.",
+};
+
+export interface CheckItem {
+  key: string;
+  label: string;
+}
+
+/** Check 1 and every re-check: what the verifier ticks for this regulator (PRD 5.10). */
+export function registerTicks(
+  regulator: Regulator,
+  subject: "organisation" | "person",
+  individual: boolean,
+): CheckItem[] {
+  const condition: Record<Regulator, CheckItem | null> = {
+    sra:
+      subject === "person" && individual
+        ? { key: "freelance", label: "Shown as a freelance solicitor" }
+        : null,
+    bsb: { key: "public_access", label: "Public Access authorised" },
+    cilex: { key: "areas", label: "Authorised for the areas of law they offer" },
+    iaa:
+      subject === "organisation"
+        ? { key: "advisers", label: "Each adviser is named at their level" }
+        : { key: "level", label: "Named at the IAA level and categories shown" },
+  };
+  const extra = condition[regulator];
+  return [
+    { key: "name", label: "The name matches the register" },
+    {
+      key: "active",
+      label:
+        regulator === "iaa"
+          ? "Registered with the IAA"
+          : subject === "organisation"
+            ? "Authorised on the register"
+            : "Practising on the register",
+    },
+    ...(extra ? [extra] : []),
+    { key: "clear", label: "No current suspension or disciplinary bar" },
+  ];
+}
+
+/** The checks a firm or individual account needs. A firm's lawyers need register and contact. */
+export function checksNeeded(accountType: AccountType): CheckKind[] {
+  return accountType === "individual"
+    ? ["register", "contact", "identity", "video"]
+    : ["register", "contact", "identity"];
+}
+export const LAWYER_CHECKS = ["register", "contact"] as const satisfies readonly CheckKind[];
+
+/** Re-checks are for these regulators; the SRA is checked every night instead. */
+export const RECHECK_REGULATORS = ["bsb", "cilex", "iaa"] as const satisfies readonly Regulator[];
+/** A re-check still open this long after its due date shows red on the dashboard. */
+export const RECHECK_OVERDUE_DAYS = 14;
+
+/** Video checks last this long, from a verifier's weekly hours. */
+export const VIDEO_CHECK_MINUTES = 15;
+export const VIDEO_CHECK_STATUSES = ["booked", "done", "cancelled"] as const;
+export type VideoCheckStatus = (typeof VIDEO_CHECK_STATUSES)[number];
+
 export const IAA_LEVELS = [1, 2, 3] as const;
 export type IaaLevel = (typeof IAA_LEVELS)[number];
 export const IAA_CATEGORIES = ["immigration", "asylum_protection"] as const;
@@ -235,6 +310,13 @@ export const SETTINGS = {
     min: 5,
     max: 30,
   },
+  recheckDays: {
+    label: "Register re-check for BSB, CILEx and IAA",
+    unit: "days",
+    default: 90,
+    min: 30,
+    max: 365,
+  },
   outcomeHours: {
     label: "Phone or in-person: marked attended after",
     unit: "hours",
@@ -246,7 +328,7 @@ export const SETTINGS = {
   string,
   {
     label: string;
-    unit: "%" | "£" | "seconds" | "minutes" | "hours";
+    unit: "%" | "£" | "seconds" | "minutes" | "hours" | "days";
     default: number;
     min: number;
     max: number;

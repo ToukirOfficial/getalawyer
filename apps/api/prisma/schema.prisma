@@ -189,7 +189,9 @@ model User {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
-  linkedFirm Firm? @relation("StaffLinkedFirm", fields: [linkedFirmId], references: [id], onDelete: SetNull)
+  linkedFirm    Firm?           @relation("StaffLinkedFirm", fields: [linkedFirmId], references: [id], onDelete: SetNull)
+  verifierHours VerifierHours[]
+  videoChecks   VideoCheck[]
 
   sessions          Session[]
   pushSubscriptions PushSubscription[]
@@ -263,8 +265,10 @@ model Firm {
   submittedAt           DateTime?
   approvedAt            DateTime?
   /// Admin confirmed the firm through the contact details on the SRA register (PRD 5.10).
-  registerConfirmedAt   DateTime?
-  registerConfirmedById String?       @db.Uuid
+  /// Name on the Stripe-verified payout account, for the identity check (PRD 5.10).
+  payoutName            String?
+  /// BSB, CILEx and IAA: when the next register re-check is due (PRD W11).
+  recheckDueOn          DateTime?     @db.Date
   /// Stripe Connect (Express) account that receives client payments.
   stripeAccountId       String?       @unique
   payoutsReady          Boolean       @default(false)
@@ -288,6 +292,9 @@ model Firm {
 
   members       FirmMember[]
   lawyers       LawyerProfile[]
+  checks        VerificationCheck[]
+  rechecks      Recheck[]
+  videoChecks   VideoCheck[]
   invites       Invite[]
   documents     Document[]
   files         StoredFile[]
@@ -338,6 +345,7 @@ model LawyerProfile {
   immigrationAuthorised Boolean       @default(false)
   /// PRD W2 step 3: the owner confirmed this person works for the firm.
   worksForUsAt          DateTime?
+  recheckDueOn          DateTime?     @db.Date
   worksForUsById        String?       @db.Uuid
   /// SRA solicitors: what the SRA register said at the last look-up (incl. freelance status).
   registerName          String?
@@ -357,6 +365,8 @@ model LawyerProfile {
   calendar  CalendarConnection?
   areas     LawyerArea[]
   documents Document[]
+  checks    VerificationCheck[]
+  rechecks  Recheck[]
   services  ServiceLawyer[]
   hours     WorkingHours[]
   timeOff   TimeOff[]
@@ -1112,4 +1122,95 @@ model Impersonation {
 
   @@index([staffId])
   @@index([firmId])
+}
+
+/// The four checks before approval (PRD 5.10). Lawyer null = a check on the firm itself.
+enum CheckKind {
+  register
+  contact
+  identity
+  video
+}
+
+model VerificationCheck {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  firmId      String    @db.Uuid
+  lawyerId    String?   @db.Uuid
+  kind        CheckKind
+  /// Register check: the items the verifier ticked.
+  items       String[]
+  checkedById String?   @db.Uuid
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  firm   Firm           @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  lawyer LawyerProfile? @relation(fields: [lawyerId], references: [id], onDelete: Cascade)
+
+  @@index([firmId])
+  @@index([lawyerId])
+}
+
+/// A 90-day register re-check (PRD W11). Lawyer null = the firm or individual account.
+model Recheck {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  firmId    String    @db.Uuid
+  lawyerId  String?   @db.Uuid
+  dueOn     DateTime  @db.Date
+  /// passed or failed, once done.
+  result    String?
+  reason    String?
+  doneAt    DateTime?
+  doneById  String?   @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  firm   Firm           @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  lawyer LawyerProfile? @relation(fields: [lawyerId], references: [id], onDelete: Cascade)
+
+  @@index([firmId])
+  @@index([lawyerId])
+  @@index([doneAt, dueOn])
+}
+
+/// A verifier's working week for video checks, UK time. Weekday 0 = Monday.
+model VerifierHours {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  userId      String   @db.Uuid
+  weekday     Int
+  startMinute Int
+  endMinute   Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum VideoCheckStatus {
+  booked
+  done
+  cancelled
+}
+
+/// The video check for an individual account (PRD 5.10 check 4). Never recorded.
+model VideoCheck {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  firmId      String           @db.Uuid
+  verifierId  String           @db.Uuid
+  startsAt    DateTime
+  endsAt      DateTime
+  status      VideoCheckStatus @default(booked)
+  /// One change of time is allowed.
+  rescheduled Boolean          @default(false)
+  roomName    String?          @unique
+  roomUrl     String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  firm     Firm @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  verifier User @relation(fields: [verifierId], references: [id], onDelete: Cascade)
+
+  @@index([firmId])
+  @@index([verifierId, startsAt])
 }

@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   BOOKING_SOURCES,
   CALENDAR_PROVIDERS,
+  CHECK_KINDS,
   NOTIFICATION_KEYS,
   BOOKING_STATUSES,
   APPEAL_STATUSES,
@@ -312,12 +313,8 @@ export const reasonSchema = z.object({
 export type ReasonInput = z.infer<typeof reasonSchema>;
 
 /** Approving a firm: the admin has confirmed it through the contact details on the register. */
-export const firmApproveSchema = z.object({
-  registerConfirmed: z.literal(
-    true,
-    "Confirm the firm through the contact details on the SRA register first",
-  ),
-});
+/** Approving needs every check ticked first (PRD 5.10); the body carries nothing. */
+export const firmApproveSchema = z.object({});
 export type FirmApproveInput = z.infer<typeof firmApproveSchema>;
 
 export const adminFirmQuerySchema = pageQuerySchema.extend({
@@ -329,6 +326,24 @@ export const adminLawyerQuerySchema = pageQuerySchema.extend({
   status: z.enum(LAWYER_STATUSES).optional(),
 });
 export type AdminLawyerQuery = z.infer<typeof adminLawyerQuerySchema>;
+
+/** One of the four checks, ticked by a verifier. Register ticks carry what was seen. */
+export const checkSchema = z.object({
+  kind: z.enum(CHECK_KINDS),
+  items: z.array(z.string().trim().min(1).max(40)).max(10).default([]),
+});
+export type CheckInput = z.infer<typeof checkSchema>;
+export const checkKindParamSchema = z.object({ id: z.uuid(), kind: z.enum(CHECK_KINDS) });
+export type CheckKindParam = z.infer<typeof checkKindParamSchema>;
+
+/** A re-check passed: the register ticks seen this time. */
+export const recheckPassSchema = z.object({
+  items: z.array(z.string().trim().min(1).max(40)).max(10),
+});
+export type RecheckPassInput = z.infer<typeof recheckPassSchema>;
+
+export const videoCheckBookSchema = z.object({ start: z.iso.datetime() });
+export type VideoCheckBookInput = z.infer<typeof videoCheckBookSchema>;
 
 /** A-23: platform staff and their linked firm (PRD 5.13). */
 export const STAFF_KINDS = ["admin", "support", "verifier"] as const;

@@ -194,9 +194,7 @@ describe("staff never act on their linked firm (PRD 5.13)", () => {
     });
 
     for (const who of [linkedAdmin, linkedVerifier]) {
-      await post(who, `/api/admin/firms/${firm.firmId}/approve`, {
-        registerConfirmed: true,
-      }).expect(403);
+      await post(who, `/api/admin/firms/${firm.firmId}/approve`).expect(403);
       await post(who, `/api/admin/firms/${firm.firmId}/reject`, REASON).expect(403);
       await post(who, `/api/admin/firms/${firm.firmId}/suspend`, REASON).expect(403);
       await post(who, `/api/admin/lawyers/${lawyer.id}/approve`).expect(403);

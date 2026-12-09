@@ -25,6 +25,9 @@ import type {
   CalendarProvider,
   DataRequestKind,
   NotificationKey,
+  CheckItem,
+  CheckKind,
+  VideoCheckStatus,
 } from "./enums.js";
 
 /** A regulator entry and the public register page to check it on (S-22). */
@@ -287,7 +290,58 @@ export interface AdminLawyerDto extends AdminLawyerRowDto {
     checkedAt: string;
   } | null;
   worksForUsAt: string | null;
+  /** Null for an individual account's lawyer: the account's own checks cover them. */
+  checklist: ChecklistDto | null;
+  recheckDueOn: string | null;
   documents: DocumentDto[];
+}
+
+/** One check that was ticked, by whom and when. */
+export interface CheckDto {
+  kind: CheckKind;
+  items: string[];
+  by: string | null;
+  at: string;
+}
+
+/** PRD 5.10: what a firm or lawyer needs before approval, and what is done. */
+export interface ChecklistDto {
+  needed: CheckKind[];
+  done: CheckDto[];
+  /** What the register check asks the verifier to tick. */
+  registerTicks: CheckItem[];
+}
+
+export interface VideoCheckDto {
+  id: string;
+  firm: { id: string; name: string };
+  verifierName: string;
+  startsAt: string;
+  endsAt: string;
+  status: VideoCheckStatus;
+  /** One change of time is allowed. */
+  canReschedule: boolean;
+}
+
+/** The individual's own video check page (P-40). */
+export interface PortalVideoCheckDto {
+  current: VideoCheckDto | null;
+  /** Free times in the next two weeks. Empty when nothing can be booked. */
+  slots: { start: string; end: string }[];
+  /** Why nothing can be booked now, if so. */
+  reason: string | null;
+}
+
+/** A 90-day register re-check (PRD W11). */
+export interface RecheckDto {
+  id: string;
+  dueOn: string;
+  /** Open for 14 days past its due date. */
+  overdue: boolean;
+  firm: { id: string; name: string };
+  lawyer: { id: string; name: string } | null;
+  register: RegisterDto;
+  registerTicks: CheckItem[];
 }
 
 export interface AdminFirmDto {
@@ -309,8 +363,12 @@ export interface AdminFirmDto {
   suspendedReason: string | null;
   submittedAt: string | null;
   approvedAt: string | null;
-  registerConfirmedAt: string | null;
   createdAt: string;
+  checklist: ChecklistDto;
+  /** Check 3: the register name beside the Stripe-verified payout name. */
+  identity: { registerName: string | null; payoutName: string | null };
+  videoCheck: VideoCheckDto | null;
+  recheckDueOn: string | null;
   /** SRA firms: what the SRA register said at the last look-up. Null for the other regulators. */
   sra: {
     name: string;
@@ -565,6 +623,8 @@ export interface AdminDashboardDto {
   month: { paymentsPence: number; feesPence: number };
   /** Firms and lawyers the nightly job suspended that are still suspended. */
   autoSuspended: number;
+  /** Open register re-checks, and those 14 days past due (red). */
+  rechecks: { open: number; overdue: number };
 }
 
 /** The answer to starting a booking. */

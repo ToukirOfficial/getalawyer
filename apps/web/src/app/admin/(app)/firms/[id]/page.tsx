@@ -17,6 +17,7 @@ import { formatDate, formatDateTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { type AdminAction, ActionDialog, Facts } from "@/components/action-dialog";
 import { LawyerRowLink, LinkedNotice } from "@/components/admin-rows";
+import { Checklist } from "@/components/checklist";
 import { PageHeader, useMe } from "@/components/app-shell";
 import { DocumentRow } from "@/components/documents";
 import { ErrorState, LoadingBlock } from "@/components/states";
@@ -36,6 +37,7 @@ const STEP_LABELS = {
 
 function actionsFor(
   firm: AdminFirmDto,
+  ready: boolean,
 ): { label: string; primary?: boolean; action: AdminAction }[] {
   const post = (path: string, json?: unknown) =>
     api(`/admin/firms/${firm.id}/${path}`, { method: "POST", json });
@@ -52,6 +54,7 @@ function actionsFor(
     },
   };
   if (firm.status === "pending") {
+    if (!ready) return [reject];
     return [
       reject,
       {
@@ -60,11 +63,10 @@ function actionsFor(
         action: {
           title: `Approve ${firm.name}?`,
           description:
-            "The firm is verified and told by email. Its insurance document is accepted with it.",
+            "Every check is done. The firm is verified and told by email. Its insurance document is accepted with it.",
           confirmLabel: "Approve",
-          tick: "I confirmed this firm by calling or emailing the contact details on the SRA register, not the details the applicant typed.",
           done: "Firm approved.",
-          run: () => post("approve", { registerConfirmed: true }),
+          run: () => post("approve", {}),
         },
       },
     ];
@@ -117,8 +119,11 @@ export default function FirmDetailPage() {
   if (!data) return <LoadingBlock />;
   // PRD 5.13: nobody checks, acts on or views the portal of their own linked firm.
   const linked = me.staff?.linkedFirm?.id === data.id;
-  const actions =
-    (CHECKERS as readonly Role[]).includes(me.role) && !linked ? actionsFor(data) : [];
+  const checker = (CHECKERS as readonly Role[]).includes(me.role) && !linked;
+  const missing = data.checklist.needed.filter(
+    (kind) => !data.checklist.done.some((check) => check.kind === kind),
+  );
+  const actions = checker ? actionsFor(data, missing.length === 0) : [];
   const canView = (PLATFORM_ROLES as readonly Role[]).includes(me.role) && !linked;
 
   return (
@@ -214,10 +219,9 @@ export default function FirmDetailPage() {
                       {office.phone} · {office.email}
                     </span>,
                   ]),
-                  [
-                    "Confirmed by us",
-                    data.registerConfirmedAt ? formatDateTime(data.registerConfirmedAt) : "Not yet",
-                  ],
+                  ...(data.recheckDueOn
+                    ? ([["Next re-check", formatDate(data.recheckDueOn)]] as [string, string][])
+                    : []),
                 ]}
               />
             ) : (
@@ -227,6 +231,17 @@ export default function FirmDetailPage() {
             )}
           </CardContent>
         </Card>
+
+        {data.status === "draft" || data.status === "pending" || data.checklist.done.length ? (
+          <Checklist
+            checklist={data.checklist}
+            base={`/admin/firms/${data.id}`}
+            canAct={checker && (data.status === "draft" || data.status === "pending")}
+            identity={data.identity}
+            videoCheck={data.videoCheck}
+            onChanged={firm.reload}
+          />
+        ) : null}
 
         <Card>
           <CardHeader>

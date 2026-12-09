@@ -99,8 +99,18 @@ export default function AdminHome() {
   }
   if (!stats.data || !queue.data || !audit.data) return <LoadingBlock rows={6} />;
 
-  const { waiting, firms, lawyers, live, today, disputes, appealsPending, month, autoSuspended } =
-    stats.data;
+  const {
+    waiting,
+    firms,
+    lawyers,
+    live,
+    today,
+    disputes,
+    appealsPending,
+    month,
+    autoSuspended,
+    rechecks,
+  } = stats.data;
   const waitingTotal = waiting.firms + waiting.lawyers + waiting.documents;
   const waitingRows = [
     ...queue.data.firms.map((firm) => ({
@@ -149,6 +159,33 @@ export default function AdminHome() {
             className="font-medium text-primary underline underline-offset-4"
           >
             See suspended firms
+          </Link>
+        </p>
+      ) : null}
+
+      {rechecks.open > 0 ? (
+        <p
+          role="status"
+          className={`mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+            rechecks.overdue > 0
+              ? "border-destructive/40 bg-destructive/5"
+              : "border-warn/40 bg-warn-soft"
+          }`}
+        >
+          <span>
+            {plural(rechecks.open, "register re-check is", "register re-checks are")} due.
+            {rechecks.overdue > 0 ? (
+              <span className="font-medium text-destructive">
+                {" "}
+                {rechecks.overdue} {rechecks.overdue === 1 ? "is" : "are"} more than 14 days late.
+              </span>
+            ) : null}
+          </span>
+          <Link
+            href="/admin/rechecks"
+            className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
+          >
+            Open re-checks
           </Link>
         </p>
       ) : null}

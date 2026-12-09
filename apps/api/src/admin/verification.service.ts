@@ -25,6 +25,8 @@ import type { FirmStatus, LawyerStatus, Prisma } from "../generated/prisma/clien
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.module.js";
 import { toRegister } from "../rules/regulators.js";
+import { ChecksService, missingMessage } from "../checks/checks.service.js";
+import { toVideoCheckDto } from "../checks/video-checks.service.js";
 import type { SraOffice } from "../sra/sra.service.js";
 
 const PAGE_SIZE = 25;
@@ -68,7 +70,7 @@ const toFirmRow = (firm: FirmRow): AdminFirmRowDto => ({
 
 const lawyerRowInclude = {
   member: { select: { user: { select: { name: true, email: true } } } },
-  firm: { select: { id: true, name: true, status: true } },
+  firm: { select: { id: true, name: true, status: true, accountType: true } },
 } satisfies Prisma.LawyerProfileInclude;
 type LawyerRow = Prisma.LawyerProfileGetPayload<{ include: typeof lawyerRowInclude }>;
 
@@ -76,7 +78,7 @@ const toLawyerRow = (lawyer: LawyerRow): AdminLawyerRowDto => ({
   id: lawyer.id,
   name: lawyer.member.user.name,
   email: lawyer.member.user.email,
-  firm: lawyer.firm,
+  firm: { id: lawyer.firm.id, name: lawyer.firm.name, status: lawyer.firm.status },
   status: lawyer.status,
   regulator: lawyer.regulator,
   regulatorNumber: lawyer.regulatorNumber,
@@ -100,6 +102,7 @@ export class VerificationService {
     @Inject(OnboardingService) private readonly onboarding: OnboardingService,
     @Inject(NotificationsService) private readonly notify: NotificationsService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(ChecksService) private readonly checks: ChecksService,
   ) {}
 
   async queue(): Promise<VerificationQueueDto> {
@@ -200,9 +203,19 @@ export class VerificationService {
         },
         lawyers: { include: lawyerRowInclude, orderBy: { createdAt: "asc" } },
         documents: { include: documentInclude, orderBy: { createdAt: "desc" }, take: 100 },
+        videoChecks: {
+          where: { status: { in: ["booked", "done"] } },
+          include: {
+            firm: { select: { id: true, name: true } },
+            verifier: { select: { name: true, email: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
       },
     });
     if (!firm) throw new NotFoundException("Firm not found");
+    const individualLawyer = firm.accountType === "individual" ? firm.lawyers[0] : undefined;
     await this.logView(viewer, "Firm", firm.id, firm.id);
     const sra = firm.sraData as { offices?: SraOffice[] } | null;
     return {
@@ -233,8 +246,20 @@ export class VerificationService {
       suspendedReason: firm.suspendedReason,
       submittedAt: firm.submittedAt?.toISOString() ?? null,
       approvedAt: firm.approvedAt?.toISOString() ?? null,
-      registerConfirmedAt: firm.registerConfirmedAt?.toISOString() ?? null,
       createdAt: firm.createdAt.toISOString(),
+      checklist: await this.checks.firmChecklist(firm),
+      identity: {
+        // SRA: the name the register gave us. The other registers are read by the verifier.
+        registerName:
+          firm.accountType === "individual"
+            ? (individualLawyer?.registerName ?? null)
+            : firm.regulator === "sra"
+              ? firm.sraName
+              : null,
+        payoutName: firm.payoutName,
+      },
+      videoCheck: firm.videoChecks[0] ? toVideoCheckDto(firm.videoChecks[0]) : null,
+      recheckDueOn: firm.recheckDueOn?.toISOString().slice(0, 10) ?? null,
       sra:
         firm.sraName !== null && firm.sraCheckedAt !== null
           ? {
@@ -300,17 +325,18 @@ export class VerificationService {
     });
   }
 
-  /** Approve needs the tick: admin confirmed the firm through the register's contact details. */
+  /** Approve needs every check ticked (PRD 5.10) and insurance that is in date. */
   approveFirm(actor: AuthUser, id: string): Promise<void> {
     return this.moveFirm(actor, id, ["pending"], "approved", {
-      data: {
-        approvedAt: new Date(),
-        registerConfirmedAt: new Date(),
-        registerConfirmedById: actor.id,
-        rejectionReason: null,
-      },
+      data: { approvedAt: new Date(), rejectionReason: null },
       check: async (tx) => {
+        const missing = await this.checks.missing(tx, { entity: "firm", id });
+        if (missing.length > 0) throw new UnprocessableEntityException(missingMessage(missing));
         const firm = await tx.firm.findUniqueOrThrow({ where: { id } });
+        await tx.firm.update({
+          where: { id },
+          data: { recheckDueOn: await this.checks.nextRecheck(firm.regulator) },
+        });
         if (firm.regulator === "sra" && firm.accountType === "firm" && !firm.sraAuthorised) {
           throw new UnprocessableEntityException(
             "The SRA register does not show this firm as authorised",
@@ -427,6 +453,8 @@ export class VerificationService {
       immigrationAuthorised: lawyer.immigrationAuthorised,
       sraLookup: lawyerSraLookup(lawyer),
       worksForUsAt: lawyer.worksForUsAt?.toISOString() ?? null,
+      checklist: await this.checks.lawyerChecklist(lawyer),
+      recheckDueOn: lawyer.recheckDueOn?.toISOString().slice(0, 10) ?? null,
       documents: lawyer.documents.map(toDocumentDto),
     };
   }
@@ -513,6 +541,19 @@ export class VerificationService {
   approveLawyer(actor: AuthUser, id: string): Promise<void> {
     return this.moveLawyer(actor, id, ["pending"], "approved", {
       check: async (tx) => {
+        const missing = await this.checks.missing(tx, { entity: "lawyer", id });
+        if (missing.length > 0) throw new UnprocessableEntityException(missingMessage(missing));
+        const profile = await tx.lawyerProfile.findUniqueOrThrow({
+          where: { id },
+          select: { regulator: true, firm: { select: { accountType: true } } },
+        });
+        // An individual's re-check is on their account, not twice.
+        if (profile.firm.accountType === "firm") {
+          await tx.lawyerProfile.update({
+            where: { id },
+            data: { recheckDueOn: await this.checks.nextRecheck(profile.regulator) },
+          });
+        }
         const certificate = await tx.document.findFirst({
           where: { lawyerId: id, type: "practising_certificate", ...liveDocument },
           orderBy: { createdAt: "desc" },

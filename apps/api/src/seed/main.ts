@@ -1,7 +1,14 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { LEGAL_KEYS, LEGAL_LABELS } from "@gal/shared";
+import {
+  checksNeeded,
+  LAWYER_CHECKS,
+  LEGAL_KEYS,
+  LEGAL_LABELS,
+  RECHECK_REGULATORS,
+  registerTicks,
+} from "@gal/shared";
 import { hashToken, linkToken } from "../bookings/booking-link.js";
 import { PasswordService } from "../auth/password.service.js";
 import { slugify } from "../common/slug.js";
@@ -383,6 +390,9 @@ async function main(): Promise<void> {
       },
     ],
   });
+  const adminId = (
+    await db.user.findUniqueOrThrow({ where: { email: "admin@getalawyer.example" } })
+  ).id;
   const areas = new Map<string, string>();
   for (const [index, area] of AREAS.entries()) {
     const row = await db.areaOfLaw.create({
@@ -438,7 +448,12 @@ async function main(): Promise<void> {
         languages: [...new Set(seed.lawyers.flatMap((lawyer) => lawyer.languages))],
         submittedAt: new Date(),
         approvedAt: approved ? new Date() : null,
-        registerConfirmedAt: approved ? new Date() : null,
+        // Identity check stand-in: the owner's name as the payout account's verified name.
+        payoutName: seed.owner.name,
+        recheckDueOn:
+          approved && (RECHECK_REGULATORS as readonly string[]).includes(regulator ?? "sra")
+            ? new Date(`${addDays(toLondon(new Date()).date, 60)}T00:00:00Z`)
+            : null,
         // Stand-in Stripe ids: nothing here exists at Stripe.
         stripeAccountId: `acct_standin_seed${seed.sraNumber.toLowerCase()}`,
         payoutsReady: true,
@@ -462,6 +477,24 @@ async function main(): Promise<void> {
         },
       },
     });
+    // An approved account had every check ticked by the platform admin (PRD 5.10).
+    if (approved) {
+      await db.verificationCheck.createMany({
+        data: checksNeeded(firm.accountType).map((kind) => ({
+          firmId: firm.id,
+          kind,
+          items:
+            kind === "register"
+              ? registerTicks(
+                  firm.regulator,
+                  firm.accountType === "individual" ? "person" : "organisation",
+                  firm.accountType === "individual",
+                ).map((tick) => tick.key)
+              : [],
+          checkedById: adminId,
+        })),
+      });
+    }
     const insurance = await storeFile(firm.id, `seed-insurance-${firm.id}`, "insurance.pdf");
     await db.document.create({
       data: {
@@ -518,6 +551,26 @@ async function main(): Promise<void> {
           areas: { create: lawyer.areas.map((name) => ({ areaId: areas.get(name)! })) },
         },
       });
+      if (approved && !seed.individual) {
+        await db.verificationCheck.createMany({
+          data: LAWYER_CHECKS.map((kind) => ({
+            firmId: firm.id,
+            lawyerId: profile.id,
+            kind,
+            items:
+              kind === "register"
+                ? registerTicks(lawyerRegulator, "person", false).map((tick) => tick.key)
+                : [],
+            checkedById: adminId,
+          })),
+        });
+        if ((RECHECK_REGULATORS as readonly string[]).includes(lawyerRegulator)) {
+          await db.lawyerProfile.update({
+            where: { id: profile.id },
+            data: { recheckDueOn: new Date(`${addDays(toLondon(new Date()).date, 45)}T00:00:00Z`) },
+          });
+        }
+      }
       const file = await storeFile(
         firm.id,
         `seed-certificate-${profile.id}`,
@@ -612,6 +665,25 @@ async function main(): Promise<void> {
       ip: "127.0.0.1",
     },
   });
+  // Video checks are booked from the verifier's weekly hours (A-24).
+  await db.verifierHours.createMany({
+    data: WEEK.map((block) => ({ ...block, userId: verifier.id })),
+  });
+  // Re-checks (W11): Moorside 20 days overdue (red, and hidden from Vera: it is her linked firm),
+  // and the barrister due today.
+  const today = toLondon(new Date()).date;
+  const barrister = await db.firm.findFirstOrThrow({
+    where: { regulator: "bsb", accountType: "individual" },
+    select: { id: true },
+  });
+  for (const [firmId, days] of [
+    [moorside.id, -20],
+    [barrister.id, 0],
+  ] as const) {
+    const dueOn = new Date(`${addDays(today, days)}T00:00:00Z`);
+    await db.firm.update({ where: { id: firmId }, data: { recheckDueOn: dueOn } });
+    await db.recheck.create({ data: { firmId, dueOn } });
+  }
   const links = await seedBookings(db, config.jwtSecret);
   await seedBilling(db, config);
   // The lawyers are new rows: whoever was online in the old data is forgotten.

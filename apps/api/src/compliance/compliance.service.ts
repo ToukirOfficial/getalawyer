@@ -7,6 +7,7 @@ import { PrismaService } from "../prisma/prisma.module.js";
 import { QueueService } from "../queue/queue.service.js";
 import { complianceDay, daysUntil, reminderDue } from "../rules/compliance.js";
 import { SraService } from "../sra/sra.service.js";
+import { createDueRechecks } from "../checks/recheck-tasks.js";
 
 const JOB = "compliance";
 const SIGN_OFF = ["", "Get A Lawyer"];
@@ -81,7 +82,13 @@ export class ComplianceService implements OnModuleInit {
   async run(day: string): Promise<void> {
     await this.remind(day);
     await this.expire(day);
-    const suspended = [...(await this.suspendUncovered(day)), ...(await this.syncRegister(day))];
+    const suspended = [
+      ...(await this.suspendUncovered(day)),
+      ...(await this.syncRegister(day)),
+      ...(await this.syncFreelance(day)),
+    ];
+    const rechecks = await createDueRechecks(this.db, day);
+    if (rechecks > 0) this.logger.log(`${rechecks} register re-checks are now due`);
     if (suspended.length > 0) {
       await this.notify.emailAll(await this.notify.platformAdmins(), {
         subject: `Nightly check: ${suspended.length} suspended`,
@@ -342,7 +349,9 @@ export class ComplianceService implements OnModuleInit {
         entry = await this.sra.lookup(firm.regulatorNumber);
       } catch (error) {
         // The register being down is never a reason to suspend anyone.
-        this.logger.error(`SRA look-up failed for ${firm.regulatorNumber}: ${(error as Error).message}`);
+        this.logger.error(
+          `SRA look-up failed for ${firm.regulatorNumber}: ${(error as Error).message}`,
+        );
         continue;
       }
       const authorised = entry?.authorised ?? false;
@@ -374,6 +383,73 @@ export class ComplianceService implements OnModuleInit {
             : "The firm's SRA number is no longer on the SRA register.",
         );
         done.push(`${firm.name}: not authorised on the SRA register`);
+      }
+    }
+    return done;
+  }
+
+  /**
+   * The daily SRA check for individual accounts (PRD 5.10): the solicitor must still be
+   * practising and shown as freelance, or the account is suspended.
+   */
+  private async syncFreelance(day: string): Promise<string[]> {
+    const done: string[] = [];
+    const since = new Date(`${day}T00:00:00Z`);
+    const firms = await this.db.firm.findMany({
+      where: {
+        regulator: "sra",
+        accountType: "individual",
+        status: { in: ["approved", "suspended"] },
+        OR: [{ sraCheckedAt: { lt: since } }, { sraCheckedAt: null }],
+      },
+      select: { id: true, name: true, regulatorNumber: true, status: true, sraAuthorised: true },
+    });
+    for (const firm of firms) {
+      let entry;
+      try {
+        entry = await this.sra.lookupSolicitor(firm.regulatorNumber);
+      } catch (error) {
+        this.logger.error(
+          `SRA look-up failed for ${firm.regulatorNumber}: ${(error as Error).message}`,
+        );
+        continue;
+      }
+      const valid = entry !== null && entry.practising && entry.freelance;
+      await this.db.firm.update({
+        where: { id: firm.id },
+        data: {
+          sraAuthorised: valid,
+          sraCheckedAt: new Date(),
+          ...(entry ? { sraName: entry.name } : {}),
+        },
+      });
+      if (firm.sraAuthorised !== valid) {
+        await this.audit.log({
+          actor: null,
+          action: "firm.sra_changed",
+          entity: "Firm",
+          entityId: firm.id,
+          firmId: firm.id,
+          before: { authorised: firm.sraAuthorised },
+          after: {
+            authorised: valid,
+            found: entry !== null,
+            practising: entry?.practising ?? false,
+            freelance: entry?.freelance ?? false,
+          },
+        });
+      }
+      if (!valid && firm.status === "approved") {
+        await this.suspendFirm(
+          firm,
+          "register",
+          !entry
+            ? "Your SRA number is no longer on the SRA register."
+            : !entry.practising
+              ? "The SRA register no longer shows you as practising."
+              : "The SRA register no longer shows you as a freelance solicitor, so you cannot have an individual account.",
+        );
+        done.push(`${firm.name}: no longer a practising freelance solicitor`);
       }
     }
     return done;

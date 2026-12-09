@@ -14,6 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 const nextSteps = (register: string, individual: boolean) => [
   `We look ${individual ? "you" : "your firm"} up on the ${register} register.`,
   "We call or email the contact details shown on the register, not the ones typed at sign-up.",
+  ...(individual ? ["We see your photo ID on a short video call that you book."] : []),
   individual
     ? "You get an email as soon as you are approved, usually within two working days."
     : "You get an email as soon as the firm is approved, usually within two working days.",
@@ -53,7 +54,19 @@ export default function WaitingPage() {
                     <li key={line}>{line}</li>
                   ))}
                 </ol>
-                {individual ? null : (
+                {individual ? (
+                  <>
+                    <p className="text-muted-foreground">
+                      One step is yours: a short video call so we can see your photo ID.
+                    </p>
+                    <Link
+                      href="/portal/video-check"
+                      className={buttonVariants({ className: "h-11 w-fit" })}
+                    >
+                      Book your video check <ArrowRight aria-hidden />
+                    </Link>
+                  </>
+                ) : (
                   <>
                     <p className="text-muted-foreground">
                       While you wait you can invite your lawyers, so they are checked at the same

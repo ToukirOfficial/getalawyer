@@ -213,8 +213,12 @@ describe("firm sign-up", () => {
       .send({ ...body, ...extra });
 
   it("stops when the SRA number is unknown or not authorised", async () => {
-    const unknown = await signUp({ regulatorNumber: "999999", email: "a@example.test" }).expect(422);
-    expect((unknown.body as { fields: { field: string }[] }).fields[0]?.field).toBe("regulatorNumber");
+    const unknown = await signUp({ regulatorNumber: "999999", email: "a@example.test" }).expect(
+      422,
+    );
+    expect((unknown.body as { fields: { field: string }[] }).fields[0]?.field).toBe(
+      "regulatorNumber",
+    );
     await signUp({ regulatorNumber: "500009", email: "b@example.test" }).expect(422);
     expect(
       await t.db.user.count({ where: { email: { in: ["a@example.test", "b@example.test"] } } }),
@@ -237,9 +241,11 @@ describe("firm sign-up", () => {
   });
 
   it("does nothing for a bot that fills the hidden field", async () => {
-    await signUp({ regulatorNumber: "500005", email: "bot@example.test", website: "http://spam" }).expect(
-      201,
-    );
+    await signUp({
+      regulatorNumber: "500005",
+      email: "bot@example.test",
+      website: "http://spam",
+    }).expect(201);
     expect(await t.db.user.findUnique({ where: { email: "bot@example.test" } })).toBeNull();
   });
 });
