@@ -219,6 +219,35 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 162. The CSV export has every booking with an appointment in the chosen dates (a year at most), cancelled ones included, money in pounds. A cell that a spreadsheet would run as a formula gets a leading apostrophe, so phone numbers that start with + show one.
 163. Demo data: Harbour & Finch has a paid November invoice with a PDF and one fee appeal waiting; Northgate Legal has no card, so its invoice has failed once and can be retried or marked paid from the admin.
 
+## Answers to the plan's open questions (9 Dec 2026, defaults taken)
+
+164. New-client check ignores `cancelled`, `declined`, `expired` and `no_show_firm` (plan Q1; as built in 25 and 147).
+165. Deposit services: the fee is a percentage of the full service price, taken as application fee up to the deposit, the rest on the monthly invoice (plan Q2; as 26).
+166. Automatic refunds leave the status `cancelled` or `no_show_firm`; `refunded` is only for an admin refund after `completed` or `no_show_client` (plan Q3; as 15 and 125).
+167. Libraries approved: `stripe`, `@stripe/stripe-js`, `@daily-co/daily-js`, `socket.io`, `socket.io-client`, `web-push`, `pdfkit` (plan Q4).
+168. Any missing test account (Stripe, Daily, Google, Microsoft, SRA) runs on a local stand-in until its key is given (plan Q5; as 65, 104, 132).
+
+## Decided for Phase 10 (PRD 1.1)
+
+169. In the cloud session the `ui-design-rules` skill is not installed either; the `frontend-design` skill is used with PRD section 10 and shadcn/ui defaults (adds to 4).
+170. Firms and lawyers approved before Phase 10 stay approved without the new checks. BSB and CILEx lawyers get their first re-check 90 days after the migration (plan Q6).
+171. The verifier role is stored as `verifier` on `User.platformRole` and shown as "Verifier". A platform admin can do every verifier task; support cannot verify.
+172. Every staff member (admin, support, verifier) can have one linked firm. Only a platform admin sets it, and not on their own staff record.
+173. Register links: SRA opens the entry for the number. BSB, CILEx and IAA open the register's search page with the number shown to copy, until number-based links are confirmed (plan Q7; replaces 74).
+174. An individual SRA account uses the solicitor's SRA ID. Freelance status comes from the SRA API's field; locally the test data has freelance and non-freelance solicitor numbers.
+175. Identity check: the name comes from the Stripe connected account's verified person and is saved when the account updates; the local stand-in uses the sign-up name. The verifier compares the two names by eye and ticks; there is no automatic name match.
+176. Video check: 15 minutes in a Daily room through the existing video service (stand-in locally), never recorded, no payment and no fee (plan Q8).
+177. Video check slots come from verifiers' weekly hours through `freeSlots`: 2 hours' notice, 14 days ahead. The slot goes to a free verifier not linked to the firm, the one with fewest checks that day. The individual can move it once; after that only a verifier can cancel it, which lets them pick again.
+178. An individual account's firm name is the lawyer's name and cannot be edited (as 67). "Remote only" is allowed and hides in-person mode. An individual who wants colleagues signs up again as a firm.
+179. IAA levels are 1–3 and categories `immigration` and `asylum_protection`. A firm's level and categories cap its advisers and services. Only areas flagged `immigration` (the seeded Immigration area) need a required level and category; IAA firms and IAA-only advisers can use no other area.
+180. A CILEx lawyer can deliver immigration services only after the verifier ticks "authorised for immigration" in the register check. BSB Public Access is ticked by the barrister at sign-up and confirmed by the verifier.
+181. Re-checks every 90 days (admin setting), red after 14 days overdue. A failed re-check suspends the individual account or IAA/CILEx firm; for an invited lawyer it suspends only that lawyer.
+182. A verifier sees the verification queue, re-checks, firm and lawyer profiles, documents, register contact details, video checks and their own availability; their dashboard shows verification counts only. They cannot open bookings, clients, income, fees, invoices, disputes, appeals, the message log, the audit log, settings or impersonation.
+183. Each firm or lawyer page or document a verifier opens is written to the audit log as a read entry.
+184. The verifier declaration is a legal document (`verifier-declaration`). Until the latest version is accepted every verifier request but accepting it gets 403.
+185. The firm terms get a new version with the line about verifiers; owners re-accept it as in 77.
+186. The 7-day expiry reminder runs in the same 03:00 job as the 30-day one.
+
 ## Demo logins (local only)
 
 Every login uses the password in `SEED_PASSWORD` in `.env` (default in `.env.example`).

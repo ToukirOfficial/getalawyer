@@ -1,17 +1,25 @@
 # Plan — Get A Lawyer (Stage 1 · MVP, web only)
 
 Local: web **8031** · API **8131** · database **`getalawyernew_dev`** · Redis db **11**. No `mobile/`, no `/v1` — everything is under `/api`.
-Roles: **O** firm owner · **FA** firm admin · **L** lawyer · **PA** platform admin · **PS** platform support · **Pub** public · **Tok** client's secure booking link.
+Roles: **O** firm owner · **FA** firm admin · **L** lawyer · **IL** individual lawyer (owner + lawyer, Phase 10) · **PA** platform admin · **PS** platform support · **PV** platform verifier (Phase 10) · **Pub** public · **Tok** client's secure booking link.
 
-## Open questions (plan uses the default in each until you say otherwise)
+## Open questions
 
-1. **New-client rule has a hole (PRD 5.8.2).** Only `cancelled` is ignored, so a talk-now request that is `declined`, `expired` or `no_show_firm` makes the client "returning" — their retry with the same firm is fee-free. Default: also ignore `declined`, `expired` and `no_show_firm`.
-2. **Deposit services: what is the fee a % of?** Default: the full service price; taken as application fee up to the deposit, the rest on the monthly invoice.
-3. **Status diagram vs refund rules (PRD 6 vs 5.6, 5.7).** Automatic refunds (firm cancels, client cancels in time, firm no-show) have no move to `refunded`. Default: the booking stays `cancelled` / `no_show_firm` and the refund is recorded on the payment; `refunded` is only for admin refunds after `completed` or `no_show_client`. Phone and in-person bookings stay `confirmed` until the outcome is marked.
-4. **Libraries to approve:** `stripe`, `@stripe/stripe-js`, `@daily-co/daily-js`, `socket.io` + `socket.io-client`, `web-push`, `pdfkit`. SRA, Daily, Google, Microsoft and postcode look-ups use plain `fetch`.
-5. **Test accounts:** Stripe test keys (Connect on), Daily, Google OAuth client, Microsoft app, SRA API key. Default: any one that is missing runs on a local stand-in until you give me the key.
+Answered 9 Dec 2026 with the defaults (details in `ASSUMPTIONS.md` 164–168):
 
-No Stage 1 feature is missing: `features.md` skips the number P-08, the 91 MVP IDs are all below.
+1. New-client rule: `declined`, `expired` and `no_show_firm` are ignored too, like `cancelled`.
+2. Deposit services: the fee is a % of the full service price; up to the deposit as application fee, the rest on the monthly invoice.
+3. Automatic refunds leave the booking `cancelled` / `no_show_firm`; `refunded` is only for admin refunds after `completed` or `no_show_client`.
+4. Libraries approved: `stripe`, `@stripe/stripe-js`, `@daily-co/daily-js`, `socket.io` + `socket.io-client`, `web-push`, `pdfkit`.
+5. Missing test accounts run on local stand-ins until the key is given.
+
+Open for Phase 10 (the plan uses the default until you say otherwise):
+
+6. **Existing approved firms and lawyers.** Default: they stay approved without the new checks; BSB and CILEx lawyers get their first re-check 90 days after the migration.
+7. **Register links for BSB, CILEx and IAA.** No confirmed number-based deep link. Default: open the register's search page and show the number to copy; SRA links straight to the entry.
+8. **Video check call.** Default: a Daily room through the existing video service (stand-in locally), 15 minutes, no recording, no payment.
+
+No Stage 1 feature is missing: `features.md` skips the number P-08. The 91 MVP IDs of PRD 1.0 are in Phases 1–9; the 1.1 additions (P-39–P-41, A-22–A-25, S-22–S-24) are in Phase 10.
 
 ## Data model
 
@@ -136,6 +144,46 @@ Real time: one Socket.IO gateway — lawyer room (requests, new bookings), booki
 - Google and Outlook calendar sync — P-13, S-13
 - Admin dashboard, data requests, read-only impersonate — A-02, A-15, A-18
 - Notification settings — P-30
+
+**Phase 10a — Regulators, register links and rules (PRD 1.1)**
+
+- Migration: `iaa` regulator; firm regulator + number, account type, IAA level and categories; lawyer IAA level, categories, Public Access; service required IAA level + category; area `immigration` flag
+- `registerLink()` and `regulatorRules()` pure functions in `rules/`, each with a table of test cases — S-22, S-23
+- SRA client looks up solicitors too, with freelance status; test data gains freelance and non-freelance solicitors — S-11
+- Firm sign-up: "I'm a firm" → SRA, CILEx or IAA (+ IAA level and categories); SRA look-up only for SRA — P-01
+- Accept invite with any of the four regulators (IAA level + categories, BSB Public Access tick); owner confirms "works for us" — P-05
+- Areas and services limited by regulator; immigration services carry required IAA level + category; API refuses the rest, tested — P-41
+- Firm page and lawyer profile show the regulator badge, IAA level and the right register link — C-05, C-07
+
+**Phase 10b — Individual lawyer accounts**
+
+- Sign-up "I'm an individual lawyer": SRA (freelance only), BSB (Public Access) or CILEx; IAA sent to firm sign-up — P-39
+- One login as owner + lawyer; combined onboarding (photo, profile, office or remote only, areas, own insurance, certificate, DPA, card, payouts) — P-39, P-02
+- No Team page or invites for individuals: API returns 403, tested — P-39
+- Public site: for an individual the firm page and lawyer profile are one page — C-05, C-07
+
+**Phase 10c — Verifier role and conflict rules**
+
+- `verifier` platform role; Staff page to add staff, set role and linked firm — A-01, A-23
+- Conflict guard: no staff action on their linked firm; verifier refused bookings, clients, money, disputes, appeals, messages, audit and impersonation; 403 tests for each — S-24
+- Impersonation closed to verifiers and to the staff member's linked firm — A-18
+- Verifier declaration (versioned legal document) accepted before first use; firm terms get the verifier line (new version, owners re-accept) — A-25
+- Every firm or lawyer page a verifier opens is written to the audit log
+
+**Phase 10d — The four checks, video check and re-checks**
+
+- Verification queue checklist per regulator: register ticks, contact via register, Stripe name beside register name, video (individuals); approve only when all ticked; "Needs another verifier" on linked items — A-03
+- Stripe-verified name saved from the payout account (stand-in: the sign-up name) — A-03
+- Verifier weekly availability on the slot engine; individual books a video check, email + `.ics` to both, reschedule once; call room reused, nothing recorded — A-24, P-40
+- Compliance job adds 90-day re-check tasks (BSB, CILEx, IAA) and suspends SRA individuals no longer freelance — S-12
+- Re-checks page: pass → next date, fail → suspend with reason + email; 14 days overdue shows red on the admin dashboard — A-22, A-02
+
+**Migrations in Phase 10 that change existing data** (local and demo data only; nothing is live yet):
+
+- `Firm.sraNumber` renamed to `regulatorNumber`, new `regulator` filled with `sra`, `accountType` filled with `firm`; the unique rule becomes regulator + number; the `sra*` look-up columns become optional.
+- `Firm.registerConfirmedAt` / `registerConfirmedById` copied into the new check records as a contact check, then dropped.
+- Existing lawyers: "works for us" filled with their approval (or creation) time; BSB and CILEx lawyers get a re-check due 90 days later.
+- Existing services in the Immigration area: required IAA level 1, category `immigration`.
 
 ## Deploy notes
 
