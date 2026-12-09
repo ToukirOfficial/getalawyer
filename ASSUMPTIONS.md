@@ -247,6 +247,9 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 184. The verifier declaration is a legal document (`verifier-declaration`). Until the latest version is accepted every verifier request but accepting it gets 403.
 185. The firm terms get a new version with the line about verifiers; owners re-accept it as in 77.
 186. The 7-day expiry reminder runs in the same 03:00 job as the 30-day one.
+187. Plan questions 6–8 are answered with their defaults: 170, 173 and 176 stand as decided.
+188. A firm or lawyer suspended for an expired document goes back into the verification queue when a new valid document is uploaded. A verifier not linked to the firm (or an admin) re-approves it, which lifts the suspension (PRD W10, replaces admin-only re-approval).
+189. The `db:seed` script assumes the Prisma client is already generated; on a fresh clone run `prisma generate` first (the cloud setup does this).
 
 ## Demo logins (local only)
 

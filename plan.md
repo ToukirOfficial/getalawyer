@@ -13,11 +13,11 @@ Answered 9 Dec 2026 with the defaults (details in `ASSUMPTIONS.md` 164–168):
 4. Libraries approved: `stripe`, `@stripe/stripe-js`, `@daily-co/daily-js`, `socket.io` + `socket.io-client`, `web-push`, `pdfkit`.
 5. Missing test accounts run on local stand-ins until the key is given.
 
-Open for Phase 10 (the plan uses the default until you say otherwise):
+Phase 10 questions, answered 9 Dec 2026 with the defaults (`ASSUMPTIONS.md` 170, 173, 176):
 
-6. **Existing approved firms and lawyers.** Default: they stay approved without the new checks; BSB and CILEx lawyers get their first re-check 90 days after the migration.
-7. **Register links for BSB, CILEx and IAA.** No confirmed number-based deep link. Default: open the register's search page and show the number to copy; SRA links straight to the entry.
-8. **Video check call.** Default: a Daily room through the existing video service (stand-in locally), 15 minutes, no recording, no payment.
+6. **Existing approved firms and lawyers.** They stay approved without the new checks; BSB and CILEx lawyers get their first re-check 90 days after the migration.
+7. **Register links for BSB, CILEx and IAA.** No confirmed number-based deep link, so open the register's search page and show the number to copy; SRA links straight to the entry.
+8. **Video check call.** A Daily room through the existing video service (stand-in locally), 15 minutes, no recording, no payment.
 
 No Stage 1 feature is missing: `features.md` skips the number P-08. The 91 MVP IDs of PRD 1.0 are in Phases 1–9; the 1.1 additions (P-39–P-41, A-22–A-25, S-22–S-24) are in Phase 10.
 
@@ -169,6 +169,7 @@ Real time: one Socket.IO gateway — lawyer room (requests, new bookings), booki
 - Impersonation closed to verifiers and to the staff member's linked firm — A-18
 - Verifier declaration (versioned legal document) accepted before first use; firm terms get the verifier line (new version, owners re-accept) — A-25
 - Every firm or lawyer page a verifier opens is written to the audit log
+- Every check tick, approval, rejection, re-check and suspension is written to the audit log with who did it — PRD 5.10
 
 **Phase 10d — The four checks, video check and re-checks**
 
@@ -176,7 +177,8 @@ Real time: one Socket.IO gateway — lawyer room (requests, new bookings), booki
 - Stripe-verified name saved from the payout account (stand-in: the sign-up name) — A-03
 - Verifier weekly availability on the slot engine; individual books a video check, email + `.ics` to both, reschedule once; call room reused, nothing recorded — A-24, P-40
 - Compliance job adds 90-day re-check tasks (BSB, CILEx, IAA) and suspends SRA individuals no longer freelance — S-12
-- Re-checks page: pass → next date, fail → suspend with reason + email; 14 days overdue shows red on the admin dashboard — A-22, A-02
+- Re-checks page, oldest first, linked-firm tasks hidden: pass → next date, fail → suspend with reason + email; 14 days overdue shows red on the admin dashboard — A-22, A-02
+- Suspended for an expired document: new valid document puts it back in the queue; a verifier re-approves and the suspension lifts — PRD W10
 
 **Migrations in Phase 10 that change existing data** (local and demo data only; nothing is live yet):
 
