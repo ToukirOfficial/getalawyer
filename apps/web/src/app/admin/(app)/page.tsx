@@ -66,8 +66,21 @@ function Panel({
 const rowClass =
   "flex min-h-14 items-center gap-3 px-4 py-2.5 outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted/60";
 
+/** Action names that do not read well on their own. */
+const ACTION_LABELS: Record<string, string> = {
+  "invoice.create": "Invoice made",
+  "booking.refund": "Booking refunded",
+  "dispute.open": "Dispute opened",
+  "dispute.status": "Dispute status changed",
+  "firm.sra_changed": "Firm regulator number changed",
+  "firm.view_started": "Read-only firm view opened",
+  "firm.view_ended": "Read-only firm view closed",
+};
+
 /** "firm.approved" → "Firm approved". */
 const actionLabel = (action: string): string => {
+  const known = ACTION_LABELS[action];
+  if (known) return known;
   const text = action.replaceAll(/[._]/g, " ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
