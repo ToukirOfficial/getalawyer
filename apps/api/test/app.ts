@@ -187,16 +187,28 @@ export async function addMember(
 }
 
 /** Platform staff are created directly: there is no sign-up for them. */
-export async function platformUser(t: TestApp, role: "admin" | "support"): Promise<Browser> {
+export async function platformUser(
+  t: TestApp,
+  role: "admin" | "support" | "verifier",
+  options: { linkedFirmId?: string; declared?: boolean } = {},
+): Promise<Browser> {
   const email = `${unique(role)}@example.test`;
-  await t.db.user.create({
+  const user = await t.db.user.create({
     data: {
       email,
       name: `Platform ${role}`,
       passwordHash: await new PasswordService().hash(PASSWORD),
       platformRole: role,
+      linkedFirmId: options.linkedFirmId ?? null,
     },
   });
+  // A verifier has accepted the declaration unless the test says otherwise (A-25).
+  if (role === "verifier" && options.declared !== false) {
+    await publishDeclaration(t);
+    await t.db.consent.create({
+      data: { documentKey: "verifier_declaration", version: "1", userId: user.id, ip: "127.0.0.1" },
+    });
+  }
   const browser = t.browser();
   await browser
     .post("/api/auth/login")
@@ -213,4 +225,18 @@ export function cookies(response: request.Response): Record<string, string> {
 
 export function cookieValue(line: string | undefined): string {
   return line?.slice(line.indexOf("=") + 1, line.indexOf(";")) ?? "";
+}
+
+/** Version 1 of the verifier declaration, published once per test database. */
+export async function publishDeclaration(t: TestApp): Promise<void> {
+  await t.db.legalDocument.upsert({
+    where: { key_version: { key: "verifier_declaration", version: 1 } },
+    update: {},
+    create: {
+      key: "verifier_declaration",
+      version: 1,
+      title: "Verifier declaration",
+      body: "I will check honestly.",
+    },
+  });
 }

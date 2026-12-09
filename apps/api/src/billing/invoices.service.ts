@@ -21,6 +21,7 @@ import { QueueService } from "../queue/queue.service.js";
 import { invoiceNumber, invoicePeriod, nextAttemptAt } from "../rules/billing.js";
 import { fromLondon, toLondon } from "../rules/london-time.js";
 import { StripeService } from "../stripe/stripe.service.js";
+import { assertNotLinked } from "../common/conflicts.js";
 
 const PAGE_SIZE = 20;
 const HOUR_MS = 3_600_000;
@@ -388,8 +389,12 @@ export class InvoicesService implements OnModuleInit {
   // ── Admin actions ─────────────────────────────────────────────────────────────────────────
 
   async retry(admin: AuthUser, id: string): Promise<AdminInvoiceDto> {
-    const invoice = await this.db.invoice.findUnique({ where: { id }, select: { status: true } });
+    const invoice = await this.db.invoice.findUnique({
+      where: { id },
+      select: { status: true, firmId: true },
+    });
     if (!invoice) throw new NotFoundException("Invoice not found");
+    assertNotLinked(admin, invoice.firmId);
     if (invoice.status === "paid") throw new ConflictException("This invoice is already paid.");
     await this.charge(id, new Date(), admin);
     return this.adminOne(id);
@@ -398,6 +403,7 @@ export class InvoicesService implements OnModuleInit {
   async markPaid(admin: AuthUser, id: string): Promise<AdminInvoiceDto> {
     const invoice = await this.db.invoice.findUnique({ where: { id } });
     if (!invoice) throw new NotFoundException("Invoice not found");
+    assertNotLinked(admin, invoice.firmId);
     await this.db.$transaction(async (tx) => {
       const claimed = await tx.invoice.updateMany({
         where: { id, status: { not: "paid" }, updatedAt: invoice.updatedAt },

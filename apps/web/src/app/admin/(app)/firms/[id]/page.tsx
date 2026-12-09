@@ -4,12 +4,19 @@ import { RegisterLink, regulatorName } from "@/components/register-link";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Eye } from "lucide-react";
-import { type AdminFirmDto, ONBOARDING_STEPS, ROLE_LABELS } from "@gal/shared";
+import {
+  type AdminFirmDto,
+  CHECKERS,
+  ONBOARDING_STEPS,
+  PLATFORM_ROLES,
+  ROLE_LABELS,
+  type Role,
+} from "@gal/shared";
 import { api, asApiError } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { type AdminAction, ActionDialog, Facts } from "@/components/action-dialog";
-import { LawyerRowLink } from "@/components/admin-rows";
+import { LawyerRowLink, LinkedNotice } from "@/components/admin-rows";
 import { PageHeader, useMe } from "@/components/app-shell";
 import { DocumentRow } from "@/components/documents";
 import { ErrorState, LoadingBlock } from "@/components/states";
@@ -108,7 +115,11 @@ export default function FirmDetailPage() {
 
   if (firm.error) return <ErrorState error={firm.error} onRetry={firm.reload} />;
   if (!data) return <LoadingBlock />;
-  const actions = me.role === "platform_admin" ? actionsFor(data) : [];
+  // PRD 5.13: nobody checks, acts on or views the portal of their own linked firm.
+  const linked = me.staff?.linkedFirm?.id === data.id;
+  const actions =
+    (CHECKERS as readonly Role[]).includes(me.role) && !linked ? actionsFor(data) : [];
+  const canView = (PLATFORM_ROLES as readonly Role[]).includes(me.role) && !linked;
 
   return (
     <>
@@ -116,22 +127,24 @@ export default function FirmDetailPage() {
         title={data.name}
         action={
           <div className="flex flex-wrap gap-2">
-            <Button
-              size="touch"
-              variant="outline"
-              onClick={async () => {
-                setViewError(undefined);
-                try {
-                  await api(`/admin/impersonate/${data.id}`, { method: "POST" });
-                  router.push("/portal");
-                } catch (e) {
-                  setViewError(asApiError(e).message);
-                }
-              }}
-            >
-              <Eye aria-hidden />
-              View portal
-            </Button>
+            {canView ? (
+              <Button
+                size="touch"
+                variant="outline"
+                onClick={async () => {
+                  setViewError(undefined);
+                  try {
+                    await api(`/admin/impersonate/${data.id}`, { method: "POST" });
+                    router.push("/portal");
+                  } catch (e) {
+                    setViewError(asApiError(e).message);
+                  }
+                }}
+              >
+                <Eye aria-hidden />
+                View portal
+              </Button>
+            ) : null}
             {actions.map((item) => (
               <Button
                 key={item.label}
@@ -153,6 +166,7 @@ export default function FirmDetailPage() {
         </span>
       </PageHeader>
 
+      {linked ? <LinkedNotice /> : null}
       <div className="grid gap-6">
         {viewError ? (
           <p role="alert" className="text-sm text-destructive">

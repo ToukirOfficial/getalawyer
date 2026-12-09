@@ -6,6 +6,7 @@ import { AuditService } from "../common/audit.service.js";
 import type { AuthUser } from "../common/decorators.js";
 import { APP_CONFIG, type AppConfig } from "../config.js";
 import { PrismaService } from "../prisma/prisma.module.js";
+import { assertNotLinked } from "../common/conflicts.js";
 
 export const VIEW_COOKIE = "gal_view";
 const VIEW_MINUTES = 30;
@@ -39,6 +40,8 @@ export class ImpersonationService {
       },
     });
     if (!firm) throw new NotFoundException("Firm not found");
+    // A-18: never a staff member's own linked firm.
+    assertNotLinked(staff, firm.id);
     if (firm.members.length === 0) throw new ConflictException("This firm has no owner to view as");
     const { token, hash } = this.tokens.newOpaqueToken();
     const expiresAt = new Date(Date.now() + VIEW_MINUTES * 60_000);

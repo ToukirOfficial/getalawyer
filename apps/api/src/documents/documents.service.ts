@@ -14,6 +14,7 @@ import type { Prisma, StoredFile } from "../generated/prisma/client.js";
 import { ComplianceService } from "../compliance/compliance.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.module.js";
+import { assertNotLinked } from "../common/conflicts.js";
 
 export const documentInclude = {
   file: { select: { originalName: true } },
@@ -124,6 +125,7 @@ export class DocumentsService {
       include: { ...documentInclude, firm: { select: { name: true } } },
     });
     if (!row) throw new NotFoundException("Document not found");
+    assertNotLinked(actor, row.firmId);
     if (row.status !== "pending") throw new ConflictException("This document was already checked");
     const status = reason === null ? "approved" : "rejected";
     await this.db.$transaction(async (tx) => {

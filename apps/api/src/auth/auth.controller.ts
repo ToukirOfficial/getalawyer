@@ -12,7 +12,13 @@ import {
   ROLES,
 } from "@gal/shared";
 import type { Request, Response } from "express";
-import { type AuthUser, CurrentUser, Public, Roles } from "../common/decorators.js";
+import {
+  type AuthUser,
+  CurrentUser,
+  Public,
+  Roles,
+  DeclarationFree,
+} from "../common/decorators.js";
 import { TurnstileService } from "../common/turnstile.service.js";
 import { AuthService } from "./auth.service.js";
 import { REFRESH_COOKIE, TokenService } from "./token.service.js";
@@ -95,6 +101,7 @@ export class AuthController {
   }
 
   @Roles(...ROLES)
+  @DeclarationFree()
   @Get("me")
   me(@CurrentUser() user: AuthUser): Promise<MeDto> {
     return this.auth.me(user);

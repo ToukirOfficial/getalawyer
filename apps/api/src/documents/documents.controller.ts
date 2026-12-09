@@ -14,6 +14,7 @@ import {
   type DocumentDto,
   type DocumentUploadInput,
   documentUploadSchema,
+  CHECKERS,
   FIRM_ROLES,
   type IdParam,
   idParamSchema,
@@ -45,7 +46,7 @@ export class DocumentsController {
     return this.documents.upload(user, body, file);
   }
 
-  @Roles("platform_admin")
+  @Roles(...CHECKERS)
   @HttpCode(204)
   @Post("admin/documents/:id/approve")
   approve(
@@ -55,7 +56,7 @@ export class DocumentsController {
     return this.documents.review(user, p.id, null);
   }
 
-  @Roles("platform_admin")
+  @Roles(...CHECKERS)
   @HttpCode(204)
   @Post("admin/documents/:id/reject")
   reject(

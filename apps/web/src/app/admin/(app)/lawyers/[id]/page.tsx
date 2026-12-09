@@ -4,11 +4,12 @@ import { RegisterLink } from "@/components/register-link";
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { type AdminLawyerDto, REGULATOR_LABELS } from "@gal/shared";
+import { type AdminLawyerDto, CHECKERS, REGULATOR_LABELS, type Role } from "@gal/shared";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { type AdminAction, ActionDialog, Facts } from "@/components/action-dialog";
+import { LinkedNotice } from "@/components/admin-rows";
 import { PageHeader, useMe } from "@/components/app-shell";
 import { DocumentRow } from "@/components/documents";
 import { ErrorState, LoadingBlock } from "@/components/states";
@@ -92,7 +93,9 @@ export default function LawyerDetailPage() {
 
   if (lawyer.error) return <ErrorState error={lawyer.error} onRetry={lawyer.reload} />;
   if (!data) return <LoadingBlock />;
-  const actions = me.role === "platform_admin" ? actionsFor(data) : [];
+  const linked = me.staff?.linkedFirm?.id === data.firm.id;
+  const canCheck = (CHECKERS as readonly Role[]).includes(me.role) && !linked;
+  const actions = canCheck ? actionsFor(data) : [];
 
   return (
     <>
@@ -118,6 +121,7 @@ export default function LawyerDetailPage() {
         </span>
       </PageHeader>
 
+      {linked ? <LinkedNotice /> : null}
       <div className="grid gap-6">
         {data.rejectionReason ? (
           <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
@@ -156,7 +160,9 @@ export default function LawyerDetailPage() {
                       ? [
                           [
                             "Immigration work",
-                            data.immigrationAuthorised ? "Authorised by our team" : "Not authorised",
+                            data.immigrationAuthorised
+                              ? "Authorised by our team"
+                              : "Not authorised",
                           ] as [string, string],
                         ]
                       : []),
@@ -201,7 +207,7 @@ export default function LawyerDetailPage() {
                 Looked up {formatDate(data.sraLookup.checkedAt)}.
               </p>
             ) : null}
-            {data.regulator === "cilex" && me.role === "platform_admin" ? (
+            {data.regulator === "cilex" && canCheck ? (
               <Button
                 size="touch"
                 variant="outline"

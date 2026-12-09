@@ -12,9 +12,22 @@ import { ACCESS_COOKIE, TokenService } from "../auth/token.service.js";
 import { ImpersonationService, VIEW_COOKIE } from "../admin/impersonation.service.js";
 import { APP_CONFIG, type AppConfig } from "../config.js";
 import { PrismaService } from "../prisma/prisma.module.js";
-import { type AuthRequest, type AuthUser, IS_PUBLIC, ROLES } from "./decorators.js";
+import { LegalService } from "../legal/legal.service.js";
+import {
+  type AuthRequest,
+  type AuthUser,
+  DECLARATION_FREE,
+  IS_PUBLIC,
+  ROLES,
+} from "./decorators.js";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+const STAFF_ROLE = {
+  admin: "platform_admin",
+  support: "support",
+  verifier: "platform_verifier",
+} as const satisfies Record<string, Role>;
 
 /** The parts of the API a read-only view of a firm's portal covers. */
 const viewsPortal = (request: AuthRequest): boolean =>
@@ -37,6 +50,7 @@ export class AuthGuard implements CanActivate {
     @Inject(PrismaService) private readonly db: PrismaService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(ImpersonationService) private readonly views: ImpersonationService,
+    @Inject(LegalService) private readonly legal: LegalService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -61,6 +75,7 @@ export class AuthGuard implements CanActivate {
         id: true,
         status: true,
         platformRole: true,
+        linkedFirmId: true,
         member: {
           select: { id: true, firmId: true, role: true, removedAt: true, lawyer: true },
         },
@@ -87,6 +102,7 @@ export class AuthGuard implements CanActivate {
       memberId: member?.id ?? null,
       lawyerId: member?.lawyer?.id ?? null,
       sessionId: token.sessionId,
+      linkedFirmId: user.platformRole ? user.linkedFirmId : null,
     };
     const viewToken = cookies?.[VIEW_COOKIE];
     if (user.platformRole && viewToken && viewsPortal(request)) {
@@ -107,6 +123,14 @@ export class AuthGuard implements CanActivate {
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES, targets);
     if (!roles || !roles.includes(authUser.role)) {
       throw new ForbiddenException("You do not have access to this");
+    }
+    // A-25: a verifier reads and accepts the declaration before anything else.
+    if (
+      authUser.role === "platform_verifier" &&
+      !this.reflector.getAllAndOverride<boolean>(DECLARATION_FREE, targets) &&
+      (await this.legal.declarationNeeded(authUser.id))
+    ) {
+      throw new ForbiddenException("Read and accept the verifier declaration first.");
     }
     return true;
   }
@@ -134,10 +158,10 @@ export class AuthGuard implements CanActivate {
 
 /** A person is platform staff or a firm member, never both. A removed member has no role. */
 export function roleOf(user: {
-  platformRole: "admin" | "support" | null;
+  platformRole: "admin" | "support" | "verifier" | null;
   member: { role: "owner" | "admin" | "lawyer"; removedAt: Date | null } | null;
 }): Role | null {
-  if (user.platformRole) return user.platformRole === "admin" ? "platform_admin" : "support";
+  if (user.platformRole) return STAFF_ROLE[user.platformRole];
   if (!user.member || user.member.removedAt) return null;
   return user.member.role === "admin" ? "firm_admin" : user.member.role;
 }

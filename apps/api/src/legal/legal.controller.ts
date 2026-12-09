@@ -10,7 +10,14 @@ import {
   PLATFORM_ROLES,
 } from "@gal/shared";
 import type { Request } from "express";
-import { type AuthUser, CurrentUser, type FirmUser, Public, Roles } from "../common/decorators.js";
+import {
+  type AuthUser,
+  CurrentUser,
+  DeclarationFree,
+  type FirmUser,
+  Public,
+  Roles,
+} from "../common/decorators.js";
 import { LegalService } from "./legal.service.js";
 
 @Controller()
@@ -34,6 +41,25 @@ export class LegalController {
   @Post("portal/legal/accept")
   accept(@CurrentUser() user: FirmUser, @Req() request: Request): Promise<void> {
     return this.legal.accept(user, request.ip ?? "unknown");
+  }
+
+  /** A-25: the verifier declaration, read and accepted before anything else. */
+  @Roles("platform_verifier")
+  @DeclarationFree()
+  @Get("admin/declaration")
+  async declaration(
+    @CurrentUser() user: AuthUser,
+  ): Promise<LegalDocumentDto & { accepted: boolean }> {
+    const document = await this.legal.document("verifier_declaration");
+    return { ...document, accepted: !(await this.legal.declarationNeeded(user.id)) };
+  }
+
+  @Roles("platform_verifier")
+  @DeclarationFree()
+  @HttpCode(204)
+  @Post("admin/declaration/accept")
+  acceptDeclaration(@CurrentUser() user: AuthUser, @Req() request: Request): Promise<void> {
+    return this.legal.acceptDeclaration(user, request.ip ?? "unknown");
   }
 
   @Roles(...PLATFORM_ROLES)

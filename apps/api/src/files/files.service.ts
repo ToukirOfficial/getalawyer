@@ -88,7 +88,7 @@ export class FilesService {
   }
 
   /**
-   * Platform staff see every file. A firm's owner and admin see their firm's files.
+   * Platform admin and support see every file; a verifier only documents and pictures. A firm's owner and admin see their firm's files.
    * A lawyer sees files they uploaded and their own documents.
    */
   async open(user: AuthUser, id: string): Promise<StreamableFile> {
@@ -98,7 +98,10 @@ export class FilesService {
     });
     const missing = new NotFoundException("File not found");
     if (!file) throw missing;
-    if (user.role !== "platform_admin" && user.role !== "support") {
+    if (user.role === "platform_verifier") {
+      // PRD 5.13: verification documents and profile pictures only, never invoices or client files.
+      if (file.documents.length === 0 && !file.isPublic) throw missing;
+    } else if (user.role !== "platform_admin" && user.role !== "support") {
       if (file.firmId !== user.firmId) throw missing;
       // Invoices are the owner's business only.
       if (file.invoice && user.role !== "owner") throw missing;

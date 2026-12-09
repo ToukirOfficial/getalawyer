@@ -14,6 +14,7 @@ import type { AuthUser } from "../common/decorators.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.module.js";
 import { addWorkingDays } from "../rules/cancellation.js";
+import { assertNotLinked } from "../common/conflicts.js";
 
 const PAGE_SIZE = 50;
 const include = {
@@ -122,6 +123,7 @@ export class DisputesService {
       select: { id: true, firmId: true },
     });
     if (!booking) throw new NotFoundException("Booking not found");
+    assertNotLinked(admin, booking.firmId);
     const open = await this.db.dispute.count({
       where: { bookingId: booking.id, status: { not: "resolved" } },
     });
@@ -163,6 +165,7 @@ export class DisputesService {
   async update(admin: AuthUser, id: string, input: DisputeUpdateInput): Promise<DisputeDetailDto> {
     const dispute = await this.db.dispute.findUnique({ where: { id } });
     if (!dispute) throw new NotFoundException("Dispute not found");
+    assertNotLinked(admin, dispute.firmId);
     const resolved = input.status === "resolved";
     await this.db.$transaction(async (tx) => {
       await tx.dispute.update({
@@ -204,6 +207,7 @@ export class DisputesService {
   async addNote(admin: AuthUser, id: string, body: string): Promise<DisputeDetailDto> {
     const dispute = await this.db.dispute.findUnique({ where: { id } });
     if (!dispute) throw new NotFoundException("Dispute not found");
+    assertNotLinked(admin, dispute.firmId);
     await this.db.$transaction([
       this.db.disputeNote.create({ data: { disputeId: id, authorId: admin.id, body } }),
       this.db.dispute.update({

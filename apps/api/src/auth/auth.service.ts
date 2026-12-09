@@ -185,6 +185,8 @@ export class AuthService {
         id: true,
         name: true,
         email: true,
+        platformRole: true,
+        linkedFirm: { select: { id: true, name: true } },
         member: {
           select: {
             firm: {
@@ -228,6 +230,14 @@ export class AuthService {
             endsAt: user.viewer.endsAt.toISOString(),
           }
         : null,
+      staff:
+        row.platformRole && !user.viewer
+          ? {
+              linkedFirm: row.linkedFirm,
+              declarationNeeded:
+                row.platformRole === "verifier" && (await this.legal.declarationNeeded(row.id)),
+            }
+          : null,
     };
   }
 }

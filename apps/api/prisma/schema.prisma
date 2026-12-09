@@ -15,6 +15,8 @@ datasource db {
 enum PlatformRole {
   admin
   support
+  /// Checks firms and lawyers against the registers; sees verification data only (PRD 5.13).
+  verifier
 }
 
 enum FirmRole {
@@ -182,8 +184,12 @@ model User {
   phone        String?
   status       UserStatus    @default(active)
   platformRole PlatformRole?
+  /// Staff only: the firm they own or work for. They can never act on it (PRD 5.13).
+  linkedFirmId String?       @db.Uuid
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
+
+  linkedFirm Firm? @relation("StaffLinkedFirm", fields: [linkedFirmId], references: [id], onDelete: SetNull)
 
   sessions          Session[]
   pushSubscriptions PushSubscription[]
@@ -191,6 +197,8 @@ model User {
   member            FirmMember?
   disputeNotes      DisputeNote[]
   notificationPrefs NotificationPref[]
+
+  @@index([linkedFirmId])
 }
 
 /// One row per refresh token. A family is one login; reusing an old token revokes the family.
@@ -292,6 +300,8 @@ model Firm {
   invoices      Invoice[]
   invoiceLines  InvoiceLine[]
   feeAppeals    FeeAppeal[]
+
+  linkedStaff User[] @relation("StaffLinkedFirm")
 
   @@unique([regulator, regulatorNumber])
   @@index([status])

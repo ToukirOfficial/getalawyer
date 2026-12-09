@@ -14,6 +14,8 @@ import { AdminController } from "./admin/admin.controller.js";
 import { DisputesService } from "./admin/disputes.service.js";
 import { AreasController } from "./admin/areas.controller.js";
 import { DataRequestsController } from "./admin/data-requests.controller.js";
+import { StaffController } from "./admin/staff.controller.js";
+import { StaffService } from "./admin/staff.service.js";
 import { DataRequestsService } from "./admin/data-requests.service.js";
 import { ImpersonationController } from "./admin/impersonation.controller.js";
 import { ImpersonationService } from "./admin/impersonation.service.js";
@@ -128,6 +130,7 @@ export class AppModule {
         AreasController,
         ImpersonationController,
         DataRequestsController,
+        StaffController,
         NotificationsController,
         CalendarController,
         SettingsController,
@@ -177,6 +180,7 @@ export class AppModule {
         ComplianceService,
         ImpersonationService,
         DataRequestsService,
+        StaffService,
         CalendarService,
         // Order matters: rate limit, then login and role.
         { provide: APP_FILTER, useClass: UploadErrorsFilter },

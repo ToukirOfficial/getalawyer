@@ -20,6 +20,7 @@ import { PrismaService } from "../prisma/prisma.module.js";
 import { canAppeal } from "../rules/billing.js";
 import { StripeService } from "../stripe/stripe.service.js";
 import { InvoicesService } from "./invoices.service.js";
+import { assertNotLinked } from "../common/conflicts.js";
 
 const PAGE_SIZE = 20;
 
@@ -193,6 +194,7 @@ export class AppealsService {
       include: { booking: { include: { payment: true } } },
     });
     if (!appeal) throw new NotFoundException("Appeal not found");
+    assertNotLinked(admin, appeal.firmId);
     const { booking } = appeal;
     const payment = booking.payment;
     const feeBackPence =

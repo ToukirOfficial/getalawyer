@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import type { VerificationQueueDto } from "@gal/shared";
+import { CHECKERS, type Role, type VerificationQueueDto } from "@gal/shared";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { type AdminAction, ActionDialog } from "@/components/action-dialog";
-import { FirmRowLink, LawyerRowLink } from "@/components/admin-rows";
+import { FirmRowLink, LawyerRowLink, NeedsAnother } from "@/components/admin-rows";
 import { PageHeader, useMe } from "@/components/app-shell";
 import { DocumentRow } from "@/components/documents";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/states";
@@ -35,7 +35,8 @@ export default function VerificationPage() {
   const me = useMe();
   const queue = useApi<VerificationQueueDto>("/admin/verification");
   const [action, setAction] = useState<AdminAction>();
-  const canDecide = me.role === "platform_admin";
+  const canDecide = (CHECKERS as readonly Role[]).includes(me.role);
+  const linkedId = me.staff?.linkedFirm?.id;
   const data = queue.data;
 
   return (
@@ -66,11 +67,13 @@ export default function VerificationPage() {
           <Group title="New documents" count={data.documents.length}>
             {data.documents.map((document) => (
               <DocumentRow key={document.id} document={document}>
-                {canDecide ? (
+                {document.firm.id === linkedId ? (
+                  <NeedsAnother />
+                ) : canDecide ? (
                   <>
                     <Button
                       variant="outline"
-                      className="h-10"
+                      className="h-11"
                       onClick={() =>
                         setAction({
                           title: "Reject this document?",
@@ -90,7 +93,7 @@ export default function VerificationPage() {
                       Reject
                     </Button>
                     <Button
-                      className="h-10"
+                      className="h-11"
                       onClick={() =>
                         setAction({
                           title: "Accept this document?",

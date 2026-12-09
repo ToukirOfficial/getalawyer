@@ -12,6 +12,8 @@ export interface AuthUser {
   /** The member's lawyer profile, if they have one. */
   lawyerId: string | null;
   sessionId: string;
+  /** Platform staff only: the firm they own or work for; they never act on it (PRD 5.13). */
+  linkedFirmId?: string | null;
   /** Set while platform staff look at a firm's portal as its owner, read-only (A-18). */
   viewer?: { staffId: string; endsAt: Date };
 }
@@ -27,6 +29,10 @@ export const Public = () => SetMetadata(IS_PUBLIC, true);
 
 /** Who may call this endpoint. An endpoint with no @Roles is refused (deny by default). */
 export const Roles = (...roles: Role[]) => SetMetadata(ROLES, roles);
+
+export const DECLARATION_FREE = "gal:declaration-free";
+/** Open to a verifier who has not yet accepted the declaration (A-25). */
+export const DeclarationFree = () => SetMetadata(DECLARATION_FREE, true);
 
 export type AuthRequest = Request & { user?: AuthUser };
 

@@ -17,6 +17,7 @@ import type {
   VerificationQueueDto,
 } from "@gal/shared";
 import { AuditService } from "../common/audit.service.js";
+import { assertNotLinked } from "../common/conflicts.js";
 import type { AuthUser } from "../common/decorators.js";
 import { documentInclude, toDocumentDto } from "../documents/documents.service.js";
 import { OnboardingService, startOfToday } from "../firms/onboarding.service.js";
@@ -165,7 +166,24 @@ export class VerificationService {
     return { items: rows.map(toFirmRow), total, page: q.page, pageSize: PAGE_SIZE };
   }
 
-  async firm(id: string): Promise<AdminFirmDto> {
+  /** PRD 5.13: every firm or lawyer page a verifier opens goes in the audit log. */
+  private async logView(
+    viewer: AuthUser | undefined,
+    entity: "Firm" | "LawyerProfile",
+    entityId: string,
+    firmId: string,
+  ): Promise<void> {
+    if (viewer?.role !== "platform_verifier") return;
+    await this.audit.log({
+      actor: viewer,
+      action: entity === "Firm" ? "verifier.viewed_firm" : "verifier.viewed_lawyer",
+      entity,
+      entityId,
+      firmId,
+    });
+  }
+
+  async firm(id: string, viewer?: AuthUser): Promise<AdminFirmDto> {
     const firm = await this.db.firm.findUnique({
       where: { id },
       include: {
@@ -185,6 +203,7 @@ export class VerificationService {
       },
     });
     if (!firm) throw new NotFoundException("Firm not found");
+    await this.logView(viewer, "Firm", firm.id, firm.id);
     const sra = firm.sraData as { offices?: SraOffice[] } | null;
     return {
       id: firm.id,
@@ -254,6 +273,7 @@ export class VerificationService {
   ): Promise<void> {
     const firm = await this.db.firm.findUnique({ where: { id } });
     if (!firm) throw new NotFoundException("Firm not found");
+    assertNotLinked(actor, firm.id);
     if (!from.includes(firm.status)) {
       throw new ConflictException(`This cannot be done while the firm is "${firm.status}"`);
     }
@@ -291,7 +311,7 @@ export class VerificationService {
       },
       check: async (tx) => {
         const firm = await tx.firm.findUniqueOrThrow({ where: { id } });
-        if (!firm.sraAuthorised) {
+        if (firm.regulator === "sra" && firm.accountType === "firm" && !firm.sraAuthorised) {
           throw new UnprocessableEntityException(
             "The SRA register does not show this firm as authorised",
           );
@@ -385,7 +405,7 @@ export class VerificationService {
     return { items: rows.map(toLawyerRow), total, page: q.page, pageSize: PAGE_SIZE };
   }
 
-  async lawyer(id: string): Promise<AdminLawyerDto> {
+  async lawyer(id: string, viewer?: AuthUser): Promise<AdminLawyerDto> {
     const lawyer = await this.db.lawyerProfile.findUnique({
       where: { id },
       include: {
@@ -395,6 +415,7 @@ export class VerificationService {
       },
     });
     if (!lawyer) throw new NotFoundException("Lawyer not found");
+    await this.logView(viewer, "LawyerProfile", lawyer.id, lawyer.firmId);
     return {
       ...toLawyerRow(lawyer),
       languages: lawyer.languages,
@@ -427,6 +448,7 @@ export class VerificationService {
       include: lawyerRowInclude,
     });
     if (!lawyer) throw new NotFoundException("Lawyer not found");
+    assertNotLinked(actor, lawyer.firmId);
     if (!from.includes(lawyer.status)) {
       throw new ConflictException(`This cannot be done while the lawyer is "${lawyer.status}"`);
     }
@@ -464,6 +486,7 @@ export class VerificationService {
       select: { regulator: true, firmId: true, immigrationAuthorised: true },
     });
     if (!lawyer) throw new NotFoundException("Lawyer not found");
+    assertNotLinked(actor, lawyer.firmId);
     if (lawyer.regulator !== "cilex") {
       throw new UnprocessableEntityException(
         "Only CILEx lawyers need this tick. SRA and BSB lawyers can do immigration work already.",

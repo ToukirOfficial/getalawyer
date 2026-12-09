@@ -330,6 +330,18 @@ export const adminLawyerQuerySchema = pageQuerySchema.extend({
 });
 export type AdminLawyerQuery = z.infer<typeof adminLawyerQuerySchema>;
 
+/** A-23: platform staff and their linked firm (PRD 5.13). */
+export const STAFF_KINDS = ["admin", "support", "verifier"] as const;
+export const staffCreateSchema = z.object({
+  name: text(100),
+  email: emailSchema,
+  kind: z.enum(STAFF_KINDS),
+  linkedFirmId: z.uuid().nullish().transform((value) => value ?? null),
+});
+export type StaffCreateInput = z.infer<typeof staffCreateSchema>;
+export const staffUpdateSchema = staffCreateSchema.pick({ kind: true, linkedFirmId: true });
+export type StaffUpdateInput = z.infer<typeof staffUpdateSchema>;
+
 /** CILEx lawyers: our team's tick that they are authorised for immigration work (PRD 5.10). */
 export const immigrationAuthSchema = z.object({ authorised: z.boolean() });
 export type ImmigrationAuthInput = z.infer<typeof immigrationAuthSchema>;

@@ -18,6 +18,7 @@ import { NotificationsService } from "../notifications/notifications.service.js"
 import { PrismaService } from "../prisma/prisma.module.js";
 import { LIVE_STATUSES } from "../rules/booking-status.js";
 import { feeShareOfRefund, feeStatusFor } from "../rules/cancellation.js";
+import { assertNotLinked } from "../common/conflicts.js";
 
 const PAGE_SIZE = 50;
 const firmName = { firm: { select: { id: true, name: true } } } satisfies Prisma.BookingInclude;
@@ -98,6 +99,7 @@ export class AdminBookingsService {
   async refund(admin: AuthUser, id: string, input: RefundInput): Promise<AdminBookingDetailDto> {
     const booking = await this.db.booking.findUnique({ where: { id }, include: { payment: true } });
     if (!booking) throw new NotFoundException("Booking not found");
+    assertNotLinked(admin, booking.firmId);
     const { payment } = booking;
     if (!payment) throw new ConflictException("Nothing was paid on this booking.");
     if ((LIVE_STATUSES as readonly BookingStatus[]).includes(booking.status)) {

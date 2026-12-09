@@ -66,6 +66,8 @@ export interface MeDto {
   lawyer: { id: string; status: LawyerStatus } | null;
   /** Set while platform staff look at this firm's portal, read-only (A-18). */
   viewing: { staffName: string; endsAt: string } | null;
+  /** Platform staff only: their linked firm (PRD 5.13) and whether the declaration waits. */
+  staff: { linkedFirm: { id: string; name: string } | null; declarationNeeded: boolean } | null;
 }
 
 export interface LoginResponse {
@@ -320,6 +322,17 @@ export interface AdminFirmDto {
   members: { id: string; name: string; email: string; role: Role; removed: boolean }[];
   lawyers: AdminLawyerRowDto[];
   documents: DocumentDto[];
+}
+
+/** A-23: one member of platform staff. */
+export interface StaffDto {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  linkedFirm: { id: string; name: string } | null;
+  isYou: boolean;
+  createdAt: string;
 }
 
 export interface VerificationQueueDto {

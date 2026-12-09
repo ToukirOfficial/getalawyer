@@ -308,6 +308,18 @@ const FIRMS: {
   },
 ];
 
+/** A-25: what a verifier promises before their first check. Placeholder until reviewed. */
+const DECLARATION_BODY = [
+  "Verifier declaration — placeholder text for development.",
+  "",
+  "1. I will check each firm and lawyer against the official register, honestly and in full.",
+  "2. I will not check, approve or act on my linked firm, and I will tell an admin if any other conflict arises.",
+  "3. I will use what I see only for verification and keep it confidential.",
+  "4. I know every firm and lawyer page I open is recorded.",
+].join("\n");
+const FIRM_TERMS_VERIFIER_LINE =
+  "4. Some checks are done by independent verifiers who may also be practising lawyers. A verifier never checks their own firm, and every page they open is recorded.";
+
 const LEGAL_BODY = (title: string) =>
   [
     `${title} — placeholder text for development.`,
@@ -351,7 +363,12 @@ async function main(): Promise<void> {
       key,
       version: 1,
       title: LEGAL_LABELS[key],
-      body: LEGAL_BODY(LEGAL_LABELS[key]),
+      body:
+        key === "verifier_declaration"
+          ? DECLARATION_BODY
+          : key === "firm_terms"
+            ? `${LEGAL_BODY(LEGAL_LABELS[key])}\n${FIRM_TERMS_VERIFIER_LINE}`
+            : LEGAL_BODY(LEGAL_LABELS[key]),
     })),
   });
 
@@ -518,7 +535,11 @@ async function main(): Promise<void> {
       });
       for (const area of lawyer.areas) {
         // PRD 5.10: a CILEx lawyer without immigration authorisation cannot deliver it.
-        if (area === "Immigration" && lawyerRegulator === "cilex" && !lawyer.immigrationAuthorised) {
+        if (
+          area === "Immigration" &&
+          lawyerRegulator === "cilex" &&
+          !lawyer.immigrationAuthorised
+        ) {
           continue;
         }
         lawyerIdsByArea.set(area, [...(lawyerIdsByArea.get(area) ?? []), profile.id]);
@@ -569,6 +590,28 @@ async function main(): Promise<void> {
       ],
     });
   }
+  // A-23/A-25: a verifier who has accepted the declaration, linked to Moorside (a conflict).
+  const moorside = await db.firm.findFirstOrThrow({
+    where: { members: { some: { user: { email: "owner@moorside.example" } } } },
+    select: { id: true },
+  });
+  const verifier = await db.user.create({
+    data: {
+      email: "verifier@getalawyer.example",
+      name: "Vera Verifier",
+      passwordHash,
+      platformRole: "verifier",
+      linkedFirmId: moorside.id,
+    },
+  });
+  await db.consent.create({
+    data: {
+      documentKey: "verifier_declaration",
+      version: "1",
+      userId: verifier.id,
+      ip: "127.0.0.1",
+    },
+  });
   const links = await seedBookings(db, config.jwtSecret);
   await seedBilling(db, config);
   // The lawyers are new rows: whoever was online in the old data is forgotten.

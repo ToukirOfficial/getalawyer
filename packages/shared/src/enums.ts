@@ -1,9 +1,27 @@
 /** The role a signed-in person acts with. Firm roles come from FirmMember, platform roles from User. */
-export const ROLES = ["owner", "firm_admin", "lawyer", "platform_admin", "support"] as const;
+export const ROLES = [
+  "owner",
+  "firm_admin",
+  "lawyer",
+  "platform_admin",
+  "support",
+  "platform_verifier",
+] as const;
 export type Role = (typeof ROLES)[number];
 
 export const FIRM_ROLES = ["owner", "firm_admin", "lawyer"] as const satisfies readonly Role[];
+/** Staff who see the whole admin panel. A verifier is left out on purpose (PRD 5.13). */
 export const PLATFORM_ROLES = ["platform_admin", "support"] as const satisfies readonly Role[];
+/** Everyone who logs in to the admin panel. */
+export const STAFF_ROLES = [
+  "platform_admin",
+  "support",
+  "platform_verifier",
+] as const satisfies readonly Role[];
+/** Staff who see verification data: firm and lawyer profiles, register numbers, documents. */
+export const CHECK_READERS = STAFF_ROLES;
+/** Staff who tick checks, approve, reject, re-check and suspend (PRD 5.10). */
+export const CHECKERS = ["platform_admin", "platform_verifier"] as const satisfies readonly Role[];
 /** Owner and front desk: they manage the firm. */
 export const FIRM_MANAGERS = ["owner", "firm_admin"] as const satisfies readonly Role[];
 
@@ -13,6 +31,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   lawyer: "Lawyer",
   platform_admin: "Platform admin",
   support: "Platform support",
+  platform_verifier: "Verifier",
 };
 
 export const FIRM_STATUSES = ["draft", "pending", "approved", "rejected", "suspended"] as const;
@@ -97,6 +116,8 @@ export const LEGAL_KEYS = [
   "fees",
   "dpa",
   "firm_terms",
+  /** Platform verifiers: confidentiality and conflict declaration (A-25). */
+  "verifier_declaration",
 ] as const;
 export type LegalKey = (typeof LEGAL_KEYS)[number];
 export const LEGAL_LABELS: Record<LegalKey, string> = {
@@ -107,6 +128,7 @@ export const LEGAL_LABELS: Record<LegalKey, string> = {
   fees: "How fees work",
   dpa: "Data Processing Agreement",
   firm_terms: "Firm terms",
+  verifier_declaration: "Verifier declaration",
 };
 /** What a firm's owner must have accepted, in its newest version. */
 export const FIRM_LEGAL_KEYS = ["firm_terms", "dpa"] as const satisfies readonly LegalKey[];

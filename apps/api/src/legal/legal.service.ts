@@ -87,6 +87,28 @@ export class LegalService {
     return (await this.firmLegal(firmId)).some((document) => document.needsAcceptance);
   }
 
+  /** A-25: a verifier must accept the newest declaration before using the admin panel. */
+  async declarationNeeded(userId: string): Promise<boolean> {
+    const version = await this.currentVersion("verifier_declaration");
+    if (version === "0") return true;
+    const consent = await this.db.consent.findFirst({
+      where: { userId, documentKey: "verifier_declaration", version },
+      select: { id: true },
+    });
+    return consent === null;
+  }
+
+  async acceptDeclaration(user: AuthUser, ip: string): Promise<void> {
+    const version = await this.currentVersion("verifier_declaration");
+    if (version === "0") {
+      throw new NotFoundException("The declaration has not been published yet");
+    }
+    if (!(await this.declarationNeeded(user.id))) return;
+    await this.db.consent.create({
+      data: { documentKey: "verifier_declaration", version, userId: user.id, ip },
+    });
+  }
+
   /** The owner accepts the newest firm terms and DPA for the firm. */
   async accept(user: FirmUser, ip: string): Promise<void> {
     if (user.role !== "owner") {

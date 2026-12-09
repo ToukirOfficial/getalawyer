@@ -123,11 +123,14 @@ export function AppShell({
   area,
   title,
   nav,
+  redirect,
   children,
 }: {
   area: "portal" | "admin";
   title: string;
   nav: NavItem[];
+  /** Where to send this person instead of the current page, or null to stay. */
+  redirect?: (me: MeDto, pathname: string) => string | null;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -144,7 +147,11 @@ export function AppShell({
   useEffect(() => {
     if (error?.status === 401) router.replace(loginPath);
     else if (me && me.area !== area) router.replace(`/${me.area}`);
-  }, [error, me, area, loginPath, router]);
+    else if (me) {
+      const elsewhere = redirect?.(me, pathname);
+      if (elsewhere) router.replace(elsewhere);
+    }
+  }, [error, me, area, loginPath, router, redirect, pathname]);
 
   if (error && error.status !== 401) {
     return (
@@ -153,7 +160,7 @@ export function AppShell({
       </div>
     );
   }
-  if (!me || me.area !== area) {
+  if (!me || me.area !== area || redirect?.(me, pathname)) {
     return (
       <div className="mx-auto max-w-md p-6">
         <LoadingBlock />

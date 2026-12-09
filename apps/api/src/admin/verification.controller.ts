@@ -15,7 +15,8 @@ import {
   type ImmigrationAuthInput,
   immigrationAuthSchema,
   type Page,
-  PLATFORM_ROLES,
+  CHECK_READERS,
+  CHECKERS,
   type ReasonInput,
   reasonSchema,
   type VerificationQueueDto,
@@ -28,13 +29,13 @@ import { VerificationService } from "./verification.service.js";
 export class VerificationController {
   constructor(@Inject(VerificationService) private readonly verification: VerificationService) {}
 
-  @Roles(...PLATFORM_ROLES)
+  @Roles(...CHECK_READERS)
   @Get("verification")
   queue(): Promise<VerificationQueueDto> {
     return this.verification.queue();
   }
 
-  @Roles(...PLATFORM_ROLES)
+  @Roles(...CHECK_READERS)
   @Get("firms")
   firms(
     @Query({ schema: adminFirmQuerySchema }) q: AdminFirmQuery,
@@ -42,13 +43,16 @@ export class VerificationController {
     return this.verification.firms(q);
   }
 
-  @Roles(...PLATFORM_ROLES)
+  @Roles(...CHECK_READERS)
   @Get("firms/:id")
-  firm(@Param({ schema: idParamSchema }) p: IdParam): Promise<AdminFirmDto> {
-    return this.verification.firm(p.id);
+  firm(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) p: IdParam,
+  ): Promise<AdminFirmDto> {
+    return this.verification.firm(p.id, user);
   }
 
-  @Roles("platform_admin")
+  @Roles(...CHECKERS)
   @HttpCode(204)
   @Post("firms/:id/approve")
   approveFirm(
@@ -59,7 +63,7 @@ export class VerificationController {
     return this.verification.approveFirm(user, p.id);
   }
 
-  @Roles("platform_admin")
+  @Roles(...CHECKERS)
   @HttpCode(204)
   @Post("firms/:id/reject")
   rejectFirm(
@@ -70,7 +74,7 @@ export class VerificationController {
     return this.verification.rejectFirm(user, p.id, body.reason);
   }
 
-  @Roles("platform_admin")
+  @Roles(...CHECKERS)
   @HttpCode(204)
   @Post("firms/:id/suspend")
   suspendFirm(
@@ -81,7 +85,7 @@ export class VerificationController {
     return this.verification.suspendFirm(user, p.id, body.reason);
   }
 
-  @Roles("platform_admin")
+  @Roles(...CHECKERS)
   @HttpCode(204)
   @Post("firms/:id/unsuspend")
   unsuspendFirm(
@@ -91,7 +95,7 @@ export class VerificationController {
     return this.verification.unsuspendFirm(user, p.id);
   }
 
-  @Roles(...PLATFORM_ROLES)
+  @Roles(...CHECK_READERS)
   @Get("lawyers")
   lawyers(
     @Query({ schema: adminLawyerQuerySchema }) q: AdminLawyerQuery,
@@ -99,13 +103,16 @@ export class VerificationController {
     return this.verification.lawyers(q);
   }
 
-  @Roles(...PLATFORM_ROLES)
+  @Roles(...CHECK_READERS)
   @Get("lawyers/:id")
-  lawyer(@Param({ schema: idParamSchema }) p: IdParam): Promise<AdminLawyerDto> {
-    return this.verification.lawyer(p.id);
+  lawyer(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) p: IdParam,
+  ): Promise<AdminLawyerDto> {
+    return this.verification.lawyer(p.id, user);
   }
 
-  @Roles("platform_admin")
+  @Roles(...CHECKERS)
   @HttpCode(204)
   @Post("lawyers/:id/approve")
   approveLawyer(
@@ -115,7 +122,7 @@ export class VerificationController {
     return this.verification.approveLawyer(user, p.id);
   }
 
-  @Roles("platform_admin")
+  @Roles(...CHECKERS)
   @HttpCode(204)
   @Post("lawyers/:id/reject")
   rejectLawyer(
@@ -126,7 +133,7 @@ export class VerificationController {
     return this.verification.rejectLawyer(user, p.id, body.reason);
   }
 
-  @Roles("platform_admin")
+  @Roles(...CHECKERS)
   @HttpCode(204)
   @Post("lawyers/:id/suspend")
   suspendLawyer(
@@ -137,7 +144,7 @@ export class VerificationController {
     return this.verification.suspendLawyer(user, p.id, body.reason);
   }
 
-  @Roles("platform_admin")
+  @Roles(...CHECKERS)
   @HttpCode(204)
   @Post("lawyers/:id/unsuspend")
   unsuspendLawyer(
@@ -147,7 +154,7 @@ export class VerificationController {
     return this.verification.unsuspendLawyer(user, p.id);
   }
 
-  @Roles("platform_admin")
+  @Roles(...CHECKERS)
   @HttpCode(204)
   @Post("lawyers/:id/immigration")
   setImmigration(
