@@ -156,7 +156,8 @@ function Wizard({
                   type="button"
                   onClick={() => setScreen(index)}
                   aria-current={index === screen ? "step" : undefined}
-                  className="group grid w-full gap-2 rounded-lg text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  aria-label={`${item.title}${finished ? ", done" : ""}`}
+                  className="group grid min-h-11 w-full content-center gap-2 rounded-lg text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 >
                   <span
                     className={cn(
