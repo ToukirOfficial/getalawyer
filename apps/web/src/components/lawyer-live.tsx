@@ -166,7 +166,8 @@ function Incoming({ request, onDone }: { request: IncomingRequestDto; onDone: ()
  */
 export function LawyerLive() {
   const me = useMe();
-  const isLawyer = Boolean(me.lawyer);
+  // Staff looking at a firm read-only never go online or take calls for its lawyer.
+  const isLawyer = Boolean(me.lawyer) && !me.viewing;
   const [request, setRequest] = useState<IncomingRequestDto | null>(null);
 
   const check = useCallback(async () => {

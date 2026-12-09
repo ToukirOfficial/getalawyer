@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useParams } from "next/navigation";
-import { ExternalLink } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { ExternalLink, Eye } from "lucide-react";
 import { type AdminFirmDto, ONBOARDING_STEPS, ROLE_LABELS } from "@gal/shared";
-import { api } from "@/lib/api";
+import { api, asApiError } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { type AdminAction, ActionDialog, Facts } from "@/components/action-dialog";
@@ -97,9 +97,11 @@ function actionsFor(
 
 export default function FirmDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const me = useMe();
   const firm = useApi<AdminFirmDto>(`/admin/firms/${id}`);
   const [action, setAction] = useState<AdminAction>();
+  const [viewError, setViewError] = useState<string>();
   const data = firm.data;
 
   if (firm.error) return <ErrorState error={firm.error} onRetry={firm.reload} />;
@@ -112,6 +114,22 @@ export default function FirmDetailPage() {
         title={data.name}
         action={
           <div className="flex flex-wrap gap-2">
+            <Button
+              size="touch"
+              variant="outline"
+              onClick={async () => {
+                setViewError(undefined);
+                try {
+                  await api(`/admin/impersonate/${data.id}`, { method: "POST" });
+                  router.push("/portal");
+                } catch (e) {
+                  setViewError(asApiError(e).message);
+                }
+              }}
+            >
+              <Eye aria-hidden />
+              View portal
+            </Button>
             {actions.map((item) => (
               <Button
                 key={item.label}
@@ -132,6 +150,11 @@ export default function FirmDetailPage() {
       </PageHeader>
 
       <div className="grid gap-6">
+        {viewError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {viewError}
+          </p>
+        ) : null}
         {data.rejectionReason || data.suspendedReason ? (
           <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
             <span className="font-medium text-destructive">

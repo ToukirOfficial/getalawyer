@@ -11,6 +11,7 @@ import { AuditService } from "../common/audit.service.js";
 import type { AuthUser, FirmUser } from "../common/decorators.js";
 import { DOCUMENT_TYPES, FilesService } from "../files/files.service.js";
 import type { Prisma, StoredFile } from "../generated/prisma/client.js";
+import { ComplianceService } from "../compliance/compliance.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.module.js";
 
@@ -49,6 +50,7 @@ export class DocumentsService {
     @Inject(FilesService) private readonly files: FilesService,
     @Inject(NotificationsService) private readonly notify: NotificationsService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(ComplianceService) private readonly compliance: ComplianceService,
   ) {}
 
   /** Managers see the firm's documents; a lawyer sees only their own certificates. */
@@ -142,6 +144,8 @@ export class DocumentsService {
         tx,
       );
     });
+    // A firm or lawyer suspended for this expired document goes live again (PRD W10).
+    if (reason === null) await this.compliance.liftIfCovered(id);
     if (reason !== null) {
       const whose = row.lawyer ? ` for ${row.lawyer.member.user.name}` : "";
       await this.notify.emailAll(await this.notify.firmManagers(row.firmId), {

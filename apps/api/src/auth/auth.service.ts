@@ -208,6 +208,17 @@ export class AuthService {
         needsLegal: pastSetUp && (await this.legal.needsAcceptance(firm.id)),
       },
       lawyer: isFirm ? (row.member?.lawyer ?? null) : null,
+      viewing: user.viewer
+        ? {
+            staffName: (
+              await this.db.user.findUniqueOrThrow({
+                where: { id: user.viewer.staffId },
+                select: { name: true },
+              })
+            ).name,
+            endsAt: user.viewer.endsAt.toISOString(),
+          }
+        : null,
     };
   }
 }

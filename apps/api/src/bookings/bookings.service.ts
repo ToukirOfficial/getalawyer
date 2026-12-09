@@ -618,16 +618,21 @@ export class BookingsService {
       firmId: booking.firmId,
       text: `Get A Lawyer: your appointment with ${booking.firm.name} is ${kind === "moved" ? "now" : "confirmed for"} ${when} (UK time). Details: ${url}`,
     });
-    // P-21: the lawyer hears about it with the app closed.
-    await this.push.send({
-      userId: lawyer.id,
-      title: kind === "moved" ? "Booking moved" : "New booking",
-      body: `${booking.clientName}, ${booking.serviceName}, ${when}`,
-      url: `/portal/bookings/${booking.id}`,
-      tag: `booking-${booking.id}`,
-    });
+    // P-21: the lawyer hears about it with the app closed, unless they switched it off (P-30).
+    if (await this.notifications.wantPush(lawyer.id, "booking_new"))
+      await this.push.send({
+        userId: lawyer.id,
+        title: kind === "moved" ? "Booking moved" : "New booking",
+        body: `${booking.clientName}, ${booking.serviceName}, ${when}`,
+        url: `/portal/bookings/${booking.id}`,
+        tag: `booking-${booking.id}`,
+      });
     const managers = await this.notifications.firmManagers(booking.firmId);
-    await this.notifications.emailAll([lawyer.email, ...managers], {
+    const firmPeople = await this.notifications.wantEmail(
+      [lawyer.email, ...managers],
+      "booking_new",
+    );
+    await this.notifications.emailAll(firmPeople, {
       firmId: booking.firmId,
       subject: `${kind === "moved" ? "Booking moved" : "New booking"}: ${booking.serviceName}, ${when}`,
       text: [

@@ -12,6 +12,8 @@ export interface AuthUser {
   /** The member's lawyer profile, if they have one. */
   lawyerId: string | null;
   sessionId: string;
+  /** Set while platform staff look at a firm's portal as its owner, read-only (A-18). */
+  viewer?: { staffId: string; endsAt: Date };
 }
 
 /** A firm member: `firmId` and `memberId` are always there. */

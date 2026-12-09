@@ -35,6 +35,10 @@ export interface AppConfig {
   vapidPrivateKey: string | null;
   /** Null = Daily cannot call us (local): the API asks Daily who is in the room instead. */
   dailyWebhookSecret: string | null;
+  /** Calendar sync OAuth apps (P-13). Without a pair, that provider links a made-up calendar
+   * locally and is unavailable in production. */
+  google: { clientId: string; clientSecret: string } | null;
+  microsoft: { clientId: string; clientSecret: string } | null;
   /** Off in tests: places are not looked up, so no test calls another service. */
   postcodeLookup: boolean;
   /** Off only in tests that are not about rate limits. */
@@ -59,6 +63,12 @@ function required(name: string): string {
 
 function optional(name: string): string | null {
   return process.env[name]?.trim() || null;
+}
+
+function oauthApp(prefix: string): { clientId: string; clientSecret: string } | null {
+  const clientId = optional(`${prefix}_CLIENT_ID`);
+  const clientSecret = optional(`${prefix}_CLIENT_SECRET`);
+  return clientId && clientSecret ? { clientId, clientSecret } : null;
 }
 
 export function loadConfig(): AppConfig {
@@ -112,6 +122,8 @@ export function loadConfig(): AppConfig {
     dailyWebhookSecret: optional("DAILY_WEBHOOK_SECRET"),
     vapidPublicKey: optional("VAPID_PUBLIC_KEY"),
     vapidPrivateKey: optional("VAPID_PRIVATE_KEY"),
+    google: oauthApp("GOOGLE"),
+    microsoft: oauthApp("MICROSOFT"),
     postcodeLookup: true,
     rateLimitEnabled: true,
     schedulerEnabled: true,

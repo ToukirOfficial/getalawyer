@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, type LucideIcon, Menu, Scale } from "lucide-react";
+import { Eye, LogOut, type LucideIcon, Menu, Scale } from "lucide-react";
 import { type MeDto, type Role, ROLE_LABELS } from "@gal/shared";
 import { api } from "@/lib/api";
 import { initials } from "@/lib/format";
@@ -82,6 +82,39 @@ function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
   );
 }
 
+/** A-18: staff are looking at this firm's portal. Always on screen, with the way out. */
+function ViewBanner({ me }: { me: MeDto }) {
+  const [ending, setEnding] = useState(false);
+  if (!me.viewing) return null;
+  const end = async () => {
+    setEnding(true);
+    await api("/admin/impersonate", { method: "DELETE" }).catch(() => undefined);
+    window.location.assign(me.firm ? `/admin/firms/${me.firm.id}` : "/admin");
+  };
+  const until = new Date(me.viewing.endsAt).toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/London",
+  });
+  return (
+    <div
+      role="status"
+      className="sticky top-16 z-10 mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm lg:top-3"
+    >
+      <p className="flex items-start gap-2">
+        <Eye className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+        <span>
+          <span className="font-medium">Read-only view of {me.firm?.name ?? "this firm"}.</span> You
+          see what its owner sees. Nothing can be changed. The view ends at {until}.
+        </span>
+      </p>
+      <Button variant="outline" size="touch" className="w-fit" onClick={end} disabled={ending}>
+        {ending ? "Ending…" : "End view"}
+      </Button>
+    </div>
+  );
+}
+
 /**
  * The frame around every portal and admin page: checks the login, then shows the navigation
  * for the person's role. Someone in the wrong app is sent to their own.
@@ -99,7 +132,12 @@ export function AppShell({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { data: me, error, reload } = useApi<MeDto>("/auth/me");
+  // The portal asks for a firm view too, so staff looking at a firm read-only see it (A-18).
+  const {
+    data: me,
+    error,
+    reload,
+  } = useApi<MeDto>(area === "portal" ? "/auth/me?area=portal" : "/auth/me");
   const [menuOpen, setMenuOpen] = useState(false);
   const loginPath = `/${area}/login`;
 
@@ -193,6 +231,7 @@ export function AppShell({
               </div>
             </header>
             <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+              {me.viewing ? <ViewBanner me={me} /> : null}
               {me.firm?.needsLegal && pathname !== "/portal/legal" ? (
                 <p
                   role="status"

@@ -332,7 +332,7 @@ export class VerificationService {
 
   unsuspendFirm(actor: AuthUser, id: string): Promise<void> {
     return this.moveFirm(actor, id, ["suspended"], "approved", {
-      data: { suspendedReason: null },
+      data: { suspendedReason: null, autoSuspension: null },
       subject: (name) => `${name} is live again`,
       lines: ["The suspension on your firm has been lifted.", this.notify.link("/portal")],
     });
@@ -411,7 +411,7 @@ export class VerificationService {
       await opts.check?.(tx);
       await tx.lawyerProfile.update({
         where: { id },
-        data: { status: to, rejectionReason: opts.reason ?? null },
+        data: { status: to, rejectionReason: opts.reason ?? null, autoSuspension: null },
       });
       await this.audit.log(
         {

@@ -47,6 +47,8 @@ export async function createTestApp(overrides: Partial<AppConfig> = {}): Promise
     vapidPublicKey: null,
     vapidPrivateKey: null,
     dailyWebhookSecret: null,
+    google: null,
+    microsoft: null,
     postcodeLookup: false,
     rateLimitEnabled: false,
     schedulerEnabled: false,
@@ -72,6 +74,9 @@ export async function createTestApp(overrides: Partial<AppConfig> = {}): Promise
     db.legalDocument.deleteMany(),
     db.setting.deleteMany(),
     db.webhookEvent.deleteMany(),
+    db.dataRequest.deleteMany(),
+    db.jobRun.deleteMany(),
+    db.impersonation.deleteMany(),
   ]);
   await db.legalDocument.createMany({
     data: LEGAL_KEYS.map((key) => ({

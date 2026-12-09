@@ -11,6 +11,7 @@ import {
   PLATFORM_ROLES,
 } from "@gal/shared";
 import { Roles } from "../common/decorators.js";
+import { addDays, fromLondon, toLondon } from "../rules/london-time.js";
 import { PrismaService } from "../prisma/prisma.module.js";
 
 const PAGE_SIZE = 50;
@@ -45,7 +46,68 @@ export class AdminController {
       this.db.message.count({ where: { createdAt: { gt: new Date(Date.now() - 86_400_000) } } }),
     ]);
     const count = (status: string) => firms.find((row) => row.status === status)?._count ?? 0;
+    const now = new Date();
+    const today = toLondon(now).date;
+    const dayStart = fromLondon(today);
+    const dayEnd = fromLondon(addDays(today, 1));
+    const monthStart = fromLondon(`${today.slice(0, 8)}01`);
+    const notHappening = {
+      notIn: ["cancelled", "declined", "expired"] as ("cancelled" | "declined" | "expired")[],
+    };
+    const [
+      calls,
+      requests,
+      todayAll,
+      todayUpcoming,
+      disputesOpen,
+      disputesOverdue,
+      appealsPending,
+      payments,
+      fees,
+      autoFirms,
+      autoLawyers,
+    ] = await Promise.all([
+      this.db.booking.count({ where: { status: "in_progress" } }),
+      this.db.booking.count({ where: { status: "requested" } }),
+      this.db.booking.count({
+        where: { startsAt: { gte: dayStart, lt: dayEnd }, status: notHappening },
+      }),
+      this.db.booking.count({
+        where: { startsAt: { gte: now, lt: dayEnd }, status: "confirmed" },
+      }),
+      this.db.dispute.count({ where: { status: { not: "resolved" } } }),
+      // PRD: a first answer is due within 24 hours.
+      this.db.dispute.count({
+        where: {
+          status: { not: "resolved" },
+          acknowledgedAt: null,
+          createdAt: { lt: new Date(now.getTime() - 86_400_000) },
+        },
+      }),
+      this.db.feeAppeal.count({ where: { status: "pending" } }),
+      this.db.payment.aggregate({
+        where: { createdAt: { gte: monthStart } },
+        _sum: { amountPence: true, refundedPence: true },
+      }),
+      this.db.booking.aggregate({
+        where: { feeStatus: "earned", endsAt: { gte: monthStart, lt: dayEnd } },
+        _sum: { feePence: true },
+      }),
+      this.db.firm.count({ where: { status: "suspended", autoSuspension: { not: null } } }),
+      this.db.lawyerProfile.count({
+        where: { status: "suspended", autoSuspension: { not: null }, member: { removedAt: null } },
+      }),
+    ]);
     return {
+      live: { calls, requests },
+      today: { bookings: todayAll, upcoming: todayUpcoming },
+      disputes: { open: disputesOpen, overdue: disputesOverdue },
+      appealsPending,
+      month: {
+        paymentsPence: (payments._sum.amountPence ?? 0) - (payments._sum.refundedPence ?? 0),
+        feesPence: fees._sum.feePence ?? 0,
+      },
+      autoSuspended: autoFirms + autoLawyers,
       waiting: { firms: count("pending"), lawyers: waitingLawyers, documents },
       firms: {
         approved: count("approved"),

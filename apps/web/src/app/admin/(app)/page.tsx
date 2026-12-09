@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { AdminDashboardDto, AuditLogDto, Page, VerificationQueueDto } from "@gal/shared";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatPounds } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { PageHeader, useMe } from "@/components/app-shell";
 import { ErrorState, LoadingBlock } from "@/components/states";
@@ -17,17 +17,17 @@ function Stat({
   href,
 }: {
   label: string;
-  value: number;
   note: React.ReactNode;
   href: string;
+  value: number | string;
 }) {
   return (
     <Link
       href={href}
-      className="group grid gap-1.5 p-5 outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted/60"
+      className="group grid content-start gap-1.5 p-4 outline-none sm:p-5 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60"
     >
       <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="font-heading text-3xl font-semibold tracking-tight tabular-nums">
+      <span className="font-heading text-2xl font-semibold tracking-tight break-words tabular-nums sm:text-3xl">
         {value}
       </span>
       <span className="text-sm text-muted-foreground">{note}</span>
@@ -71,7 +71,11 @@ const actionLabel = (action: string): string => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
+const plural = (count: number, word: string, many = `${word}s`): string =>
+  `${count} ${count === 1 ? word : many}`;
+
+const statGrid =
+  "grid grid-cols-2 overflow-hidden rounded-xl border bg-card xl:grid-cols-4 [&>*]:border-border max-xl:[&>*:nth-child(odd)]:border-r max-xl:[&>*:nth-child(n+3)]:border-t xl:[&>*:not(:first-child)]:border-l";
 
 export default function AdminHome() {
   const me = useMe();
@@ -94,7 +98,8 @@ export default function AdminHome() {
   }
   if (!stats.data || !queue.data || !audit.data) return <LoadingBlock rows={6} />;
 
-  const { waiting, firms, lawyers, messagesToday } = stats.data;
+  const { waiting, firms, lawyers, live, today, disputes, appealsPending, month, autoSuspended } =
+    stats.data;
   const waitingTotal = waiting.firms + waiting.lawyers + waiting.documents;
   const waitingRows = [
     ...queue.data.firms.map((firm) => ({
@@ -128,7 +133,71 @@ export default function AdminHome() {
           : `${waitingTotal} ${waitingTotal === 1 ? "thing is" : "things are"} waiting for a check.`}
       </PageHeader>
 
-      <div className="grid divide-y overflow-hidden rounded-xl border bg-card sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4 [&>*:nth-child(n+3)]:sm:border-t xl:[&>*:nth-child(n+3)]:border-t-0">
+      {autoSuspended > 0 ? (
+        <p
+          role="status"
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn/40 bg-warn-soft px-4 py-3 text-sm"
+        >
+          <span>
+            The nightly check has suspended{" "}
+            {plural(autoSuspended, "firm or lawyer", "firms or lawyers")} for an expired document or
+            the SRA register. They come back once a new document is approved.
+          </span>
+          <Link
+            href="/admin/firms?status=suspended"
+            className="font-medium text-primary underline underline-offset-4"
+          >
+            See suspended firms
+          </Link>
+        </p>
+      ) : null}
+
+      <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Today</h2>
+      <div className={statGrid}>
+        <Stat
+          label="Live now"
+          value={live.calls}
+          href="/admin/bookings"
+          note={
+            live.requests > 0
+              ? `${plural(live.calls, "call")}, ${plural(live.requests, "request")} waiting`
+              : live.calls === 1
+                ? "Call in progress"
+                : "Calls in progress"
+          }
+        />
+        <Stat
+          label="Appointments today"
+          value={today.bookings}
+          href="/admin/bookings"
+          note={today.upcoming > 0 ? `${today.upcoming} still to come` : "None still to come"}
+        />
+        <Stat
+          label="Open disputes"
+          value={disputes.open}
+          href="/admin/disputes"
+          note={
+            disputes.overdue > 0 ? (
+              <span className="font-medium text-destructive">
+                {disputes.overdue} waiting over 24 hours for a first answer
+              </span>
+            ) : disputes.open > 0 ? (
+              "All answered within 24 hours"
+            ) : (
+              "Nothing to sort out"
+            )
+          }
+        />
+        <Stat
+          label="Fee appeals"
+          value={appealsPending}
+          href="/admin/appeals"
+          note={appealsPending > 0 ? "Waiting for a decision" : "None waiting"}
+        />
+      </div>
+
+      <h2 className="mt-6 mb-2 text-sm font-semibold text-muted-foreground">Platform</h2>
+      <div className={statGrid}>
         <Stat
           label="Waiting for a check"
           value={waitingTotal}
@@ -136,12 +205,23 @@ export default function AdminHome() {
           note={
             waitingTotal === 0
               ? "The queue is clear"
-              : [
-                  plural(waiting.firms, "firm"),
-                  plural(waiting.lawyers, "lawyer"),
-                  plural(waiting.documents, "document"),
-                ].join(", ")
+              : (
+                  [
+                    [waiting.firms, "firm"],
+                    [waiting.lawyers, "lawyer"],
+                    [waiting.documents, "document"],
+                  ] as const
+                )
+                  .filter(([count]) => count > 0)
+                  .map(([count, word]) => plural(count, word))
+                  .join(", ")
           }
+        />
+        <Stat
+          label="Our fees this month"
+          value={formatPounds(month.feesPence)}
+          href="/admin/invoices"
+          note={`Clients paid ${formatPounds(month.paymentsPence)}`}
         />
         <Stat
           label="Approved firms"
@@ -158,12 +238,6 @@ export default function AdminHome() {
           value={lawyers.approved}
           href="/admin/lawyers"
           note="Across all approved firms"
-        />
-        <Stat
-          label="Emails and texts"
-          value={messagesToday}
-          href="/admin/messages"
-          note="Written in the last 24 hours"
         />
       </div>
 

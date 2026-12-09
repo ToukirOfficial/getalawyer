@@ -20,6 +20,9 @@ import type {
   Settings,
   TalkNowMinutes,
   PresenceStatus,
+  CalendarProvider,
+  DataRequestKind,
+  NotificationKey,
 } from "./enums.js";
 
 /** What every list endpoint returns. */
@@ -46,6 +49,8 @@ export interface MeDto {
     needsLegal: boolean;
   } | null;
   lawyer: { id: string; status: LawyerStatus } | null;
+  /** Set while platform staff look at this firm's portal, read-only (A-18). */
+  viewing: { staffName: string; endsAt: string } | null;
 }
 
 export interface LoginResponse {
@@ -483,6 +488,16 @@ export interface AdminDashboardDto {
   lawyers: { approved: number };
   /** Emails and texts written in the last 24 hours. */
   messagesToday: number;
+  /** Calls happening now, and talk-now requests waiting for a lawyer. */
+  live: { calls: number; requests: number };
+  /** Appointments today (UK), and how many are still to come. */
+  today: { bookings: number; upcoming: number };
+  disputes: { open: number; overdue: number };
+  appealsPending: number;
+  /** This UK month: what clients paid (less refunds) and our fees earned. */
+  month: { paymentsPence: number; feesPence: number };
+  /** Firms and lawyers the nightly job suspended that are still suspended. */
+  autoSuspended: number;
 }
 
 /** The answer to starting a booking. */
@@ -814,4 +829,58 @@ export interface FirmDashboardDto {
   bySource: { source: BookingSource; bookings: number; incomePence: number }[];
   /** One entry per day of the month so far. */
   days: { date: string; bookings: number }[];
+}
+
+// ── Phase 9 ───────────────────────────────────────────────────────────────────────────────
+
+export interface NotificationPrefDto {
+  key: NotificationKey;
+  email: boolean;
+  /** Null = this kind has no push alert, or the person gets no push alerts (not a lawyer). */
+  push: boolean | null;
+}
+
+export interface CalendarStatusDto {
+  /** The signed-in member's own lawyer calendar. Null = none linked. */
+  connection: {
+    provider: CalendarProvider;
+    accountEmail: string;
+    syncedAt: string | null;
+    lastError: string | null;
+  } | null;
+  /** No OAuth keys on this machine: connecting links a made-up calendar. Never in production. */
+  standIn: boolean;
+}
+
+/** A manager's view of which lawyers have a calendar linked. */
+export interface LawyerCalendarDto {
+  lawyerId: string;
+  name: string;
+  provider: CalendarProvider | null;
+  syncedAt: string | null;
+  lastError: string | null;
+}
+
+export interface DataRequestPreviewDto {
+  emailMasked: string;
+  bookings: number;
+  /** Live bookings still to come: deleting is refused until they are over. */
+  upcoming: number;
+  firms: string[];
+  messages: number;
+}
+
+export interface DataRequestRowDto {
+  id: string;
+  kind: DataRequestKind;
+  emailMasked: string;
+  bookings: number;
+  handledBy: string;
+  at: string;
+}
+
+export interface ImpersonationDto {
+  firmId: string;
+  firmName: string;
+  endsAt: string;
 }

@@ -39,7 +39,7 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 21. While a client is paying, the slot (or the talk-now lawyer) is held by a `Checkout` row for 10 minutes. The booking row is created only once the payment or card hold has succeeded.
 22. The double-booking constraint is a Postgres exclusion constraint added as SQL inside a Prisma migration, because Prisma cannot express it.
 23. The buffer between appointments is checked by the slot function and the per-lawyer lock, not by the constraint.
-24. Linked-calendar busy times are cached and refreshed every 10 minutes, and again at the moment of booking.
+24. Linked-calendar busy times are cached and refreshed every 10 minutes (changed by 195: no live call at booking).
 
 ## Fees and money
 
@@ -250,6 +250,22 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 187. Plan questions 6–8 are answered with their defaults: 170, 173 and 176 stand as decided.
 188. A firm or lawyer suspended for an expired document goes back into the verification queue when a new valid document is uploaded. A verifier not linked to the firm (or an admin) re-approves it, which lifts the suspension (PRD W10, replaces admin-only re-approval).
 189. The `db:seed` script assumes the Prisma client is already generated; on a fresh clone run `prisma generate` first (the cloud setup does this).
+
+## Decided while building Phase 9
+
+190. The compliance job checks every hour and does its work once per UK day, after 03:00 (a `JobRun` row stops a second run). A restart or a missed hour catches up on the next check.
+191. Expiry reminders go 30 and 7 days before a document expires, to the firm's managers (and the lawyer, for a certificate). A document already replaced by a newer approved one gets no reminder.
+192. A firm with no approved, in-date insurance, or a lawyer with no approved, in-date certificate, is suspended automatically. A renewal still waiting for our check does not stop this. Approving a covering document lifts an automatic suspension at once; a suspension by staff is never lifted automatically.
+193. The nightly SRA check suspends only when the register says "not authorised". A look-up error never suspends. The live SRA API is not wired yet: there is no key and the per-number endpoint is not confirmed, so the stand-in register answers locally.
+194. Calendar linking (P-13): only the lawyer links their own calendar, because they sign in to Google or Microsoft. A manager can see who has linked and can unlink anyone in the firm.
+195. Busy times are read 90 days ahead. Changes assumption 24: busy times come from the cache refreshed every 10 minutes, with no live call when a client books, so a booking stays fast when Google or Microsoft is slow.
+196. Confirmed future bookings are written to the linked calendar (checked every 2 minutes); cancelled, declined or expired ones are removed. Our own events are not counted as busy. Unlinking keeps the events already written.
+197. Calendar tokens are stored encrypted (AES-256-GCM) with a key derived from `JWT_SECRET`. Changing that secret means lawyers link again.
+198. Without Google or Microsoft keys, a test calendar links locally (busy 12:00–13:00 UK time on weekdays). Production refuses it.
+199. Notification choices (P-30) cover booking emails and push alerts only: new and moved bookings, cancellations and no-shows, and refunds (managers only). Approvals, document reminders, invoices, talk-now requests and anything sent to clients always go.
+200. Client data requests (A-15) are for platform admins only. A copy is a JSON download. Deletion is refused while the client has an upcoming live booking; otherwise their name, email, phone and case summary on bookings are blanked, their review comments, dispute messages and consent records are cleared, and messages sent to them are deleted. Booking amounts and dates stay for the accounts. Only a masked email and a hash are kept as the record.
+201. The read-only view (A-18) lets platform staff see a firm's portal as its owner for 30 minutes. It covers portal pages and files only, refuses every change, and blocks joining calls and calendar linking. Starting and ending it is written to the audit log.
+202. Dashboard money: "Clients paid" is payments taken this UK month less refunds; "Our fees" is the platform fees earned on appointments this month. Disputes count as overdue after 24 hours without a reply.
 
 ## Demo logins (local only)
 

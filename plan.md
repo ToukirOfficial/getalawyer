@@ -138,7 +138,7 @@ Real time: one Socket.IO gateway — lawyer room (requests, new bookings), booki
 - Monthly invoices: PDF, card charge, day 3 and 7 retries, hide firm if unpaid; portal and admin invoice pages — S-08, P-28, A-10
 - Firm dashboard and CSV export — P-27, P-29
 
-**Phase 9 — Compliance, calendars, admin finish**
+**Phase 9 — Compliance, calendars, admin finish** — done 9 Dec 2026
 
 - 03:00 job: expiry reminders, auto-suspend, SRA sync — S-12 (finishes S-11)
 - Google and Outlook calendar sync — P-13, S-13

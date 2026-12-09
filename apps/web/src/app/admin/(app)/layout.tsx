@@ -15,6 +15,7 @@ import {
   ReceiptText,
   Tags,
   UserCheck,
+  UserX,
 } from "lucide-react";
 import { PLATFORM_ROLES } from "@gal/shared";
 import { AppShell, type NavItem } from "@/components/app-shell";
@@ -91,6 +92,13 @@ const NAV: NavItem[] = [
     label: "Settings",
     icon: SlidersHorizontal,
     roles: PLATFORM_ROLES,
+  },
+  {
+    href: "/admin/data-requests",
+    group: "Records",
+    label: "Data requests",
+    icon: UserX,
+    roles: ["platform_admin"],
   },
   {
     href: "/admin/messages",

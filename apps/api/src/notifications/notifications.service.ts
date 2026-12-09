@@ -1,4 +1,11 @@
 import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
+import {
+  NOTIFICATION_KEYS,
+  NOTIFICATION_LABELS,
+  type NotificationKey,
+  type NotificationPrefDto,
+  type NotificationPrefsInput,
+} from "@gal/shared";
 import { APP_CONFIG, type AppConfig } from "../config.js";
 import { PrismaService } from "../prisma/prisma.module.js";
 import { QueueService } from "../queue/queue.service.js";
@@ -63,6 +70,53 @@ export class NotificationsService implements OnModuleInit {
       select: { email: true },
     });
     return admins.map((admin) => admin.email);
+  }
+
+  // ── P-30: what each member chose to hear about ─────────────────────────────────────────
+
+  /** Every kind the member can choose, with their choice. Missing rows mean "on". */
+  async prefs(
+    userId: string,
+    opts: { manager: boolean; lawyer: boolean },
+  ): Promise<NotificationPrefDto[]> {
+    const rows = await this.db.notificationPref.findMany({ where: { userId } });
+    return NOTIFICATION_KEYS.filter(
+      (key) => opts.manager || !NOTIFICATION_LABELS[key].managersOnly,
+    ).map((key) => {
+      const row = rows.find((r) => r.key === key);
+      const hasPush = NOTIFICATION_LABELS[key].push && opts.lawyer;
+      return { key, email: row?.email ?? true, push: hasPush ? (row?.push ?? true) : null };
+    });
+  }
+
+  async savePrefs(userId: string, input: NotificationPrefsInput): Promise<void> {
+    await this.db.$transaction(
+      input.prefs.map((pref) =>
+        this.db.notificationPref.upsert({
+          where: { userId_key: { userId, key: pref.key } },
+          create: { userId, key: pref.key, email: pref.email, push: pref.push },
+          update: { email: pref.email, push: pref.push },
+        }),
+      ),
+    );
+  }
+
+  /** The addresses left after taking out members who switched this email off. */
+  async wantEmail(addresses: string[], key: NotificationKey): Promise<string[]> {
+    const off = await this.db.notificationPref.findMany({
+      where: { key, email: false, user: { email: { in: addresses } } },
+      select: { user: { select: { email: true } } },
+    });
+    const muted = new Set(off.map((row) => row.user.email));
+    return addresses.filter((address) => !muted.has(address));
+  }
+
+  async wantPush(userId: string, key: NotificationKey): Promise<boolean> {
+    const row = await this.db.notificationPref.findUnique({
+      where: { userId_key: { userId, key } },
+      select: { push: true },
+    });
+    return row?.push ?? true;
   }
 
   /** The same email to several people, one message each. */

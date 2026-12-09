@@ -331,7 +331,11 @@ export class ChangesService implements OnModuleInit {
     lines: string[],
   ): Promise<void> {
     const managers = await this.notifications.firmManagers(booking.firmId);
-    await this.notifications.emailAll([booking.lawyer.member.user.email, ...managers], {
+    const people = await this.notifications.wantEmail(
+      [booking.lawyer.member.user.email, ...managers],
+      "booking_change",
+    );
+    await this.notifications.emailAll(people, {
       firmId: booking.firmId,
       subject,
       text: [

@@ -70,8 +70,9 @@ export const TEST_REGISTER: SraFirm[] = [
 ];
 
 /**
- * Looks a firm up on the SRA register by its SRA number. For now it answers from the made-up
- * register above; the live SRA data API and the daily sync are added with the compliance job.
+ * Looks a firm up on the SRA register by its SRA number. It answers from the made-up register
+ * above; the nightly compliance job calls it for the daily sync. The live SRA data API is
+ * connected once a key is given and its answers are checked against real entries.
  */
 @Injectable()
 export class SraService {

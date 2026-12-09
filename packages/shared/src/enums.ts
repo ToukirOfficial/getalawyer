@@ -295,3 +295,41 @@ export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
   paid: "Paid",
   unpaid: "Unpaid",
 };
+
+/** Kinds of message a firm member can switch off (P-30). Approvals, documents, invoices and
+ * talk-now requests always come through. */
+export const NOTIFICATION_KEYS = ["booking_new", "booking_change", "booking_money"] as const;
+export type NotificationKey = (typeof NOTIFICATION_KEYS)[number];
+export const NOTIFICATION_LABELS: Record<
+  NotificationKey,
+  { title: string; detail: string; push: boolean; managersOnly: boolean }
+> = {
+  booking_new: {
+    title: "New and moved bookings",
+    detail: "A client books or moves an appointment.",
+    push: true,
+    managersOnly: false,
+  },
+  booking_change: {
+    title: "Cancellations and no-shows",
+    detail: "An appointment is cancelled, or someone did not join the call.",
+    push: false,
+    managersOnly: false,
+  },
+  booking_money: {
+    title: "Refunds",
+    detail: "Get A Lawyer refunds a client on one of your bookings.",
+    push: false,
+    managersOnly: true,
+  },
+};
+
+export const CALENDAR_PROVIDERS = ["google", "microsoft"] as const;
+export type CalendarProvider = (typeof CALENDAR_PROVIDERS)[number];
+export const CALENDAR_PROVIDER_LABELS: Record<CalendarProvider, string> = {
+  google: "Google Calendar",
+  microsoft: "Outlook",
+};
+
+export const DATA_REQUEST_KINDS = ["export", "delete"] as const;
+export type DataRequestKind = (typeof DATA_REQUEST_KINDS)[number];

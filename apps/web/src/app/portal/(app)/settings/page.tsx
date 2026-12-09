@@ -7,6 +7,7 @@ import { api, asApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { PageHeader, useMe } from "@/components/app-shell";
 import { FormError } from "@/components/form";
+import { NotificationPrefs } from "@/components/notification-prefs";
 import {
   type LawyerChoices,
   LawyerDetailsFields,
@@ -109,6 +110,9 @@ export default function SettingsPage() {
           )}
         </CardContent>
       </Card>
+      <div className="mt-6">
+        <NotificationPrefs readOnly={Boolean(me.viewing)} />
+      </div>
     </>
   );
 }

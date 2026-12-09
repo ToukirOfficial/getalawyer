@@ -9,11 +9,21 @@ import {
 import { Reflector } from "@nestjs/core";
 import type { Role } from "@gal/shared";
 import { ACCESS_COOKIE, TokenService } from "../auth/token.service.js";
+import { ImpersonationService, VIEW_COOKIE } from "../admin/impersonation.service.js";
 import { APP_CONFIG, type AppConfig } from "../config.js";
 import { PrismaService } from "../prisma/prisma.module.js";
 import { type AuthRequest, type AuthUser, IS_PUBLIC, ROLES } from "./decorators.js";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/** The parts of the API a read-only view of a firm's portal covers. */
+const viewsPortal = (request: AuthRequest): boolean =>
+  request.path.startsWith("/api/portal/") ||
+  request.path.startsWith("/api/files/") ||
+  (request.path === "/api/auth/me" && request.query.area === "portal");
+
+/** Reads that still change something (a video room, a calendar link): closed to a view. */
+const VIEW_BLOCKED = [/\/join$/, /^\/api\/portal\/calendar\/callback/];
 
 /**
  * Runs on every request (deny by default). Checks the login, then the role.
@@ -26,6 +36,7 @@ export class AuthGuard implements CanActivate {
     @Inject(TokenService) private readonly tokens: TokenService,
     @Inject(PrismaService) private readonly db: PrismaService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(ImpersonationService) private readonly views: ImpersonationService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -69,7 +80,7 @@ export class AuthGuard implements CanActivate {
     if (!role) throw new UnauthorizedException("Log in to continue");
 
     const member = user.platformRole ? null : user.member;
-    const authUser: AuthUser = {
+    let authUser: AuthUser = {
       id: user.id,
       role,
       firmId: member?.firmId ?? null,
@@ -77,13 +88,47 @@ export class AuthGuard implements CanActivate {
       lawyerId: member?.lawyer?.id ?? null,
       sessionId: token.sessionId,
     };
+    const viewToken = cookies?.[VIEW_COOKIE];
+    if (user.platformRole && viewToken && viewsPortal(request)) {
+      authUser = (await this.asFirmOwner(authUser, viewToken)) ?? authUser;
+      if (authUser.viewer) {
+        if (
+          !SAFE_METHODS.has(request.method) ||
+          VIEW_BLOCKED.some((rule) => rule.test(request.path))
+        ) {
+          throw new ForbiddenException(
+            "This is a read-only view of the firm's portal. Nothing can be changed from here.",
+          );
+        }
+      }
+    }
     request.user = authUser;
 
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES, targets);
-    if (!roles || !roles.includes(role)) {
+    if (!roles || !roles.includes(authUser.role)) {
       throw new ForbiddenException("You do not have access to this");
     }
     return true;
+  }
+
+  /** A-18: the firm's owner, as staff see them in a live read-only view. Null = no live view. */
+  private async asFirmOwner(staff: AuthUser, viewToken: string): Promise<AuthUser | null> {
+    const view = await this.views.active(staff.id, staff.sessionId, viewToken);
+    if (!view) return null;
+    const owner = await this.db.firmMember.findFirst({
+      where: { firmId: view.firmId, role: "owner", removedAt: null },
+      select: { id: true, userId: true, lawyer: { select: { id: true } } },
+    });
+    if (!owner) return null;
+    return {
+      id: owner.userId,
+      role: "owner",
+      firmId: view.firmId,
+      memberId: owner.id,
+      lawyerId: owner.lawyer?.id ?? null,
+      sessionId: staff.sessionId,
+      viewer: { staffId: staff.id, endsAt: view.endsAt },
+    };
   }
 }
 

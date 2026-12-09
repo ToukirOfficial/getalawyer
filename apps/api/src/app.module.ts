@@ -13,6 +13,10 @@ import { AdminBookingsService } from "./admin/admin-bookings.service.js";
 import { AdminController } from "./admin/admin.controller.js";
 import { DisputesService } from "./admin/disputes.service.js";
 import { AreasController } from "./admin/areas.controller.js";
+import { DataRequestsController } from "./admin/data-requests.controller.js";
+import { DataRequestsService } from "./admin/data-requests.service.js";
+import { ImpersonationController } from "./admin/impersonation.controller.js";
+import { ImpersonationService } from "./admin/impersonation.service.js";
 import { VerificationController } from "./admin/verification.controller.js";
 import { VerificationService } from "./admin/verification.service.js";
 import { AvailabilityController } from "./availability/availability.controller.js";
@@ -52,7 +56,10 @@ import { AuthController } from "./auth/auth.controller.js";
 import { AuthService } from "./auth/auth.service.js";
 import { PasswordService } from "./auth/password.service.js";
 import { ACCESS_COOKIE, TokenService } from "./auth/token.service.js";
+import { CalendarController } from "./calendar/calendar.controller.js";
+import { CalendarService } from "./calendar/calendar.service.js";
 import { AuditService } from "./common/audit.service.js";
+import { ComplianceService } from "./compliance/compliance.service.js";
 import { AuthGuard } from "./common/auth.guard.js";
 import { TurnstileService } from "./common/turnstile.service.js";
 import { UploadErrorsFilter } from "./common/upload-errors.filter.js";
@@ -64,6 +71,7 @@ import { FirmsService } from "./firms/firms.service.js";
 import { HealthController } from "./health/health.controller.js";
 import { MembersController } from "./members/members.controller.js";
 import { MembersService } from "./members/members.service.js";
+import { NotificationsController } from "./notifications/notifications.controller.js";
 import { NotificationsService } from "./notifications/notifications.service.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
 import { QueueService } from "./queue/queue.service.js";
@@ -118,6 +126,10 @@ export class AppModule {
         FeesController,
         VerificationController,
         AreasController,
+        ImpersonationController,
+        DataRequestsController,
+        NotificationsController,
+        CalendarController,
         SettingsController,
         SellingController,
         AvailabilityController,
@@ -162,6 +174,10 @@ export class AppModule {
         ReportsService,
         AdminBookingsService,
         DisputesService,
+        ComplianceService,
+        ImpersonationService,
+        DataRequestsService,
+        CalendarService,
         // Order matters: rate limit, then login and role.
         { provide: APP_FILTER, useClass: UploadErrorsFilter },
         { provide: APP_GUARD, useClass: ThrottlerGuard },

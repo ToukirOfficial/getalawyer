@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   BOOKING_SOURCES,
+  CALENDAR_PROVIDERS,
+  NOTIFICATION_KEYS,
   BOOKING_STATUSES,
   APPEAL_STATUSES,
   DISPUTE_STATUSES,
@@ -619,3 +621,39 @@ export const exportQuerySchema = z
     message: "Pick a year or less",
   });
 export type ExportQuery = z.infer<typeof exportQuerySchema>;
+
+// ── Phase 9 ───────────────────────────────────────────────────────────────────────────────
+
+export const notificationPrefsSchema = z.object({
+  prefs: z
+    .array(z.object({ key: z.enum(NOTIFICATION_KEYS), email: z.boolean(), push: z.boolean() }))
+    .min(1)
+    .max(NOTIFICATION_KEYS.length),
+});
+export type NotificationPrefsInput = z.infer<typeof notificationPrefsSchema>;
+
+export const calendarProviderParamSchema = z.object({ provider: z.enum(CALENDAR_PROVIDERS) });
+
+export const calendarCallbackQuerySchema = z.object({
+  state: z.string().min(10).max(2000),
+  code: z.string().min(1).max(4000).optional(),
+  error: z.string().max(200).optional(),
+});
+export type CalendarCallbackQuery = z.infer<typeof calendarCallbackQuerySchema>;
+
+export const lawyerIdParamSchema = z.object({ lawyerId: z.uuid() });
+
+export const dataRequestSchema = z.object({ email: emailSchema });
+export type DataRequestInput = z.infer<typeof dataRequestSchema>;
+
+export const dataDeleteSchema = z.object({
+  email: emailSchema,
+  /** The admin types the address again to confirm. */
+  confirm: emailSchema,
+}).refine((value) => value.email === value.confirm, {
+  path: ["confirm"],
+  message: "Type the same email address again",
+});
+export type DataDeleteInput = z.infer<typeof dataDeleteSchema>;
+
+export const firmIdParamSchema = z.object({ firmId: z.uuid() });

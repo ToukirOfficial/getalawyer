@@ -9,6 +9,7 @@ import { formatDate } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { useFormAction } from "@/lib/use-form";
 import { PageHeader, useMe } from "@/components/app-shell";
+import { CalendarCard } from "@/components/calendar-card";
 import { FormError, SelectField, TextField } from "@/components/form";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -110,6 +111,7 @@ function HoursForm({
                           type="button"
                           variant="ghost"
                           size="icon-lg"
+                          className="size-11"
                           aria-label={`Remove ${day} ${block.start} to ${block.end}`}
                           onClick={() => setBlocks(blocks.filter((b) => b !== block))}
                         >
@@ -329,6 +331,17 @@ export default function AvailabilityPage() {
             </div>
           ) : null}
           <LawyerAvailability key={lawyerId} lawyerId={lawyerId} />
+          <div className="max-w-2xl">
+            <CalendarCard
+              key={`calendar-${lawyerId}`}
+              lawyerId={lawyerId}
+              lawyerName={
+                lawyers.data.find((lawyer) => lawyer.id === lawyerId)?.name ?? "The lawyer"
+              }
+              isMe={lawyerId === me.lawyer?.id}
+              readOnly={Boolean(me.viewing)}
+            />
+          </div>
         </div>
       )}
     </>

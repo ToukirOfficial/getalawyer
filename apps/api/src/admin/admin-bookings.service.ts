@@ -201,16 +201,20 @@ export class AdminBookingsService {
         ...SIGN_OFF,
       ].join("\n"),
     });
-    await this.notifications.emailAll(await this.notifications.firmManagers(booking.firmId), {
-      firmId: booking.firmId,
-      subject: `Refund made on booking ${booking.reference}`,
-      text: [
-        `Get A Lawyer refunded ${pounds(refundPence)} to ${booking.clientName}. The money comes out of your payout.`,
-        `Reason: ${input.reason}`,
-        "",
-        `Open the booking: ${this.notifications.link(`/portal/bookings/${id}`)}`,
-      ].join("\n"),
-    });
+    const managers = await this.notifications.firmManagers(booking.firmId);
+    await this.notifications.emailAll(
+      await this.notifications.wantEmail(managers, "booking_money"),
+      {
+        firmId: booking.firmId,
+        subject: `Refund made on booking ${booking.reference}`,
+        text: [
+          `Get A Lawyer refunded ${pounds(refundPence)} to ${booking.clientName}. The money comes out of your payout.`,
+          `Reason: ${input.reason}`,
+          "",
+          `Open the booking: ${this.notifications.link(`/portal/bookings/${id}`)}`,
+        ].join("\n"),
+      },
+    );
     return this.detail(id);
   }
 }

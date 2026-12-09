@@ -145,6 +145,16 @@ enum MessageChannel {
   sms
 }
 
+enum CalendarProvider {
+  google
+  microsoft
+}
+
+enum DataRequestKind {
+  export
+  delete
+}
+
 enum MessageStatus {
   logged
   sent
@@ -167,6 +177,7 @@ model User {
   tokens            UserToken[]
   member            FirmMember?
   disputeNotes      DisputeNote[]
+  notificationPrefs NotificationPref[]
 }
 
 /// One row per refresh token. A family is one login; reusing an old token revokes the family.
@@ -236,6 +247,9 @@ model Firm {
   cardLast4             String?
   /// A monthly invoice went unpaid after every retry: hidden from the marketplace (PRD 5.8.7).
   feesOverdue           Boolean    @default(false)
+  /// Set when the nightly job suspended the firm: "document" (insurance expired) or
+  /// "register" (no longer authorised). A new approved document lifts a "document" one.
+  autoSuspension        String?
   /// Booking settings (PRD W3 step 4).
   cutoffHours           Int        @default(24)
   bufferMinutes         Int        @default(0)
@@ -288,11 +302,14 @@ model LawyerProfile {
   photoFileId     String?      @db.Uuid
   status          LawyerStatus @default(pending)
   rejectionReason String?
+  /// "document" when the nightly job suspended the lawyer for an expired certificate.
+  autoSuspension  String?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
-  firm      Firm            @relation(fields: [firmId], references: [id], onDelete: Cascade)
-  member    FirmMember      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  firm      Firm                @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  member    FirmMember          @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  calendar  CalendarConnection?
   areas     LawyerArea[]
   documents Document[]
   services  ServiceLawyer[]
@@ -410,18 +427,21 @@ model StoredFile {
 }
 
 model Document {
-  id              String         @id @default(uuid(7)) @db.Uuid
-  firmId          String         @db.Uuid
-  lawyerId        String?        @db.Uuid
-  type            DocumentType
-  fileId          String         @db.Uuid
-  expiresOn       DateTime       @db.Date
-  status          DocumentStatus @default(pending)
-  rejectionReason String?
-  reviewedAt      DateTime?
-  reviewedById    String?        @db.Uuid
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  id               String         @id @default(uuid(7)) @db.Uuid
+  firmId           String         @db.Uuid
+  lawyerId         String?        @db.Uuid
+  type             DocumentType
+  fileId           String         @db.Uuid
+  expiresOn        DateTime       @db.Date
+  status           DocumentStatus @default(pending)
+  rejectionReason  String?
+  reviewedAt       DateTime?
+  reviewedById     String?        @db.Uuid
+  /// Expiry reminders already sent (PRD W10).
+  reminder30SentAt DateTime?
+  reminder7SentAt  DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
 
   firm   Firm           @relation(fields: [firmId], references: [id], onDelete: Cascade)
   lawyer LawyerProfile? @relation(fields: [lawyerId], references: [id], onDelete: Cascade)
@@ -932,4 +952,114 @@ model InvoiceLine {
   @@index([firmId, invoiceId])
   @@index([invoiceId])
   @@index([bookingId])
+}
+
+/// The last day a once-a-day job ran for, so a restart never runs it twice.
+model JobRun {
+  name      String   @id
+  lastRunOn DateTime @db.Date
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// A member's choice for one kind of message (P-30). No row = on.
+model NotificationPref {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @db.Uuid
+  key       String
+  email     Boolean  @default(true)
+  push      Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+}
+
+/// A client's request to export or delete their data (PRD 5.12, A-15). The address itself is
+/// not kept: only its hash and a masked form.
+model DataRequest {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  kind        DataRequestKind
+  emailHash   String
+  emailMasked String
+  bookings    Int
+  handledById String          @db.Uuid
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([createdAt])
+}
+
+/// A lawyer's linked Google or Outlook calendar (P-13, S-13). Tokens are encrypted.
+model CalendarConnection {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  firmId         String           @db.Uuid
+  lawyerId       String           @unique @db.Uuid
+  provider       CalendarProvider
+  accountEmail   String
+  accessToken    String
+  refreshToken   String
+  tokenExpiresAt DateTime
+  /// The busy times were last read then. Null = not yet.
+  syncedAt       DateTime?
+  /// The last problem reaching the calendar, shown to the lawyer. Null = working.
+  lastError      String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  lawyer LawyerProfile   @relation(fields: [lawyerId], references: [id], onDelete: Cascade)
+  busy   CalendarBusy[]
+  events CalendarEvent[]
+
+  @@index([firmId])
+}
+
+/// Busy times read from a linked calendar. Our own booking events are left out.
+model CalendarBusy {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  connectionId String   @db.Uuid
+  lawyerId     String   @db.Uuid
+  startsAt     DateTime
+  endsAt       DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  connection CalendarConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([lawyerId, startsAt])
+  @@index([connectionId])
+}
+
+/// A booking we wrote into a linked calendar, so it can be removed when the booking ends early.
+model CalendarEvent {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  connectionId String   @db.Uuid
+  bookingId    String   @db.Uuid
+  externalId   String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  connection CalendarConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, bookingId])
+  @@index([bookingId])
+}
+
+/// A platform staff member looking at a firm's portal, read-only, for 30 minutes (A-18).
+model Impersonation {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  staffId   String    @db.Uuid
+  /// The staff member's login it belongs to.
+  sessionId String    @db.Uuid
+  firmId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  endedAt   DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([staffId])
+  @@index([firmId])
 }
