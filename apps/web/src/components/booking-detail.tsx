@@ -148,7 +148,7 @@ export function BookingCards({ booking }: { booking: BookingDetailDto }) {
         <Row label="Phone">
           <a
             href={`tel:${booking.clientPhone}`}
-            className="inline-flex items-center gap-1.5 underline underline-offset-4"
+            className="inline-flex min-h-11 items-center gap-1.5 underline underline-offset-4"
           >
             <Phone className="size-3.5" aria-hidden />
             {booking.clientPhone}
@@ -157,7 +157,7 @@ export function BookingCards({ booking }: { booking: BookingDetailDto }) {
         <Row label="Email">
           <a
             href={`mailto:${booking.clientEmail}`}
-            className="inline-flex items-center gap-1.5 underline underline-offset-4"
+            className="inline-flex min-h-11 items-center gap-1.5 underline underline-offset-4"
           >
             <Mail className="size-3.5" aria-hidden />
             {booking.clientEmail}
@@ -184,12 +184,25 @@ export function BookingCards({ booking }: { booking: BookingDetailDto }) {
         <Row label="Price">
           {booking.priceType === "free" ? "Free" : formatPounds(booking.pricePence)}
         </Row>
-        {booking.payment ? (
-          <Row label="Paid online">
-            {formatPounds(booking.payment.amountPence)}
-            {booking.priceType === "deposit" ? " deposit" : ""}
+        {booking.priceType === "free" ? null : (
+          <Row label="Client's card">
+            {booking.payment ? (
+              <>
+                <span className="font-medium">
+                  Charged {formatPounds(booking.payment.amountPence)}
+                </span>
+                {booking.priceType === "deposit" ? " as a deposit" : ""}
+              </>
+            ) : booking.type === "instant" &&
+              (booking.status === "requested" ||
+                booking.status === "confirmed" ||
+                booking.status === "in_progress") ? (
+              <span className="font-medium">Held. Charged only when the call starts.</span>
+            ) : (
+              <span className="font-medium">Not charged</span>
+            )}
           </Row>
-        ) : null}
+        )}
         {booking.refunds.map((refund) => (
           <Row key={refund.at} label="Refunded">
             <span className="font-medium">{formatPounds(refund.amountPence)}</span> on{" "}

@@ -56,7 +56,7 @@ export function DocumentRow({
           href={`/api/files/${document.fileId}`}
           target="_blank"
           rel="noreferrer"
-          className="mt-1 inline-block max-w-full truncate text-sm text-primary underline underline-offset-4"
+          className="inline-flex min-h-11 max-w-full items-center truncate text-sm text-primary underline underline-offset-4"
         >
           Open {document.fileName}
         </a>

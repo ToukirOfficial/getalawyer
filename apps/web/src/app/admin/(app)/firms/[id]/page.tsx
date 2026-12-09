@@ -18,6 +18,7 @@ import { useApi } from "@/lib/use-api";
 import { type AdminAction, ActionDialog, Facts } from "@/components/action-dialog";
 import { LawyerRowLink, LinkedNotice } from "@/components/admin-rows";
 import { Checklist } from "@/components/checklist";
+import { FormError } from "@/components/form";
 import { PageHeader, useMe } from "@/components/app-shell";
 import { DocumentRow } from "@/components/documents";
 import { ErrorState, LoadingBlock } from "@/components/states";
@@ -173,11 +174,7 @@ export default function FirmDetailPage() {
 
       {linked ? <LinkedNotice /> : null}
       <div className="grid gap-6">
-        {viewError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {viewError}
-          </p>
-        ) : null}
+        <FormError message={viewError} />
         {data.rejectionReason || data.suspendedReason ? (
           <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
             <span className="font-medium text-destructive">

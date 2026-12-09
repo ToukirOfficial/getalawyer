@@ -49,11 +49,15 @@ export function ErrorState({
     >
       <p className="flex items-center gap-2 font-medium text-destructive">
         <AlertTriangle className="size-4" aria-hidden />
-        {error.status === 403 ? "You do not have access to this" : "This could not be loaded"}
+        {error.status === 403
+          ? "You do not have access to this"
+          : error.status === 404
+            ? "This could not be found"
+            : "This could not be loaded"}
       </p>
       <p>{error.message}</p>
       {onRetry ? (
-        <Button variant="outline" onClick={onRetry}>
+        <Button variant="outline" className="h-11" onClick={onRetry}>
           Try again
         </Button>
       ) : null}

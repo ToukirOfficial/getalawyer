@@ -430,6 +430,7 @@ export default function ServicesPage() {
                 <Button
                   variant="ghost"
                   size="icon-lg"
+                  className="size-11"
                   aria-label={`Move ${service.name} up`}
                   disabled={moving || index === 0}
                   onClick={() => move(index, -1)}
@@ -439,6 +440,7 @@ export default function ServicesPage() {
                 <Button
                   variant="ghost"
                   size="icon-lg"
+                  className="size-11"
                   aria-label={`Move ${service.name} down`}
                   disabled={moving || index === data.services.length - 1}
                   onClick={() => move(index, 1)}

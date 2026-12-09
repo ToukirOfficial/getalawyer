@@ -105,7 +105,7 @@ export function TalkNowFlow({ options: first }: { options: TalkNowOptionsDto }) 
   if (!options.available) {
     return (
       <div className="grid max-w-xl gap-4 py-8">
-        <h1 className="text-3xl font-bold tracking-tight">Talk to {lawyer.name} now</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Talk to {lawyer.name} now</h1>
         <p role="status" className="rounded-xl border bg-card p-4">
           {notice ?? options.reason} {notice ? null : "You have not been charged for anything."}
         </p>
@@ -164,7 +164,7 @@ export function TalkNowFlow({ options: first }: { options: TalkNowOptionsDto }) 
           <h1
             ref={heading}
             tabIndex={-1}
-            className="mt-2 text-2xl font-bold tracking-tight outline-none sm:text-3xl"
+            className="mt-2 text-2xl font-semibold tracking-tight outline-none sm:text-3xl"
           >
             {TITLES[step]}
           </h1>

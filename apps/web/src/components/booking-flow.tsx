@@ -374,7 +374,7 @@ export function BookingFlow({
           <h1
             ref={heading}
             tabIndex={-1}
-            className="mt-2 text-2xl font-bold tracking-tight outline-none sm:text-3xl"
+            className="mt-2 text-2xl font-semibold tracking-tight outline-none sm:text-3xl"
           >
             {TITLES[step]}
           </h1>

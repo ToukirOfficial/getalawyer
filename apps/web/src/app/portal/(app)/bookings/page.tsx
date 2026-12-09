@@ -143,6 +143,7 @@ function Calendar({ days, lawyerId }: { days: 1 | 7; lawyerId: string }) {
           <Button
             variant="outline"
             size="icon-lg"
+            className="size-11"
             aria-label={days === 1 ? "Day before" : "Week before"}
             onClick={() => setFirst(shiftDay(first, -days))}
           >
@@ -151,6 +152,7 @@ function Calendar({ days, lawyerId }: { days: 1 | 7; lawyerId: string }) {
           <Button
             variant="outline"
             size="icon-lg"
+            className="size-11"
             aria-label={days === 1 ? "Day after" : "Week after"}
             onClick={() => setFirst(shiftDay(first, days))}
           >

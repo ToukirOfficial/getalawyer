@@ -79,8 +79,8 @@ export function FirmCard({ firm }: { firm: FirmCardDto }) {
     <li className="relative flex gap-4 rounded-xl border bg-card p-4 transition-colors focus-within:ring-3 focus-within:ring-ring/50 hover:border-primary/50">
       <Picture fileId={firm.logoFileId} name={firm.name} />
       <div className="grid min-w-0 flex-1 gap-2">
-        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-          <h3 className="font-semibold">
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="min-w-0 font-semibold">
             <Link
               href={`/firms/${firm.slug}`}
               className="outline-none after:absolute after:inset-0"
@@ -89,7 +89,7 @@ export function FirmCard({ firm }: { firm: FirmCardDto }) {
             </Link>
           </h3>
           {firm.fromPence !== null ? (
-            <p className="text-sm whitespace-nowrap">
+            <p className="shrink-0 text-sm whitespace-nowrap">
               from <strong className="text-base">{formatPounds(firm.fromPence)}</strong>
             </p>
           ) : null}

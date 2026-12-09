@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { SlotDto } from "@gal/shared";
 import { formatDayTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
+import { ErrorState } from "./states";
 import { Button } from "./ui/button";
 
 const day = new Intl.DateTimeFormat("en-GB", {
@@ -21,14 +22,7 @@ const time = new Intl.DateTimeFormat("en-GB", {
 function Times({ slug, serviceId }: { slug: string; serviceId: string }) {
   const slots = useApi<SlotDto[]>(`/public/firms/${slug}/slots?serviceId=${serviceId}&days=14`);
   if (slots.error) {
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        The free times could not be loaded.{" "}
-        <button type="button" className="underline" onClick={slots.reload}>
-          Try again
-        </button>
-      </p>
-    );
+    return <ErrorState error={slots.error} onRetry={slots.reload} />;
   }
   if (!slots.data) {
     return (

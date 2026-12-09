@@ -182,7 +182,13 @@ export function AppShell({
         <p className="truncate text-sm font-medium">{me.name}</p>
         <p className="truncate text-xs text-muted-foreground">{ROLE_LABELS[me.role]}</p>
       </div>
-      <Button variant="ghost" size="icon-lg" aria-label="Log out" onClick={logout}>
+      <Button
+        variant="ghost"
+        size="icon-lg"
+        className="size-11"
+        aria-label="Log out"
+        onClick={logout}
+      >
         <LogOut className="size-4.5" aria-hidden />
       </Button>
     </div>
@@ -223,7 +229,14 @@ export function AppShell({
                 <ThemeToggle />
                 <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
                   <SheetTrigger
-                    render={<Button variant="ghost" size="icon-lg" aria-label="Open menu" />}
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-lg"
+                        className="size-11"
+                        aria-label="Open menu"
+                      />
+                    }
                   >
                     <Menu className="size-5" aria-hidden />
                   </SheetTrigger>

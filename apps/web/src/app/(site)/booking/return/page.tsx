@@ -25,7 +25,7 @@ function Return() {
 
   return (
     <div className="grid gap-4 py-16">
-      <h1 className="text-2xl font-bold tracking-tight">Finishing your booking</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">Finishing your booking</h1>
       {error ? (
         <FormError message={error} />
       ) : (

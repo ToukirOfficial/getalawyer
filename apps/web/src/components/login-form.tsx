@@ -52,7 +52,10 @@ export function LoginForm({ area }: { area: "portal" | "admin" }) {
         </Button>
       </form>
       <div className="mt-6 grid gap-2 text-sm">
-        <Link href="/portal/forgot" className="text-primary underline-offset-4 hover:underline">
+        <Link
+          href="/portal/forgot"
+          className="inline-flex min-h-11 w-fit items-center text-primary underline-offset-4 hover:underline"
+        >
           Forgot your password?
         </Link>
         {area === "portal" ? (

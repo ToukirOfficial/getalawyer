@@ -56,7 +56,7 @@ export default function ResetPage() {
       </form>
       <Link
         href="/portal/forgot"
-        className="mt-6 inline-block text-sm text-primary underline-offset-4 hover:underline"
+        className="mt-6 inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline"
       >
         Send me a new link
       </Link>

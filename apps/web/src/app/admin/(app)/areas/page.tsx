@@ -176,6 +176,7 @@ export default function AreasPage() {
                   <Button
                     variant="ghost"
                     size="icon-lg"
+                    className="size-11"
                     aria-label={`Move ${area.name} up`}
                     disabled={moving || index === 0}
                     onClick={() => move(index, -1)}
@@ -185,6 +186,7 @@ export default function AreasPage() {
                   <Button
                     variant="ghost"
                     size="icon-lg"
+                    className="size-11"
                     aria-label={`Move ${area.name} down`}
                     disabled={moving || index === areas.data!.length - 1}
                     onClick={() => move(index, 1)}

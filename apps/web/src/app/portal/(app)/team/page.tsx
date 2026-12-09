@@ -206,6 +206,7 @@ function MemberRow({
               <Button
                 variant="ghost"
                 size="icon-lg"
+                className="size-11"
                 aria-label={`Actions for ${member.name}`}
                 disabled={busy}
               />
@@ -342,7 +343,7 @@ export default function TeamPage() {
       ) : !team.data ? (
         <LoadingBlock />
       ) : (
-        <div className="grid gap-8">
+        <div className="grid grid-cols-1 gap-8">
           <section aria-labelledby="members-heading">
             <h2 id="members-heading" className="mb-2 text-sm font-medium text-muted-foreground">
               Members ({team.data.members.length})

@@ -27,17 +27,20 @@ export function BookingRow({
         href={`${base}/${booking.id}`}
         className="flex min-h-16 items-center gap-3 px-4 py-3 outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted/60"
       >
-        <span className="w-28 shrink-0 text-sm font-medium tabular-nums sm:w-36">
-          {showDay ? formatDayTime(booking.startsAt) : formatTime(booking.startsAt)}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{booking.clientName}</span>
-          <span className="flex items-center gap-1.5 truncate text-sm text-muted-foreground">
-            <Icon className="size-3.5 shrink-0" aria-hidden />
-            <span className="sr-only">{SERVICE_MODE_LABELS[booking.mode]}:</span>
-            <span className="truncate">
-              {booking.serviceName}, {booking.lawyer.name}
-              {firmName ? `, ${firmName}` : ""}
+        {/* On a phone the time sits above the name, so neither is cut short. */}
+        <span className="grid min-w-0 flex-1 gap-0.5 sm:flex sm:items-center sm:gap-3">
+          <span className="text-sm font-medium tabular-nums sm:w-36 sm:shrink-0">
+            {showDay ? formatDayTime(booking.startsAt) : formatTime(booking.startsAt)}
+          </span>
+          <span className="min-w-0 sm:flex-1">
+            <span className="block truncate font-medium">{booking.clientName}</span>
+            <span className="flex items-center gap-1.5 truncate text-sm text-muted-foreground">
+              <Icon className="size-3.5 shrink-0" aria-hidden />
+              <span className="sr-only">{SERVICE_MODE_LABELS[booking.mode]}:</span>
+              <span className="truncate">
+                {booking.serviceName}, {booking.lawyer.name}
+                {firmName ? `, ${firmName}` : ""}
+              </span>
             </span>
           </span>
         </span>

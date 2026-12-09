@@ -80,6 +80,7 @@ function TimeOffCard({
                 <Button
                   variant="ghost"
                   size="icon-lg"
+                  className="size-11"
                   aria-label={`Remove time off from ${formatDate(off.from)}`}
                   disabled={removing === off.id}
                   onClick={() => remove(off.id)}

@@ -55,7 +55,7 @@ export default function ForgotPage() {
         </p>
         <Link
           href="/portal/login"
-          className="mt-6 inline-block text-sm text-primary underline-offset-4 hover:underline"
+          className="mt-6 inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline"
         >
           Back to log in
         </Link>
@@ -86,7 +86,7 @@ export default function ForgotPage() {
       </form>
       <Link
         href="/portal/login"
-        className="mt-6 inline-block text-sm text-primary underline-offset-4 hover:underline"
+        className="mt-6 inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline"
       >
         Back to log in
       </Link>

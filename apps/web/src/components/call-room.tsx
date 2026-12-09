@@ -124,7 +124,7 @@ function NotAnswered({ state, backHref }: { state: CallDto; backHref: string }) 
   return (
     <div className="grid max-w-xl gap-5">
       <header className="grid gap-2">
-        <h1 className="text-3xl font-bold tracking-tight">
+        <h1 className="text-3xl font-semibold tracking-tight">
           {state.status === "declined"
             ? `${state.otherName} cannot take your call right now`
             : `${state.otherName} did not answer in time`}
@@ -485,7 +485,7 @@ export function CallRoom({
     return (
       <div className="grid max-w-xl gap-5">
         <header className="grid gap-2">
-          <h1 className="text-3xl font-bold tracking-tight">
+          <h1 className="text-3xl font-semibold tracking-tight">
             {state.role === "client" ? `Asking ${other}…` : `${other} is waiting for your answer`}
           </h1>
           <p className="text-muted-foreground">
@@ -515,7 +515,7 @@ export function CallRoom({
       <NotAnswered state={state} backHref={backHref} />
     ) : (
       <div className="grid max-w-xl gap-4">
-        <h1 className="text-3xl font-bold tracking-tight">This request has ended</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">This request has ended</h1>
         <p className="text-muted-foreground">The client was not charged.</p>
         {back}
       </div>
@@ -526,7 +526,7 @@ export function CallRoom({
     const ended = state.status === "completed" || state.status === "in_progress";
     return (
       <div className="grid max-w-xl gap-4">
-        <h1 className="text-3xl font-bold tracking-tight">
+        <h1 className="text-3xl font-semibold tracking-tight">
           {ended ? "The call has ended" : "There is no call to join"}
         </h1>
         <p className="text-muted-foreground">
@@ -563,7 +563,7 @@ export function CallRoom({
   return (
     <div className="grid max-w-xl gap-5">
       <header className="grid gap-2">
-        <h1 className="text-3xl font-bold tracking-tight">
+        <h1 className="text-3xl font-semibold tracking-tight">
           {notStarted && state.role === "client"
             ? `${other} accepted. Join now`
             : `Video call with ${other}`}

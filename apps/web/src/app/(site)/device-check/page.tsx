@@ -10,7 +10,7 @@ export default function DeviceCheckPage() {
   return (
     <div className="mx-auto grid max-w-xl gap-5 py-8 sm:py-12">
       <header className="grid gap-2">
-        <h1 className="text-3xl font-bold tracking-tight">Test your camera and microphone</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Test your camera and microphone</h1>
         <p className="text-muted-foreground">
           Do this before a video call, on the phone or computer you will use. It takes a minute and
           nothing is recorded or sent anywhere.

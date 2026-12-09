@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { type FirmStatus, FIRM_MANAGERS, ROLE_LABELS } from "@gal/shared";
+import { type FirmStatus, FIRM_MANAGERS, REGULATOR_SHORT, ROLE_LABELS } from "@gal/shared";
 import { PageHeader, useMe } from "@/components/app-shell";
 import { MonthStats } from "@/components/firm-billing";
 import { OnlineSwitch } from "@/components/lawyer-live";
@@ -10,38 +10,43 @@ import { FirmStatusBadge, LawyerStatusBadge } from "@/components/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-const FIRM_NOTE: Record<FirmStatus, string> = {
-  draft:
-    "Finish the five set-up steps and send the firm for review. We confirm every firm with the contact details on the SRA register before it goes live.",
-  pending: "We are confirming your firm with the contact details on the SRA register.",
-  approved: "Your firm is verified.",
-  rejected: "Your firm was not approved yet. See the reason, fix it and send it again.",
-  suspended: "Your firm is suspended: it is hidden and cannot take new bookings.",
-};
+/** What the account's review status means, for a firm or an individual lawyer. */
+function statusNote(status: FirmStatus, individual: boolean, register: string): string {
+  const who = individual ? "your account" : "your firm";
+  const Who = individual ? "Your account" : "Your firm";
+  return {
+    draft: `Finish the set-up steps and send ${who} for review. We confirm every account with the contact details on the ${register} register before it goes live.`,
+    pending: `We are confirming ${who} with the contact details on the ${register} register.`,
+    approved: `${Who} is verified.`,
+    rejected: `${Who} was not approved yet. See the reason, fix it and send it again.`,
+    suspended: `${Who} is suspended: it is hidden and cannot take new bookings.`,
+  }[status];
+}
 
 export default function PortalHome() {
   const me = useMe();
   const firm = me.firm;
   if (!firm) return null;
   const manages = (FIRM_MANAGERS as readonly string[]).includes(me.role);
+  const individual = firm.accountType === "individual";
 
   return (
     <>
       <PageHeader title={`Hello, ${me.name.split(" ")[0]}`}>
-        {firm.name} · {ROLE_LABELS[me.role]}
+        {individual ? "Individual lawyer" : `${firm.name} · ${ROLE_LABELS[me.role]}`}
       </PageHeader>
       {manages && firm.status === "approved" ? <MonthStats /> : null}
       <div className="grid gap-4 md:grid-cols-2">
         {me.lawyer ? <OnlineSwitch /> : null}
         <Card>
           <CardHeader>
-            <CardDescription>Firm</CardDescription>
+            <CardDescription>{individual ? "Your account" : "Firm"}</CardDescription>
             <CardTitle className="flex flex-wrap items-center gap-2">
               {firm.name} <FirmStatusBadge status={firm.status} />
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 text-sm text-muted-foreground">
-            {FIRM_NOTE[firm.status]}
+            {statusNote(firm.status, individual, REGULATOR_SHORT[firm.regulator])}
             {manages && firm.status !== "approved" ? (
               <Link
                 href={firm.status === "draft" ? "/portal/onboarding" : "/portal/waiting"}

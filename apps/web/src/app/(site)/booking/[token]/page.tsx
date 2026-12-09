@@ -45,12 +45,15 @@ export default async function BookingPage({ params }: Props) {
         : (booking.officeAddress ?? "At the firm's office.");
   const refunded =
     booking.refundedPence > 0 ? ` ${formatPounds(booking.refundedPence)} refunded.` : "";
+  // PRD 10: always say plainly whether the card was charged.
   const money =
     booking.priceType === "free"
-      ? "Free. Nothing to pay."
-      : booking.priceType === "deposit"
-        ? `${formatPounds(booking.paidPence)} deposit paid.${refunded}${confirmed ? ` ${formatPounds(booking.remainingPence)} is still to pay, to the firm directly.` : ""}`
-        : `${formatPounds(booking.paidPence)} paid.${refunded}`;
+      ? "Free. Your card is not charged."
+      : booking.paidPence === 0
+        ? `${formatPounds(booking.pricePence)}. Your card has not been charged.`
+        : booking.priceType === "deposit"
+          ? `${formatPounds(booking.paidPence)} deposit charged to your card.${refunded}${confirmed ? ` ${formatPounds(booking.remainingPence)} is still to pay, to the firm directly.` : ""}`
+          : `${formatPounds(booking.paidPence)} charged to your card.${refunded}`;
   const cancelled = booking.status === "cancelled";
   const title = confirmed
     ? "You are booked"
@@ -79,7 +82,7 @@ export default async function BookingPage({ params }: Props) {
     <div className="mx-auto grid max-w-2xl gap-6 py-8 sm:py-12">
       <header className="grid gap-3">
         {confirmed ? <CircleCheck className="size-10 text-ok" aria-hidden /> : null}
-        <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
         <p className="text-muted-foreground">{lead}</p>
         {booking.movedToToken ? (
           <Link
@@ -139,7 +142,7 @@ export default async function BookingPage({ params }: Props) {
                   href={booking.mapUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-fit underline underline-offset-4"
+                  className="inline-flex min-h-11 w-fit items-center underline underline-offset-4"
                 >
                   Open in maps
                 </a>
