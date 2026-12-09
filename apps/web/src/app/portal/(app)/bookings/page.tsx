@@ -124,7 +124,16 @@ function List({ lawyerId }: { lawyerId: string }) {
 }
 
 /** P-24: a day or a week of bookings, each day in time order. */
-function Calendar({ days, lawyerId }: { days: 1 | 7; lawyerId: string }) {
+function Calendar({
+  days,
+  lawyerId,
+  showLawyer,
+}: {
+  days: 1 | 7;
+  lawyerId: string;
+  /** Off when every booking is the viewer's own: a lawyer, or an individual lawyer. */
+  showLawyer: boolean;
+}) {
   const [today] = useState(() => ukDay(new Date()));
   const [first, setFirst] = useState(today);
   const query = new URLSearchParams({
@@ -185,7 +194,10 @@ function Calendar({ days, lawyerId }: { days: 1 | 7; lawyerId: string }) {
               <section
                 key={day}
                 aria-label={`${label.weekday} ${label.date}`}
-                className="flex min-h-28 flex-col overflow-hidden rounded-xl border bg-card"
+                className={cn(
+                  "flex flex-col overflow-hidden rounded-xl border bg-card",
+                  days > 1 && "md:min-h-28",
+                )}
               >
                 <h2
                   className={cn(
@@ -197,7 +209,9 @@ function Calendar({ days, lawyerId }: { days: 1 | 7; lawyerId: string }) {
                   <span className="font-normal opacity-80">{label.date}</span>
                 </h2>
                 {list.length === 0 ? (
-                  <p className="px-3 py-4 text-sm text-muted-foreground">Nothing booked</p>
+                  <p className="px-3 py-2.5 text-sm text-muted-foreground md:py-4">
+                    Nothing booked
+                  </p>
                 ) : (
                   <ul className="grid gap-1.5 p-1.5">
                     {list.map((booking) => (
@@ -211,9 +225,11 @@ function Calendar({ days, lawyerId }: { days: 1 | 7; lawyerId: string }) {
                           </span>
                           <span className="truncate">{booking.clientName}</span>
                           <span className="truncate text-muted-foreground">
-                            {days === 1
-                              ? `${booking.serviceName}, ${booking.lawyer.name}`
-                              : booking.lawyer.name}
+                            {!showLawyer
+                              ? booking.serviceName
+                              : days === 1
+                                ? `${booking.serviceName}, ${booking.lawyer.name}`
+                                : booking.lawyer.name}
                           </span>
                           {booking.status !== "confirmed" ? (
                             <span className="mt-1">
@@ -237,6 +253,7 @@ function Calendar({ days, lawyerId }: { days: 1 | 7; lawyerId: string }) {
 export default function BookingsPage() {
   const me = useMe();
   const manager = me.role !== "lawyer";
+  const individual = me.firm?.accountType === "individual";
   const [view, setView] = useState<View>("list");
   const [lawyerId, setLawyerId] = useState("");
   const lawyers = useApi<FirmLawyerDto[]>(manager ? "/portal/lawyers" : null);
@@ -283,12 +300,21 @@ export default function BookingsPage() {
           </div>
         }
       >
-        {manager ? "Every appointment clients have booked with your firm." : "Your appointments."}
+        {individual
+          ? "Every appointment clients have booked with you."
+          : manager
+            ? "Every appointment clients have booked with your firm."
+            : "Your appointments."}
       </PageHeader>
       {view === "list" ? (
         <List key={lawyerId} lawyerId={lawyerId} />
       ) : (
-        <Calendar key={view} days={view === "day" ? 1 : 7} lawyerId={lawyerId} />
+        <Calendar
+          key={view}
+          days={view === "day" ? 1 : 7}
+          lawyerId={lawyerId}
+          showLawyer={manager && !individual}
+        />
       )}
     </>
   );

@@ -345,7 +345,7 @@ export function OnlineSwitch() {
             onClick={() => void toggle()}
             className={cn(
               "relative h-11 w-20 shrink-0 rounded-full outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60",
-              online || busy ? "bg-ok" : "bg-muted-foreground/40",
+              online || busy ? "bg-ok" : "bg-muted-foreground",
             )}
           >
             <span
