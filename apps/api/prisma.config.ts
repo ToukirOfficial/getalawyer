@@ -11,6 +11,6 @@ export default defineConfig({
   migrations: { path: "prisma/migrations" },
   datasource: {
     // "prisma generate" does not connect, so it must also work with no database set.
-    url: process.env.DATABASE_URL ?? "postgresql://localhost:5432/getalawyernew_dev",
+    url: process.env.DATABASE_URL ?? "postgresql://localhost:5432/getalawyer_dev",
   },
 });

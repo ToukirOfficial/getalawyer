@@ -1,6 +1,6 @@
 # Plan — Get A Lawyer (Stage 1 · MVP, web only)
 
-Local: web **8031** · API **8131** · database **`getalawyernew_dev`** · Redis db **11**. No `mobile/`, no `/v1` — everything is under `/api`.
+Local: web **8031** · API **8131** · database **`getalawyer_dev`** · Redis db **11**. No `mobile/`, no `/v1` — everything is under `/api`.
 Roles: **O** firm owner · **FA** firm admin · **L** lawyer · **IL** individual lawyer (owner + lawyer, Phase 10) · **PA** platform admin · **PS** platform support · **PV** platform verifier (Phase 10) · **Pub** public · **Tok** client's secure booking link.
 
 ## Open questions

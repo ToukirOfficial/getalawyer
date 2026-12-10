@@ -5,7 +5,7 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 ## Scope and set-up
 
 1. **Web only.** No `mobile/` folder, no `/v1` prefix, no mobile tokens, no Android or iOS workflow. The lawyer app is the portal installed as a PWA. All endpoints are under `/api`.
-2. Local ports 8031 (web) and 8131 (API), database `getalawyernew_dev`, Redis db 11.
+2. Local ports 8031 (web) and 8131 (API), database `getalawyer_dev`, Redis db 11.
 3. `features.md` has no P-08; the count of 29 portal features is right, so nothing is missing.
 4. The UI design skill the project rules ask for is not installed on this Mac. Screens follow PRD section 10 and the shadcn/ui defaults instead.
 
