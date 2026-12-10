@@ -88,8 +88,8 @@ beforeAll(async () => {
       acceptTerms: true,
     })
     .expect(201);
-  soloFirmId = ((await solo.get("/api/auth/me").expect(200)).body as { firm: { id: string } })
-    .firm.id;
+  soloFirmId = ((await solo.get("/api/auth/me").expect(200)).body as { firm: { id: string } }).firm
+    .id;
   await insure(firm.firmId);
   await insure(soloFirmId);
   // Both are waiting for review.
@@ -152,9 +152,7 @@ describe("the four checks (PRD 5.10, A-03)", () => {
       "identity",
       "register",
     ]);
-    expect(firmChecks.checklist.done.every((check) => check.by === "Platform verifier")).toBe(
-      true,
-    );
+    expect(firmChecks.checklist.done.every((check) => check.by === "Platform verifier")).toBe(true);
     expect(
       await t.db.auditLog.count({ where: { firmId: firm.firmId, action: "check.ticked" } }),
     ).toBe(3);
@@ -196,7 +194,8 @@ describe("the video check for individuals (A-24, P-40)", () => {
     const linked = await workingVerifier({ linkedFirmId: soloFirmId });
     // The only free verifier for this account is linked to it: nothing to book.
     await t.db.verifierHours.deleteMany({ where: { userId: verifierId } });
-    const none = (await solo.get("/api/portal/video-check").expect(200)).body as PortalVideoCheckDto;
+    const none = (await solo.get("/api/portal/video-check").expect(200))
+      .body as PortalVideoCheckDto;
     expect(none.slots).toEqual([]);
     expect(none.reason).toMatch(/No verifier/);
     await t.db.verifierHours.deleteMany({ where: { userId: linked.id } });
@@ -211,7 +210,8 @@ describe("the video check for individuals (A-24, P-40)", () => {
         })),
       })
       .expect(200);
-    const some = (await solo.get("/api/portal/video-check").expect(200)).body as PortalVideoCheckDto;
+    const some = (await solo.get("/api/portal/video-check").expect(200))
+      .body as PortalVideoCheckDto;
     expect(some.slots.length).toBeGreaterThan(0);
   });
 

@@ -351,7 +351,10 @@ export const staffCreateSchema = z.object({
   name: text(100),
   email: emailSchema,
   kind: z.enum(STAFF_KINDS),
-  linkedFirmId: z.uuid().nullish().transform((value) => value ?? null),
+  linkedFirmId: z
+    .uuid()
+    .nullish()
+    .transform((value) => value ?? null),
 });
 export type StaffCreateInput = z.infer<typeof staffCreateSchema>;
 export const staffUpdateSchema = staffCreateSchema.pick({ kind: true, linkedFirmId: true });
@@ -752,14 +755,16 @@ export const lawyerIdParamSchema = z.object({ lawyerId: z.uuid() });
 export const dataRequestSchema = z.object({ email: emailSchema });
 export type DataRequestInput = z.infer<typeof dataRequestSchema>;
 
-export const dataDeleteSchema = z.object({
-  email: emailSchema,
-  /** The admin types the address again to confirm. */
-  confirm: emailSchema,
-}).refine((value) => value.email === value.confirm, {
-  path: ["confirm"],
-  message: "Type the same email address again",
-});
+export const dataDeleteSchema = z
+  .object({
+    email: emailSchema,
+    /** The admin types the address again to confirm. */
+    confirm: emailSchema,
+  })
+  .refine((value) => value.email === value.confirm, {
+    path: ["confirm"],
+    message: "Type the same email address again",
+  });
 export type DataDeleteInput = z.infer<typeof dataDeleteSchema>;
 
 export const firmIdParamSchema = z.object({ firmId: z.uuid() });

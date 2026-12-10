@@ -62,7 +62,11 @@ export type AccountType = (typeof ACCOUNT_TYPES)[number];
 /** Who may open each kind of account (PRD 5.10 table). BSB firms are not in the MVP. */
 export const FIRM_REGULATORS = ["sra", "cilex", "iaa"] as const satisfies readonly Regulator[];
 /** IAA registers organisations, so an IAA adviser joins as a firm. */
-export const INDIVIDUAL_REGULATORS = ["sra", "bsb", "cilex"] as const satisfies readonly Regulator[];
+export const INDIVIDUAL_REGULATORS = [
+  "sra",
+  "bsb",
+  "cilex",
+] as const satisfies readonly Regulator[];
 
 /** PRD 5.10: the four checks before approval. */
 export const CHECK_KINDS = ["register", "contact", "identity", "video"] as const;

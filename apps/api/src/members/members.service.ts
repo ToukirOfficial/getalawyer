@@ -46,7 +46,10 @@ const BAD_INVITE =
 
 /** A 422 the forms show next to one field. */
 const fieldError = (field: string, message: string) =>
-  new UnprocessableEntityException({ message: "Some fields need fixing", fields: [{ field, message }] });
+  new UnprocessableEntityException({
+    message: "Some fields need fixing",
+    fields: [{ field, message }],
+  });
 
 @Injectable()
 export class MembersService {
@@ -438,7 +441,8 @@ export class MembersService {
     };
     const firmAsPractitioner: Practitioner = { ...firm, immigrationAuthorised: false };
     const problem = adviserProblem(firmAsPractitioner, practitioner);
-    if (problem) throw fieldError(practitioner.iaaLevel === null ? "iaaLevel" : "iaaCategories", problem);
+    if (problem)
+      throw fieldError(practitioner.iaaLevel === null ? "iaaLevel" : "iaaCategories", problem);
     if (
       firm.accountType === "individual" &&
       (details.regulator !== firm.regulator ||
@@ -462,7 +466,10 @@ export class MembersService {
     }
     // PRD 5.10: blocked areas never; IAA (the firm or the adviser) immigration and asylum only.
     if (!areas.every((a) => areaAllowed(practitioner, a) && areaAllowed(firmAsPractitioner, a))) {
-      throw fieldError("areaIds", "IAA advisers and IAA firms can offer immigration and asylum only");
+      throw fieldError(
+        "areaIds",
+        "IAA advisers and IAA firms can offer immigration and asylum only",
+      );
     }
     // SRA solicitors: the register answer is shown to the verifier (PRD 5.10 check 1).
     const sraEntry =
