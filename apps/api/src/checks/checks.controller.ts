@@ -3,13 +3,14 @@ import {
   Controller,
   Delete,
   Get,
-  Header,
   HttpCode,
   Inject,
   Param,
   Post,
   Put,
+  Res,
 } from "@nestjs/common";
+import type { Response } from "express";
 import {
   type CallDto,
   type CallJoinDto,
@@ -34,6 +35,7 @@ import {
   workingHoursSchema,
 } from "@gal/shared";
 import { type AuthUser, CurrentUser, type FirmUser, Roles } from "../common/decorators.js";
+import { sendCalendar } from "../common/download.js";
 import { ChecksService } from "./checks.service.js";
 import { RechecksService } from "./rechecks.service.js";
 import { VideoChecksService } from "./video-checks.service.js";
@@ -143,14 +145,15 @@ export class ChecksController {
   }
 
   @Roles(...CHECKERS)
-  @Header("Content-Type", "text/calendar; charset=utf-8")
-  @Header("Content-Disposition", 'attachment; filename="video-check.ics"')
   @Get("video-checks/:id/calendar.ics")
-  staffCalendar(
+  async staffCalendar(
     @CurrentUser() user: AuthUser,
     @Param({ schema: idParamSchema }) p: IdParam,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
-    return this.video.staffCalendar(user, p.id);
+    const file = await this.video.staffCalendar(user, p.id);
+    sendCalendar(res, "video-check.ics");
+    return file;
   }
 
   @Roles(...CHECKERS)
@@ -201,11 +204,14 @@ export class PortalVideoCheckController {
   }
 
   @Roles("owner")
-  @Header("Content-Type", "text/calendar; charset=utf-8")
-  @Header("Content-Disposition", 'attachment; filename="video-check.ics"')
   @Get("calendar.ics")
-  calendar(@CurrentUser() user: FirmUser): Promise<string> {
-    return this.video.portalCalendar(user);
+  async calendar(
+    @CurrentUser() user: FirmUser,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<string> {
+    const file = await this.video.portalCalendar(user);
+    sendCalendar(res, "video-check.ics");
+    return file;
   }
 
   @Roles("owner")

@@ -57,7 +57,6 @@ export class FeesController {
   }
 
   @Roles(...FIRM_MANAGERS)
-  @Header("Content-Type", "text/csv; charset=utf-8")
   @Header("Cache-Control", "private, no-store")
   @Get("portal/export/bookings")
   async export(
@@ -65,11 +64,14 @@ export class FeesController {
     @Query({ schema: exportQuerySchema }) q: ExportQuery,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
+    const csv = await this.reports.exportCsv(user, q);
+    // Set only once the file exists, so an error still goes out as JSON.
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader(
       "Content-Disposition",
       `attachment; filename="bookings-${q.from}-to-${q.to}.csv"`,
     );
-    return this.reports.exportCsv(user, q);
+    return csv;
   }
 
   @Roles(...FIRM_MANAGERS)

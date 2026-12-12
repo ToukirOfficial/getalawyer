@@ -3,13 +3,13 @@ import {
   Body,
   Controller,
   Get,
-  Header,
   HttpCode,
   Inject,
   Param,
   Post,
   Query,
   Req,
+  Res,
 } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import {
@@ -49,8 +49,9 @@ import {
   type TokenParam,
   tokenParamSchema,
 } from "@gal/shared";
-import type { Request } from "express";
+import type { Request, Response } from "express";
 import { CurrentUser, type FirmUser, Public, Roles } from "../common/decorators.js";
+import { sendCalendar } from "../common/download.js";
 import { TurnstileService } from "../common/turnstile.service.js";
 import { TalkNowService } from "../talk-now/talk-now.service.js";
 import { BookingsService } from "./bookings.service.js";
@@ -101,11 +102,14 @@ export class BookingsController {
 
   @Public()
   @Throttle({ default: { limit: 60, ttl: TEN_MINUTES } })
-  @Header("Content-Type", "text/calendar; charset=utf-8")
-  @Header("Content-Disposition", 'attachment; filename="appointment.ics"')
   @Get("public/bookings/:token/calendar")
-  calendarFile(@Param({ schema: tokenParamSchema }) p: TokenParam): Promise<string> {
-    return this.bookings.calendarFile(p.token);
+  async calendarFile(
+    @Param({ schema: tokenParamSchema }) p: TokenParam,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<string> {
+    const file = await this.bookings.calendarFile(p.token);
+    sendCalendar(res, "appointment.ics");
+    return file;
   }
 
   // Everything below this line on the client's page changes the booking, so it is throttled harder.
