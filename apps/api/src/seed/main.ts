@@ -1,4 +1,6 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
 import {
@@ -420,6 +422,28 @@ async function main(): Promise<void> {
       data: { firmId, storageName, originalName, mime: "application/pdf", size: PDF.length },
     });
   };
+  /** Demo portraits (prisma/seed-photos, Unsplash stock): stored like an uploaded lawyer photo. */
+  const photoDir = fileURLToPath(new URL("../../prisma/seed-photos/", import.meta.url));
+  const storePhoto = async (firmId: string, lawyerName: string) => {
+    const name = `${slugify(lawyerName)}.jpg`;
+    const source = path.join(photoDir, name);
+    if (!existsSync(source)) return null;
+    const bytes = await readFile(source);
+    const dir = path.join(config.storageDir, firmId);
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    const storageName = `seed-photo-${firmId}-${name}`;
+    await writeFile(path.join(dir, storageName), bytes, { mode: 0o600 });
+    return db.storedFile.create({
+      data: {
+        firmId,
+        storageName,
+        originalName: name,
+        mime: "image/jpeg",
+        size: bytes.length,
+        isPublic: true,
+      },
+    });
+  };
   for (const seed of FIRMS) {
     const approved = seed.status !== "pending";
     const regulator = seed.regulator ?? (seed.individual ? seed.lawyers[0]!.regulator : undefined);
@@ -532,10 +556,12 @@ async function main(): Promise<void> {
       // An individual account's owner is its one lawyer.
       const member = seed.individual ? owner : await addMember(lawyer, "lawyer");
       const lawyerRegulator = lawyer.regulator ?? "sra";
+      const photo = await storePhoto(firm.id, lawyer.name);
       const profile = await db.lawyerProfile.create({
         data: {
           firmId: firm.id,
           memberId: member.id,
+          photoFileId: photo?.id ?? null,
           regulator: lawyerRegulator,
           regulatorNumber: lawyer.number,
           iaaLevel: lawyer.iaaLevel ?? null,

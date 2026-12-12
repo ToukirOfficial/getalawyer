@@ -483,6 +483,8 @@ export interface FirmCardDto {
   /** One lawyer on their own: the firm page is their profile too (P-39). */
   individual: boolean;
   logoFileId: string | null;
+  /** Up to three of the firm's listed lawyers, for their photos on the card. */
+  team: { name: string; photoFileId: string | null }[];
   areas: string[];
   languages: string[];
   town: string | null;

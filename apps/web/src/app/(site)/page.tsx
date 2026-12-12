@@ -3,47 +3,69 @@ import {
   BadgeCheck,
   CalendarClock,
   ChevronRight,
-  CreditCard,
-  MapPin,
-  ShieldCheck,
+  CircleCheck,
+  FileBadge,
+  IdCard,
+  Mic,
+  PhoneCall,
+  PhoneOff,
+  RefreshCw,
+  ScrollText,
   Video,
 } from "lucide-react";
-import type { DirectoryDto, HomeDto } from "@gal/shared";
+import type { DirectoryDto, FirmCardDto, HomeDto } from "@gal/shared";
 import { formatDayTime, formatPounds } from "@/lib/format";
 import { publicApi } from "@/lib/server-api";
-import { OnlineBadge, Picture } from "@/components/firm-card";
+import { cn } from "@/lib/utils";
+import { FirmCard, OnlineBadge, Picture, RegulatorBadge } from "@/components/firm-card";
 import { SelectField, TextField } from "@/components/form";
 import { Button, buttonVariants } from "@/components/ui/button";
 
-const PROMISES = [
+/** A section that runs the full width of the window, with its content kept to the site width. */
+const bleed = "mx-[calc(50%-50vw)]";
+const inner = "mx-auto w-full max-w-site px-4 sm:px-6";
+const sectionTitle = "text-[2rem] leading-[1.1] font-medium tracking-tight sm:text-[2.75rem]";
+
+/** PRD 5.10: the checks a verifier does before anyone is listed. */
+const CHECKS = [
   {
-    icon: BadgeCheck,
-    title: "Every firm is checked",
-    text: "We look each firm up on the SRA register and confirm it before it is listed.",
+    icon: ScrollText,
+    title: "Register check",
+    text: "They are on the SRA, Bar Standards Board, CILEx Regulation or IAA register, practising, with no current suspension.",
   },
   {
-    icon: CreditCard,
-    title: "The price you see is the price you pay",
-    text: "Fixed prices, shown before you start. We never add a fee for you.",
+    icon: PhoneCall,
+    title: "Contact check",
+    text: "We call or email the contact details on the register, never the ones the applicant gave us.",
   },
   {
-    icon: ShieldCheck,
-    title: "No call, no charge",
-    text: "For a talk-now call your card is only charged once you and the lawyer are both in the call.",
+    icon: IdCard,
+    title: "Identity check",
+    text: "The name on their verified payout account must match the name on the register.",
+  },
+  {
+    icon: FileBadge,
+    title: "Insurance and certificates",
+    text: "Professional indemnity insurance and a practising certificate, each with an expiry date. When one runs out, they are hidden until it is renewed.",
+  },
+  {
+    icon: Video,
+    title: "Video check for lawyers on their own",
+    text: "A short video call with one of our verifiers, showing photo ID that matches the register.",
   },
 ];
 
 const STEPS = [
   {
     title: "Tell us what it is about",
-    text: "Pick an area of law and, if you like, where you are. You see firms with their prices and when they are next free.",
+    text: "Pick an area of law and, if you like, where you are. You see firms and lawyers with their prices and when they are next free.",
   },
   {
     title: "Choose how to talk",
     text: "Talk to a lawyer who is online now, or pick a time by video, phone or in person.",
   },
   {
-    title: "Get advice from the firm",
+    title: "Get advice from the lawyer",
     text: "The lawyer advises you directly. Afterwards you get a receipt and a link to your booking.",
   },
 ];
@@ -51,11 +73,15 @@ const STEPS = [
 const QUESTIONS = [
   {
     q: "Is Get A Lawyer a law firm?",
-    a: "No. We are a marketplace. The advice comes from the regulated firm you choose, and your contract is with that firm.",
+    a: "No. We are a marketplace. The advice comes from the regulated firm or lawyer you choose, and your contract is with them.",
+  },
+  {
+    q: "Who can I talk to?",
+    a: "Law firms regulated by the SRA, CILEx Regulation or the IAA, and lawyers who work on their own: freelance solicitors, Public Access barristers and CILEx lawyers. Each card shows the regulator.",
   },
   {
     q: "What does it cost?",
-    a: "Each firm sets fixed prices for a 15, 30 or 60-minute call and for its appointments. You see the price before you give any card details, and you pay nothing on top.",
+    a: "Each firm or lawyer sets fixed prices for a 15, 30 or 60-minute call and for their appointments. You see the price before you give any card details, and you pay nothing on top.",
   },
   {
     q: "When is my card charged?",
@@ -71,6 +97,17 @@ const QUESTIONS = [
   },
 ];
 
+/** The first lawyer with a photo, and the firm they belong to. */
+function featured(firms: FirmCardDto[], skip?: string) {
+  for (const firm of firms) {
+    if (firm.slug === skip) continue;
+    const person = firm.team.find((p) => p.photoFileId) ?? null;
+    if (person) return { firm, person };
+  }
+  const firm = firms.find((f) => f.slug !== skip) ?? null;
+  return firm ? { firm, person: firm.team[0] ?? null } : null;
+}
+
 export default async function HomePage() {
   const [home, directory] = await Promise.all([
     publicApi<HomeDto>("/home"),
@@ -78,18 +115,25 @@ export default async function HomePage() {
   ]);
   const areas = home?.areas ?? [];
   const online = home?.onlineLawyers ?? 0;
-  const firms = directory?.firms.slice(0, 3) ?? [];
+  const allFirms = directory?.firms ?? [];
+  const firms = allFirms.slice(0, 3);
+  const call = featured(allFirms);
+  const booking = featured(
+    allFirms.filter((firm) => firm.nextAvailable),
+    call?.firm.slug,
+  );
 
   return (
     <>
-      <section className="grid items-center gap-10 py-10 sm:py-16 lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="grid gap-6">
-          <h1 className="text-4xl leading-[1.08] font-bold tracking-tight text-balance sm:text-5xl lg:text-[3.5rem]">
-            Talk to a lawyer today, at a price you see first.
+      {/* Hero: the search, and what a call looks like. */}
+      <section className="grid items-center gap-12 pt-12 pb-20 sm:pt-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:pt-20 lg:pb-28">
+        <div className="grid gap-7">
+          <h1 className="text-[2.6rem] leading-[1.02] font-medium tracking-tight text-balance sm:text-6xl lg:text-[4.5rem]">
+            Talk to a regulated lawyer today, at a price you see first.
           </h1>
-          <p className="max-w-xl text-lg text-muted-foreground">
-            Verified UK law firms with fixed prices. Speak to a lawyer by video in minutes, or book
-            a time by video, phone or in person.
+          <p className="max-w-xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
+            UK law firms and lawyers who work on their own, all checked against their regulator’s
+            register. Speak by video in minutes, or book a time by video, phone or in person.
           </p>
           <form
             action="/find"
@@ -116,222 +160,210 @@ export default async function HomePage() {
               Find a lawyer
             </Button>
           </form>
+          <ul className="grid gap-2 text-[0.9375rem] sm:flex sm:flex-wrap sm:gap-x-6">
+            {["Fixed prices, shown first", "No call, no charge", "Regulated lawyers only"].map(
+              (item) => (
+                <li key={item} className="inline-flex items-center gap-2">
+                  <CircleCheck className="size-4.5 text-primary" aria-hidden />
+                  {item}
+                </li>
+              ),
+            )}
+          </ul>
           <p className="text-sm text-muted-foreground">
             Get A Lawyer is a marketplace, not a law firm. Not for emergencies: call 999.
           </p>
         </div>
 
-        {firms.length > 0 ? (
-          <aside
-            aria-label="Firms you can book now"
-            className="rounded-3xl border bg-secondary/60 p-3 sm:p-4"
-          >
-            <div className="flex items-center justify-between gap-3 px-2 pb-3">
-              <p className="text-sm font-medium">
-                {online > 0 ? "Ready to talk" : "Next free appointments"}
+        <div className="sm:pb-28 lg:pb-24">
+          <CallPreview call={call} />
+        </div>
+      </section>
+
+      {/* Real firms with real prices and free times. */}
+      {firms.length > 0 ? (
+        <section aria-labelledby="firms-now-heading" className="grid gap-8 pb-24 lg:pb-32">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="grid gap-3">
+              <h2 id="firms-now-heading" className={sectionTitle}>
+                {online > 0 ? "Ready to talk now" : "Lawyers you can book this week"}
+              </h2>
+              <p className="max-w-xl text-lg text-muted-foreground">
+                {online > 0 ? (
+                  <OnlineBadge count={online} />
+                ) : (
+                  <>Prices and next free times, straight from their diaries.</>
+                )}
               </p>
-              {online > 0 ? (
-                <OnlineBadge count={online} />
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {home?.firms ?? firms.length} verified firms
-                </p>
-              )}
             </div>
-            <ul className="grid gap-2">
-              {firms.map((firm) => (
+            <Link href="/find" className={buttonVariants({ variant: "outline", size: "touch" })}>
+              See all {home?.firms ? `${home.firms} ` : ""}firms and lawyers
+              <ChevronRight aria-hidden />
+            </Link>
+          </div>
+          <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 [&>li]:h-full">
+            {firms.map((firm) => (
+              <FirmCard key={firm.slug} firm={firm} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {/* Trust: the dark band. */}
+      <section
+        aria-labelledby="checks-heading"
+        className={cn(bleed, "bg-ink py-20 text-ink-foreground lg:py-28")}
+      >
+        <div className={cn(inner, "grid gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20")}>
+          <div className="grid content-start gap-5 lg:sticky lg:top-24 lg:self-start">
+            <ShieldMark />
+            <h2 id="checks-heading" className={sectionTitle}>
+              How we check every firm and lawyer
+            </h2>
+            <p className="max-w-md text-lg leading-relaxed text-ink-foreground/80">
+              Nobody is listed until one of our verifiers has done every check by hand. There is no
+              automatic approval, and the checks do not stop once someone is live.
+            </p>
+            <ul aria-label="Regulators we check against" className="flex flex-wrap gap-2 pt-2">
+              {["SRA", "Bar Standards Board", "CILEx Regulation", "IAA"].map((name) => (
                 <li
-                  key={firm.slug}
-                  className="relative flex items-center gap-3 rounded-2xl border bg-card p-3 shadow-sm transition-colors focus-within:ring-3 focus-within:ring-ring/50 hover:border-primary/50"
+                  key={name}
+                  className="rounded-full border border-ink-foreground/25 px-3 py-1 text-sm"
                 >
-                  <Picture fileId={firm.logoFileId} name={firm.name} className="size-12" />
-                  <div className="min-w-0 flex-1">
-                    <Link
-                      href={`/firms/${firm.slug}`}
-                      className="block truncate font-semibold outline-none after:absolute after:inset-0"
-                    >
-                      {firm.name}
-                    </Link>
-                    <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-                      {firm.town ? (
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="size-3.5" aria-hidden />
-                          {firm.town}
-                        </span>
-                      ) : null}
-                      {firm.online > 0 ? (
-                        <span className="font-medium text-ok">Online now</span>
-                      ) : firm.nextAvailable ? (
-                        <span className="inline-flex items-center gap-1">
-                          <CalendarClock className="size-3.5" aria-hidden />
-                          {formatDayTime(firm.nextAvailable)}
-                        </span>
-                      ) : null}
-                    </p>
-                  </div>
-                  {firm.fromPence !== null ? (
-                    <p className="text-right text-sm text-muted-foreground">
-                      from
-                      <strong className="block font-heading text-lg leading-tight text-foreground tabular-nums">
-                        {formatPounds(firm.fromPence)}
-                      </strong>
-                    </p>
-                  ) : null}
+                  {name}
                 </li>
               ))}
             </ul>
-            <Link
-              href="/find"
-              className={buttonVariants({
-                variant: "ghost",
-                className: "mt-2 h-11 w-full justify-between px-3",
-              })}
-            >
-              See all firms
-              <ChevronRight aria-hidden />
-            </Link>
-          </aside>
-        ) : null}
-      </section>
+            <div className="mt-4 grid gap-4 rounded-2xl bg-ink-foreground/[0.07] p-5 ring-1 ring-ink-foreground/15 sm:p-6">
+              <p className="flex gap-3">
+                <RefreshCw className="mt-1 size-5 shrink-0" aria-hidden />
+                <span>
+                  <strong className="block font-semibold">Every night</strong>
+                  <span className="text-ink-foreground/75">
+                    SRA firms and solicitors are checked against the SRA register.
+                  </span>
+                </span>
+              </p>
+              <p className="flex gap-3">
+                <CalendarClock className="mt-1 size-5 shrink-0" aria-hidden />
+                <span>
+                  <strong className="block font-semibold">Every 90 days</strong>
+                  <span className="text-ink-foreground/75">
+                    BSB, CILEx and IAA entries are checked again. Anyone who fails is taken off.
+                  </span>
+                </span>
+              </p>
+            </div>
+          </div>
 
-      <section aria-label="What you can rely on" className="border-y py-8">
-        <ul className="grid gap-6 sm:grid-cols-3">
-          {PROMISES.map((promise) => (
-            <li key={promise.title} className="flex gap-3">
-              <promise.icon className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
-              <div>
-                <h2 className="font-sans text-base font-semibold">{promise.title}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{promise.text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section aria-labelledby="ways-heading" className="grid gap-6 py-14">
-        <div>
-          <h2 id="ways-heading" className="text-3xl font-bold tracking-tight">
-            Two ways to get advice
-          </h2>
-          <p className="mt-2 max-w-xl text-muted-foreground">
-            Both are with a regulated lawyer, and both show the price before you start.
-          </p>
-        </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          <article className="grid content-start gap-4 rounded-2xl bg-primary p-6 text-primary-foreground">
-            <Video className="size-6" aria-hidden />
-            <h3 className="font-heading text-2xl font-semibold">Talk now</h3>
-            <p className="text-primary-foreground/85">
-              Pick a lawyer who is online and start a video call, usually within a few minutes.
-            </p>
-            <dl className="grid gap-2 border-t border-primary-foreground/20 pt-4 text-sm">
-              <div className="flex justify-between gap-4">
-                <dt className="text-primary-foreground/75">Length</dt>
-                <dd className="font-medium">15, 30 or 60 minutes</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-primary-foreground/75">How</dt>
-                <dd className="font-medium">Video call</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-primary-foreground/75">Payment</dt>
-                <dd className="text-right font-medium">Charged when the call starts</dd>
-              </div>
-            </dl>
-            <Link
-              href="/find?online=1"
-              className={buttonVariants({
-                variant: "secondary",
-                size: "touch",
-                className: "mt-1 w-fit",
-              })}
-            >
-              See who is online
-            </Link>
-          </article>
-          <article className="grid content-start gap-4 rounded-2xl border bg-card p-6">
-            <CalendarClock className="size-6 text-primary" aria-hidden />
-            <h3 className="font-heading text-2xl font-semibold">Book a time</h3>
-            <p className="text-muted-foreground">
-              Choose a service and a free slot that suits you. Some first calls are free.
-            </p>
-            <dl className="grid gap-2 border-t pt-4 text-sm">
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Length</dt>
-                <dd className="font-medium">15 minutes to 2 hours</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">How</dt>
-                <dd className="font-medium">Video, phone or in person</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Payment</dt>
-                <dd className="text-right font-medium">Paid, deposit or free, shown first</dd>
-              </div>
-            </dl>
-            <Link
-              href="/find"
-              className={buttonVariants({ size: "touch", className: "mt-1 w-fit" })}
-            >
-              Find a firm
-            </Link>
-          </article>
+          <div className="grid gap-6">
+            <ol aria-label="Checks before anyone is listed" className="relative grid gap-0">
+              {CHECKS.map((check, index) => (
+                <li key={check.title} className="relative flex gap-5 pb-7 last:pb-0">
+                  {index < CHECKS.length - 1 ? (
+                    <span
+                      aria-hidden
+                      className="absolute top-11 bottom-0 left-[1.3125rem] w-px bg-ink-foreground/20"
+                    />
+                  ) : null}
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ink-foreground/10 ring-1 ring-ink-foreground/20">
+                    <check.icon className="size-5" aria-hidden />
+                  </span>
+                  <div className="grid gap-1 pt-1.5">
+                    <h3 className="text-lg font-semibold">{check.title}</h3>
+                    <p className="max-w-xl leading-relaxed text-ink-foreground/75">{check.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
       </section>
 
+      {/* Two ways to get advice, with a large picture of a real lawyer and their next free time. */}
       <section
-        aria-labelledby="how-heading"
-        className="grid gap-8 pb-14 lg:grid-cols-[0.8fr_1.2fr]"
+        aria-labelledby="ways-heading"
+        className="grid items-center gap-12 py-24 lg:grid-cols-[1fr_1fr] lg:gap-20 lg:py-32"
       >
-        <div>
-          <h2 id="how-heading" className="text-3xl font-bold tracking-tight">
+        <div className="grid gap-10">
+          <div className="grid gap-4">
+            <h2 id="ways-heading" className={sectionTitle}>
+              Two ways to get advice
+            </h2>
+            <p className="max-w-lg text-lg text-muted-foreground">
+              Both are with a regulated lawyer, and both show the price before you start. The price
+              you see is the price you pay: we never add a fee for you.
+            </p>
+          </div>
+          <Way
+            icon={Video}
+            title="Talk now"
+            text="Pick a lawyer who is online and start a video call, usually within a few minutes. Choose 15, 30 or 60 minutes. Your card is only charged once you and the lawyer are both in the call."
+            href="/find?online=1"
+            action="See who is online"
+            primary
+          />
+          <Way
+            icon={CalendarClock}
+            title="Book a time"
+            text="Choose a service and a free slot that suits you, by video, phone or in person. Paid, deposit or free, always shown first. Some first calls are free."
+            href="/find"
+            action="Find a time"
+          />
+        </div>
+        <BookingPreview booking={booking ?? call} />
+      </section>
+
+      {/* How it works: a real sequence, so it is numbered. */}
+      <section aria-labelledby="how-heading" className="grid gap-10 border-t pt-20 pb-24 lg:pb-32">
+        <div className="grid gap-3">
+          <h2 id="how-heading" className={sectionTitle}>
             How it works
           </h2>
-          <p className="mt-2 max-w-sm text-muted-foreground">
+          <p className="max-w-xl text-lg text-muted-foreground">
             Three steps, no account to create. You only give your name, email and phone when you
             book.
           </p>
         </div>
-        <ol className="grid gap-0">
+        <ol className="grid gap-10 md:grid-cols-3 md:gap-12">
           {STEPS.map((step, index) => (
-            <li key={step.title} className="flex gap-4 border-t py-5 first:border-t-0 first:pt-0">
-              <span
-                aria-hidden
-                className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary font-heading font-semibold text-secondary-foreground"
-              >
+            <li key={step.title} className="grid content-start gap-3">
+              <span aria-hidden className="font-heading text-5xl leading-none text-primary">
                 {index + 1}
               </span>
-              <div>
-                <h3 className="font-semibold">{step.title}</h3>
-                <p className="mt-1 text-muted-foreground">{step.text}</p>
-              </div>
+              <h3 className="text-xl font-semibold">{step.title}</h3>
+              <p className="text-lg leading-relaxed text-muted-foreground">{step.text}</p>
             </li>
           ))}
         </ol>
       </section>
 
       {areas.length > 0 ? (
-        <section aria-labelledby="areas-heading" className="grid gap-6 pb-14">
-          <h2 id="areas-heading" className="text-3xl font-bold tracking-tight">
+        <section aria-labelledby="areas-heading" className="grid gap-10 pb-24 lg:pb-32">
+          <h2 id="areas-heading" className={sectionTitle}>
             What do you need help with?
           </h2>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid border-t md:grid-cols-2 md:gap-x-12">
             {areas.map((area) => (
-              <li key={area.slug}>
+              <li key={area.slug} className="border-b">
                 <Link
                   href={`/${area.slug}-lawyer`}
-                  className="group flex h-full flex-col gap-2 rounded-2xl border bg-card p-5 outline-none transition-colors hover:border-primary/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="group flex items-start justify-between gap-6 py-6 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
-                  <span className="flex items-center justify-between gap-3 font-heading text-lg font-semibold">
-                    {area.name}
-                    <ChevronRight
-                      className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-                      aria-hidden
-                    />
+                  <span className="grid gap-1.5">
+                    <span className="font-heading text-2xl font-medium tracking-tight group-hover:text-primary">
+                      {area.name}
+                    </span>
+                    {area.intro ? (
+                      <span className="line-clamp-2 max-w-md text-muted-foreground">
+                        {area.intro}
+                      </span>
+                    ) : null}
                   </span>
-                  {area.intro ? (
-                    <span className="line-clamp-3 text-sm text-muted-foreground">{area.intro}</span>
-                  ) : null}
+                  <ChevronRight
+                    className="mt-2 size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                    aria-hidden
+                  />
                 </Link>
               </li>
             ))}
@@ -341,38 +373,67 @@ export default async function HomePage() {
 
       <section
         aria-labelledby="faq-heading"
-        className="grid gap-8 pb-14 lg:grid-cols-[0.8fr_1.2fr]"
+        className="grid gap-10 pb-24 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20 lg:pb-32"
       >
-        <h2 id="faq-heading" className="text-3xl font-bold tracking-tight">
-          Questions people ask
-        </h2>
-        <div className="divide-y rounded-2xl border bg-card">
+        <div className="grid content-start gap-5 lg:sticky lg:top-24">
+          <h2 id="faq-heading" className={sectionTitle}>
+            Questions people ask
+          </h2>
+          <p className="max-w-sm text-lg text-muted-foreground">
+            Each firm page also shows the full price details, the cancellation rule and what is and
+            is not included.
+          </p>
+          <div className="grid gap-3 rounded-2xl bg-secondary p-5 text-secondary-foreground">
+            <p className="flex gap-3">
+              <BadgeCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+              <span>
+                Not happy with the advice? Complain to the firm or lawyer first, then the Legal
+                Ombudsman.{" "}
+                <Link href="/legal/complaints" className="font-medium underline underline-offset-4">
+                  How complaints work
+                </Link>
+              </span>
+            </p>
+            <p className="flex gap-3">
+              <PhoneCall className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+              <span>
+                In immediate danger? Call <strong>999</strong>. This service is not for emergencies.
+              </span>
+            </p>
+          </div>
+        </div>
+        <div className="divide-y border-y">
           {QUESTIONS.map((item) => (
             <details key={item.q} className="group">
-              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-3 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
                 {item.q}
                 <ChevronRight
-                  className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
+                  className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
                   aria-hidden
                 />
               </summary>
-              <p className="px-5 pb-4 text-muted-foreground">{item.a}</p>
+              <p className="max-w-2xl pb-5 text-lg leading-relaxed text-muted-foreground">
+                {item.a}
+              </p>
             </details>
           ))}
         </div>
       </section>
 
+      {/* For firms and lawyers: the coloured band. */}
       <section
-        aria-labelledby="firms-heading"
-        className="grid gap-5 rounded-3xl bg-foreground p-6 text-background sm:p-10 lg:grid-cols-[1fr_auto] lg:items-center"
+        aria-labelledby="join-heading"
+        className="grid gap-8 rounded-3xl bg-primary p-8 text-primary-foreground sm:p-12 lg:grid-cols-[1fr_auto] lg:items-center lg:p-16"
       >
-        <div>
-          <h2 id="firms-heading" className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Run a law firm? Get new clients without paying up front.
+        <div className="grid gap-4">
+          <h2 id="join-heading" className={cn(sectionTitle, "max-w-2xl")}>
+            Run a law firm, or practise on your own? Get new clients without paying up front.
           </h2>
-          <p className="mt-2 max-w-xl text-background/75">
-            Listing is free. You set your own prices and hours, clients pay your firm directly
-            through Stripe, and you pay a fee only when we bring you a new client.
+          <p className="max-w-2xl text-lg text-primary-foreground/85">
+            Firms regulated by the SRA, CILEx Regulation or the IAA can join, and so can freelance
+            solicitors, Public Access barristers and CILEx lawyers. Listing is free. You set your
+            own prices and hours, clients pay you directly through Stripe, and you pay a fee only
+            when we bring you a new client.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -380,14 +441,15 @@ export default async function HomePage() {
             href="/portal/signup"
             className={buttonVariants({ variant: "secondary", size: "touch" })}
           >
-            Join as a law firm
+            Join as a firm or lawyer
           </Link>
           <Link
             href="/portal/login"
             className={buttonVariants({
               variant: "ghost",
               size: "touch",
-              className: "text-background hover:bg-background/10 hover:text-background",
+              className:
+                "text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground",
             })}
           >
             Firm log in
@@ -395,5 +457,209 @@ export default async function HomePage() {
         </div>
       </section>
     </>
+  );
+}
+
+function ShieldMark() {
+  return (
+    <span className="grid size-12 place-items-center rounded-2xl bg-ink-foreground text-ink">
+      <BadgeCheck className="size-6" aria-hidden />
+    </span>
+  );
+}
+
+function Way({
+  icon: Icon,
+  title,
+  text,
+  href,
+  action,
+  primary,
+}: {
+  icon: typeof Video;
+  title: string;
+  text: string;
+  href: string;
+  action: string;
+  primary?: boolean;
+}) {
+  return (
+    <div className="grid gap-3 border-l-2 border-primary pl-6">
+      <h3 className="flex items-center gap-2.5 font-heading text-2xl font-medium">
+        <Icon className="size-5 text-primary" aria-hidden />
+        {title}
+      </h3>
+      <p className="max-w-lg text-lg leading-relaxed text-muted-foreground">{text}</p>
+      <Link
+        href={href}
+        className={buttonVariants({
+          variant: primary ? "default" : "outline",
+          size: "touch",
+          className: "mt-1 w-fit",
+        })}
+      >
+        {action}
+      </Link>
+    </div>
+  );
+}
+
+type Featured = ReturnType<typeof featured>;
+
+/**
+ * The call room as a client sees it, drawn with the same parts as the real one (dark stage,
+ * time left, mute, camera, leave), filled with a real listed lawyer and their real price.
+ */
+function CallPreview({ call }: { call: Featured }) {
+  const person = call?.person;
+  const firm = call?.firm;
+  return (
+    <figure className="mx-auto w-full max-w-xl lg:mr-0">
+      <div className="relative">
+        <div
+          aria-hidden
+          className="overflow-hidden rounded-[1.75rem] bg-neutral-950 text-white shadow-2xl shadow-primary/20 ring-1 ring-black/10"
+        >
+          <div className="flex items-center justify-between gap-3 px-5 py-4">
+            <div className="min-w-0">
+              <p className="truncate font-semibold">{person?.name ?? "Your lawyer"}</p>
+              <p className="truncate text-sm text-white/70">30-minute call</p>
+            </div>
+            <span className="rounded-full bg-white/10 px-3 py-1 font-medium tabular-nums">
+              24:18 left
+            </span>
+          </div>
+          <div className="relative mx-3 aspect-[4/3] overflow-hidden rounded-2xl bg-neutral-800">
+            {person?.photoFileId ? (
+              // eslint-disable-next-line @next/next/no-img-element -- served by our own API
+              <img
+                src={`/api/public/files/${person.photoFileId}`}
+                alt=""
+                className="size-full object-cover object-[50%_25%]"
+              />
+            ) : (
+              <div className="grid size-full place-items-center">
+                <Picture
+                  fileId={null}
+                  name={person?.name ?? "Lawyer"}
+                  round
+                  className="size-24 border-white/20 bg-white/10 text-2xl text-white"
+                />
+              </div>
+            )}
+            <div className="absolute right-3 bottom-3 grid aspect-[3/4] w-24 place-items-center rounded-xl border border-white/20 bg-neutral-700 text-xs text-white/80 sm:w-28">
+              You
+            </div>
+          </div>
+          <div className="flex items-center justify-center gap-4 px-4 py-5">
+            <span className="grid size-12 place-items-center rounded-full bg-white/15">
+              <Mic className="size-5" />
+            </span>
+            <span className="grid size-12 place-items-center rounded-full bg-white/15">
+              <Video className="size-5" />
+            </span>
+            <span className="grid size-12 place-items-center rounded-full bg-red-600">
+              <PhoneOff className="size-5" />
+            </span>
+          </div>
+        </div>
+
+        {firm ? (
+          <div className="relative mt-4 grid gap-2 rounded-2xl border bg-card p-4 text-card-foreground shadow-xl sm:absolute sm:top-[calc(100%-1.75rem)] sm:-left-10 sm:mt-0 sm:w-[19rem]">
+            <p className="text-sm text-muted-foreground">
+              {firm.individual ? "Practising on their own" : firm.name}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <RegulatorBadge regulator={firm.regulator} iaaLevel={firm.iaaLevel} />
+              {firm.online > 0 ? <OnlineBadge /> : null}
+            </div>
+            {firm.fromPence !== null ? (
+              <p className="flex items-baseline justify-between gap-3 border-t pt-2">
+                <span className="text-sm text-muted-foreground">Calls from</span>
+                <strong className="font-heading text-2xl font-medium tabular-nums">
+                  {formatPounds(firm.fromPence)}
+                </strong>
+              </p>
+            ) : null}
+            <p className="text-sm text-muted-foreground">
+              Charged only once you are both in the call.
+            </p>
+            <Link
+              href={`/firms/${firm.slug}`}
+              className="text-sm font-medium text-primary underline-offset-4 outline-none after:absolute after:inset-0 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {firm.individual ? `See ${person?.name ?? "their"} profile` : `See ${firm.name}`}
+            </Link>
+          </div>
+        ) : null}
+      </div>
+      <figcaption className="mt-4 text-sm text-muted-foreground sm:ml-auto sm:max-w-[15rem] sm:text-right">
+        What a call looks like. The time left counts down; the call ends by itself.
+      </figcaption>
+    </figure>
+  );
+}
+
+/** A large photo of a listed lawyer with their real next free time and price. */
+function BookingPreview({ booking }: { booking: Featured }) {
+  if (!booking) return null;
+  const { firm, person } = booking;
+  return (
+    <div className="relative">
+      <div className="relative aspect-[4/5] overflow-hidden rounded-[2rem] bg-muted sm:aspect-[5/5] lg:aspect-[4/5]">
+        {person?.photoFileId ? (
+          // eslint-disable-next-line @next/next/no-img-element -- served by our own API
+          <img
+            src={`/api/public/files/${person.photoFileId}`}
+            alt={person.name}
+            className="size-full object-cover object-[50%_20%]"
+          />
+        ) : (
+          <div className="grid size-full place-items-center">
+            <Picture
+              fileId={null}
+              name={person?.name ?? firm.name}
+              round
+              className="size-32 text-3xl"
+            />
+          </div>
+        )}
+      </div>
+      <div className="relative mx-4 -mt-24 grid gap-3 rounded-2xl border bg-card p-5 shadow-xl sm:absolute sm:right-6 sm:bottom-6 sm:left-6 sm:mx-0 sm:mt-0">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="truncate text-lg font-semibold">{person?.name ?? firm.name}</p>
+            <p className="truncate text-sm text-muted-foreground">
+              {firm.individual ? firm.areas.join(", ") : firm.name}
+            </p>
+          </div>
+          <RegulatorBadge regulator={firm.regulator} iaaLevel={firm.iaaLevel} />
+        </div>
+        <div className="flex flex-wrap items-end justify-between gap-3 border-t pt-3">
+          {firm.nextAvailable ? (
+            <p className="text-sm text-muted-foreground">
+              Next free
+              <strong className="block text-base font-semibold text-foreground">
+                {formatDayTime(firm.nextAvailable)}
+              </strong>
+            </p>
+          ) : null}
+          {firm.fromPence !== null ? (
+            <p className="text-right text-sm text-muted-foreground">
+              from
+              <strong className="block font-heading text-2xl leading-tight font-medium text-foreground tabular-nums">
+                {formatPounds(firm.fromPence)}
+              </strong>
+            </p>
+          ) : null}
+        </div>
+        <Link
+          href={`/firms/${firm.slug}/book`}
+          className={buttonVariants({ size: "touch", className: "w-full" })}
+        >
+          Book a time
+        </Link>
+      </div>
+    </div>
   );
 }

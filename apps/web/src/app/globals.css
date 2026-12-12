@@ -4,8 +4,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@theme {
+  /* The public site's content width: 1240px. */
+  --container-site: 77.5rem;
+}
+
 @theme inline {
   --color-canvas: var(--canvas);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
   --color-warn: var(--warn);
@@ -91,6 +98,9 @@
   --ok-soft: oklch(0.95 0.04 155);
   --warn: oklch(0.45 0.1 70);
   --warn-soft: oklch(0.96 0.05 85);
+  /* The deep band on the public site (trust section). */
+  --ink: oklch(0.25 0.04 215);
+  --ink-foreground: oklch(0.97 0.006 210);
 }
 
 .dark {
@@ -130,6 +140,8 @@
   --ok-soft: oklch(0.3 0.05 155);
   --warn: oklch(0.85 0.11 85);
   --warn-soft: oklch(0.32 0.05 75);
+  --ink: oklch(0.23 0.035 205);
+  --ink-foreground: oklch(0.97 0.006 210);
 }
 
 @layer base {
@@ -142,6 +154,7 @@
   h1,
   h2 {
     @apply font-heading;
+    font-optical-sizing: auto;
   }
   html {
     @apply font-sans;

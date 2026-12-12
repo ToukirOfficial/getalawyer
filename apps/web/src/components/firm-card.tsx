@@ -73,11 +73,38 @@ const Tags = ({ items }: { items: string[] }) => (
   </ul>
 );
 
+/** The firm's lawyers as overlapping round photos, initials when one has none. */
+export function TeamFaces({ team, className }: { team: FirmCardDto["team"]; className?: string }) {
+  if (team.length === 0) return null;
+  return (
+    <span className={cn("flex items-center", className)}>
+      <span className="flex -space-x-2">
+        {team.map((person) => (
+          <Picture
+            key={person.name}
+            fileId={person.photoFileId}
+            name={person.name}
+            round
+            className="size-8 border-2 border-card text-[0.65rem]"
+          />
+        ))}
+      </span>
+      <span className="sr-only">Lawyers: {team.map((person) => person.name).join(", ")}</span>
+    </span>
+  );
+}
+
 /** C-04. The whole card is one link, so it is one big target on a phone. */
 export function FirmCard({ firm }: { firm: FirmCardDto }) {
+  // An individual lawyer's card shows their own photo; a firm shows its logo and its lawyers.
+  const lead = firm.individual ? firm.team[0] : undefined;
   return (
     <li className="relative flex gap-4 rounded-xl border bg-card p-4 transition-colors focus-within:ring-3 focus-within:ring-ring/50 hover:border-primary/50">
-      <Picture fileId={firm.logoFileId} name={firm.name} />
+      {lead ? (
+        <Picture fileId={lead.photoFileId} name={lead.name} round />
+      ) : (
+        <Picture fileId={firm.logoFileId} name={firm.name} />
+      )}
       <div className="grid min-w-0 flex-1 gap-2">
         <div className="flex items-start justify-between gap-3">
           <h3 className="min-w-0 font-semibold">
@@ -101,6 +128,7 @@ export function FirmCard({ firm }: { firm: FirmCardDto }) {
           ) : null}
         </div>
         <Tags items={firm.areas} />
+        {!firm.individual ? <TeamFaces team={firm.team} /> : null}
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
           {firm.town ? (
             <span className="inline-flex items-center gap-1">

@@ -4,6 +4,7 @@ import { Brand, SafetyNote } from "./brand";
 import { CookieBanner } from "./cookie-banner";
 import { ThemeToggle } from "./theme";
 import { buttonVariants } from "./ui/button";
+import { cn } from "@/lib/utils";
 
 /** Legal pages a visitor can read, in footer order (C-26). */
 export const PUBLIC_LEGAL = ["terms", "privacy", "cookies", "fees", "complaints"] as const;
@@ -11,7 +12,7 @@ export const PUBLIC_LEGAL = ["terms", "privacy", "cookies", "fees", "complaints"
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 w-full max-w-site items-center justify-between gap-2 px-4 sm:px-6">
         <Brand />
         <nav aria-label="Main" className="flex items-center gap-1">
           <Link
@@ -42,19 +43,26 @@ export function SiteHeader() {
   );
 }
 
+/** Where visitors can write to us: the address our emails come from. */
+const contactEmail = process.env.MAIL_FROM?.match(/<([^>]+)>/)?.[1] ?? null;
+
 export function SiteFooter() {
   const link = "underline-offset-4 hover:underline";
   return (
-    <footer className="mt-16 border-t bg-card">
-      <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-10 text-sm sm:px-6 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        <div className="grid content-start gap-3">
+    <footer className="mt-24 border-t bg-card">
+      <div className="mx-auto grid w-full max-w-site gap-10 px-4 py-14 text-[0.9375rem] sm:px-6 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+        <div className="grid content-start gap-4">
           <Brand />
-          <p className="max-w-xs text-muted-foreground">
+          <p className="max-w-sm text-muted-foreground">
             <strong className="text-foreground">A marketplace, not a law firm.</strong> Legal advice
-            is given by the regulated firm you choose, and your contract is with that firm.
+            is given by the regulated firm or lawyer you choose, and your contract is with them.
+          </p>
+          <p className="max-w-sm text-muted-foreground">
+            Every firm and lawyer listed is regulated by the SRA, the Bar Standards Board, CILEx
+            Regulation or the IAA. Each card shows which, with a link to their register entry.
           </p>
         </div>
-        <nav aria-label="For clients" className="grid content-start gap-2.5">
+        <nav aria-label="For clients" className="grid content-start gap-3">
           <p className="font-semibold">For clients</p>
           <Link href="/find" className={link}>
             Find a lawyer
@@ -65,31 +73,48 @@ export function SiteFooter() {
           <Link href="/legal/fees" className={link}>
             {LEGAL_LABELS.fees}
           </Link>
-          <Link href="/legal/complaints" className={link}>
-            {LEGAL_LABELS.complaints}
-          </Link>
         </nav>
-        <nav aria-label="For law firms" className="grid content-start gap-2.5">
-          <p className="font-semibold">For law firms</p>
+        <nav aria-label="For lawyers" className="grid content-start gap-3">
+          <p className="font-semibold">For law firms and lawyers</p>
           <Link href="/portal/signup" className={link}>
-            Join as a law firm
+            Join as a firm or lawyer
           </Link>
           <Link href="/portal/login" className={link}>
             Firm log in
           </Link>
-        </nav>
-        <nav aria-label="Legal" className="grid content-start gap-2.5">
-          <p className="font-semibold">Legal</p>
           {PUBLIC_LEGAL.filter((key) => key !== "fees" && key !== "complaints").map((key) => (
             <Link key={key} href={`/legal/${key}`} className={link}>
               {LEGAL_LABELS[key]}
             </Link>
           ))}
         </nav>
+        <div className="grid content-start gap-3">
+          <p className="font-semibold">Help and complaints</p>
+          <p className="text-muted-foreground">
+            Unhappy with the advice? Complain to the firm or lawyer first, then the Legal Ombudsman.{" "}
+            <Link href="/legal/complaints" className={cn(link, "text-foreground underline")}>
+              {LEGAL_LABELS.complaints}
+            </Link>
+          </p>
+          {contactEmail ? (
+            <p className="text-muted-foreground">
+              A problem with a booking or payment?{" "}
+              <a
+                href={`mailto:${contactEmail}`}
+                className="text-foreground underline underline-offset-4"
+              >
+                {contactEmail}
+              </a>
+            </p>
+          ) : null}
+        </div>
       </div>
       <div className="border-t">
-        <div className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6">
+        <div className="mx-auto flex w-full max-w-site flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-6">
           <SafetyNote />
+          <p className="text-sm text-muted-foreground">
+            Get A Lawyer is not a law firm and gives no legal advice.
+          </p>
         </div>
       </div>
     </footer>
@@ -99,7 +124,7 @@ export function SiteFooter() {
 /** The frame of every public page. */
 export function SiteShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col overflow-x-clip">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-background focus:px-3 focus:py-2 focus:ring-3 focus:ring-ring/50"
@@ -107,7 +132,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
         Skip to the main content
       </a>
       <SiteHeader />
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6">
+      <main id="main" className="mx-auto w-full max-w-site flex-1 px-4 sm:px-6">
         {children}
       </main>
       <SiteFooter />

@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/states";
 export const metadata: Metadata = {
   title: "Find a lawyer",
   description:
-    "Verified UK law firms with fixed prices. Filter by area of law, language and distance.",
+    "Verified UK law firms and lawyers with fixed prices. Filter by area of law, language and distance.",
 };
 
 export default async function FindPage({
@@ -26,7 +26,8 @@ export default async function FindPage({
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">Find a lawyer</h1>
         <p className="mt-1 text-muted-foreground">
-          Every firm here is checked against the SRA register. Prices are shown up front.
+          Every firm and lawyer here is checked against their regulator’s register: the SRA, BSB,
+          CILEx Regulation or IAA. Prices are shown up front.
         </p>
       </div>
       <DirectoryFilters action="/find" search={search} areas={home?.areas ?? []} />

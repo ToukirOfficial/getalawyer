@@ -72,7 +72,15 @@ const cardSelect = {
     },
   },
   talkNowPrices: { where: { enabled: true }, select: { minutes: true, pricePence: true } },
-  lawyers: { where: listedLawyer, select: { id: true }, orderBy: { createdAt: "asc" } },
+  lawyers: {
+    where: listedLawyer,
+    select: {
+      id: true,
+      photoFileId: true,
+      member: { select: { user: { select: { name: true } } } },
+    },
+    orderBy: { createdAt: "asc" },
+  },
 } satisfies Prisma.FirmSelect;
 type CardRow = Prisma.FirmGetPayload<{ select: typeof cardSelect }>;
 
@@ -197,6 +205,9 @@ export class DirectoryService {
       iaaLevel: firm.iaaLevel,
       individual: firm.accountType === "individual",
       logoFileId: firm.logoFileId,
+      team: firm.lawyers
+        .slice(0, 3)
+        .map((lawyer) => ({ name: lawyer.member.user.name, photoFileId: lawyer.photoFileId })),
       areas: firm.areas.map((link) => link.area.name),
       languages: firm.languages,
       town: firm.offices[0]?.town ?? null,
