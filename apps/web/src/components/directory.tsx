@@ -7,7 +7,8 @@ import {
   SERVICE_MODE_LABELS,
   SERVICE_MODES,
 } from "@gal/shared";
-import { FirmCard, LawyerCard } from "./firm-card";
+import { LawyerCard } from "./firm-card";
+import { ResultCard } from "./result-card";
 import { SelectField, TextField, TickField } from "./form";
 import { EmptyState } from "./states";
 import { Button, buttonVariants } from "./ui/button";
@@ -35,20 +36,38 @@ export function DirectoryFilters({
   action,
   search,
   areas,
+  sidebar = false,
 }: {
   action: string;
   search: DirectorySearch;
   /** Left out on an area page, where the area is fixed. */
   areas?: PublicAreaDto[];
+  /**
+   * The glass sidebar on /find: the search pill above already has the area, place and talk-now
+   * choice, so they are carried as hidden fields here.
+   */
+  sidebar?: boolean;
 }) {
   return (
     <form
       action={action}
       method="get"
       aria-label="Filter the list"
-      className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3"
+      className={
+        sidebar
+          ? "glass grid content-start gap-5 rounded-3xl p-5 lg:sticky lg:top-28"
+          : "glass grid gap-4 rounded-3xl p-5 sm:grid-cols-2 lg:grid-cols-3"
+      }
     >
-      {areas ? (
+      {sidebar ? (
+        <>
+          <p className="eyebrow text-primary">[ Filters ]</p>
+          {(["area", "near", "online"] as const).map((key) =>
+            search[key] ? <input key={key} type="hidden" name={key} value={search[key]} /> : null,
+          )}
+        </>
+      ) : null}
+      {areas && !sidebar ? (
         <SelectField label="Area of law" name="area" defaultValue={search.area ?? ""}>
           <option value="">Any area</option>
           {areas.map((area) => (
@@ -58,14 +77,16 @@ export function DirectoryFilters({
           ))}
         </SelectField>
       ) : null}
-      <TextField
-        label="Town or postcode"
-        name="near"
-        defaultValue={search.near ?? ""}
-        maxLength={60}
-        autoComplete="postal-code"
-        placeholder="Leeds or LS1 4DY"
-      />
+      {sidebar ? null : (
+        <TextField
+          label="Town or postcode"
+          name="near"
+          defaultValue={search.near ?? ""}
+          maxLength={60}
+          autoComplete="postal-code"
+          placeholder="Leeds or LS1 4DY"
+        />
+      )}
       <SelectField label="Within" name="miles" defaultValue={search.miles ?? "25"}>
         {SEARCH_MILES.map((miles) => (
           <option key={miles} value={miles}>
@@ -89,11 +110,19 @@ export function DirectoryFilters({
           </option>
         ))}
       </SelectField>
-      <div className="flex flex-wrap items-end justify-between gap-3 sm:col-span-2 lg:col-span-1">
-        <TickField name="online" value="1" defaultChecked={Boolean(search.online)}>
-          Online now
-        </TickField>
-        <div className="flex gap-2">
+      <div
+        className={
+          sidebar
+            ? "grid gap-3"
+            : "flex flex-wrap items-end justify-between gap-3 sm:col-span-2 lg:col-span-1"
+        }
+      >
+        {sidebar ? null : (
+          <TickField name="online" value="1" defaultChecked={Boolean(search.online)}>
+            Online now
+          </TickField>
+        )}
+        <div className={sidebar ? "flex flex-row-reverse justify-end gap-2" : "flex gap-2"}>
           <Link href={action} className={buttonVariants({ variant: "ghost", size: "touch" })}>
             Clear
           </Link>
@@ -127,14 +156,15 @@ export function DirectoryResults({
   return (
     <div className="grid gap-6">
       {result.placeNotFound ? (
-        <p role="status" className="rounded-lg border bg-warn-soft px-3 py-2.5 text-sm text-warn">
+        <p role="status" className="rounded-2xl border bg-warn-soft px-4 py-3 text-sm text-warn">
           We could not find “{search.near}”, so firms everywhere are shown. Try a full postcode or a
           nearby town.
         </p>
       ) : null}
       {result.onlineLawyers.length > 0 ? (
         <section aria-labelledby="online-heading" className="grid gap-3">
-          <h2 id="online-heading" className="text-lg font-semibold">
+          <h2 id="online-heading" className="flex items-center gap-2.5 text-lg font-semibold">
+            <span className="live-dot" aria-hidden />
             Online now
           </h2>
           <ul className="grid gap-3 sm:grid-cols-2">
@@ -163,9 +193,13 @@ export function DirectoryResults({
               : "Try a wider distance or fewer filters."}
           </EmptyState>
         ) : (
-          <ul className="grid gap-3">
+          <ul className="grid gap-4">
             {result.firms.map((firm) => (
-              <FirmCard key={firm.slug} firm={firm} />
+              <ResultCard
+                key={firm.slug}
+                firm={firm}
+                online={result.onlineLawyers.find((lawyer) => lawyer.firm.slug === firm.slug)}
+              />
             ))}
           </ul>
         )}

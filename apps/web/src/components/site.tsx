@@ -11,13 +11,13 @@ export const PUBLIC_LEGAL = ["terms", "privacy", "cookies", "fees", "complaints"
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
-      <div className="mx-auto flex h-16 w-full max-w-site items-center justify-between gap-2 px-4 sm:px-6">
+    <header className="fixed inset-x-0 top-3 z-40 px-3 sm:top-4 sm:px-6">
+      <div className="glass mx-auto flex h-14 w-full max-w-site items-center justify-between gap-2 rounded-full pr-1.5 pl-4 sm:pl-5">
         <Brand />
-        <nav aria-label="Main" className="flex items-center gap-1">
+        <nav aria-label="Main" className="flex items-center gap-0.5">
           <Link
             href="/find"
-            className={buttonVariants({ variant: "ghost", className: "h-11 px-3" })}
+            className={buttonVariants({ variant: "ghost", className: "h-11 px-3 sm:px-4" })}
           >
             Find a lawyer
           </Link>
@@ -25,7 +25,7 @@ export function SiteHeader() {
             href="/portal/login"
             className={buttonVariants({
               variant: "ghost",
-              className: "hidden h-11 px-3 sm:inline-flex",
+              className: "hidden h-11 px-4 sm:inline-flex",
             })}
           >
             Firm log in
@@ -33,7 +33,7 @@ export function SiteHeader() {
           <ThemeToggle />
           <Link
             href="/portal/signup"
-            className={buttonVariants({ className: "ml-1 hidden h-11 px-4 md:inline-flex" })}
+            className={buttonVariants({ className: "ml-1 hidden h-11 px-5 md:inline-flex" })}
           >
             Join as a firm
           </Link>
@@ -49,8 +49,9 @@ const contactEmail = process.env.MAIL_FROM?.match(/<([^>]+)>/)?.[1] ?? null;
 export function SiteFooter() {
   const link = "underline-offset-4 hover:underline";
   return (
-    <footer className="mt-24 border-t bg-card">
-      <div className="mx-auto grid w-full max-w-site gap-10 px-4 py-14 text-[0.9375rem] sm:px-6 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+    <footer className="grain relative mt-24 overflow-hidden border-t bg-ink text-ink-foreground [--muted-foreground:oklch(0.78_0.02_165)] [--foreground:var(--ink-foreground)] [--border:oklch(1_0_0/10%)]">
+      <div aria-hidden className="blob -top-40 left-1/2 size-[36rem] -translate-x-1/2 opacity-25" />
+      <div className="relative mx-auto grid w-full max-w-site gap-10 px-4 py-16 text-[0.9375rem] sm:px-6 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
         <div className="grid content-start gap-4">
           <Brand />
           <p className="max-w-sm text-muted-foreground">
@@ -63,7 +64,7 @@ export function SiteFooter() {
           </p>
         </div>
         <nav aria-label="For clients" className="grid content-start gap-3">
-          <p className="font-semibold">For clients</p>
+          <p className="eyebrow text-muted-foreground">[ For clients ]</p>
           <Link href="/find" className={link}>
             Find a lawyer
           </Link>
@@ -75,7 +76,7 @@ export function SiteFooter() {
           </Link>
         </nav>
         <nav aria-label="For lawyers" className="grid content-start gap-3">
-          <p className="font-semibold">For law firms and lawyers</p>
+          <p className="eyebrow text-muted-foreground">[ For firms and lawyers ]</p>
           <Link href="/portal/signup" className={link}>
             Join as a firm or lawyer
           </Link>
@@ -89,7 +90,7 @@ export function SiteFooter() {
           ))}
         </nav>
         <div className="grid content-start gap-3">
-          <p className="font-semibold">Help and complaints</p>
+          <p className="eyebrow text-muted-foreground">[ Help and complaints ]</p>
           <p className="text-muted-foreground">
             Unhappy with the advice? Complain to the firm or lawyer first, then the Legal Ombudsman.{" "}
             <Link href="/legal/complaints" className={cn(link, "text-foreground underline")}>
@@ -109,7 +110,7 @@ export function SiteFooter() {
           ) : null}
         </div>
       </div>
-      <div className="border-t">
+      <div className="relative border-t">
         <div className="mx-auto flex w-full max-w-site flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-6">
           <SafetyNote />
           <p className="text-sm text-muted-foreground">
@@ -132,6 +133,8 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
         Skip to the main content
       </a>
       <SiteHeader />
+      {/* Room for the floating header; the home hero pulls up underneath it. */}
+      <div aria-hidden className="h-20 sm:h-22" />
       <main id="main" className="mx-auto w-full max-w-site flex-1 px-4 sm:px-6">
         {children}
       </main>

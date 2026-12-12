@@ -497,6 +497,8 @@ export interface FirmCardDto {
   online: number;
   /** The next free appointment, when nobody is online. */
   nextAvailable: string | null;
+  /** Up to four next free appointment times for its shortest service, soonest first. */
+  nextSlots: string[];
   miles: number | null;
 }
 

@@ -203,18 +203,25 @@ export class AvailabilityService {
     });
   }
 
-  /** The first free slot in the next two weeks, looking at the next two days first. */
-  async nextSlot(question: Omit<SlotQuestion, "from" | "to">): Promise<Slot | null> {
+  /** The next few distinct start times, soonest first: the next two days, then up to two weeks. */
+  async nextSlots(question: Omit<SlotQuestion, "from" | "to">, count: number): Promise<Slot[]> {
     const day = 86_400_000;
     const start = question.now;
     const soon = new Date(start.getTime() + 2 * day);
-    const [first] = await this.slots({ ...question, from: start, to: soon });
-    if (first) return first;
-    const [later] = await this.slots({
-      ...question,
-      from: soon,
-      to: new Date(start.getTime() + 14 * day),
-    });
-    return later ?? null;
+    const picked: Slot[] = [];
+    const seen = new Set<number>();
+    const take = (slots: Slot[]) => {
+      for (const slot of slots) {
+        if (picked.length >= count) return;
+        if (seen.has(slot.start.getTime())) continue;
+        seen.add(slot.start.getTime());
+        picked.push(slot);
+      }
+    };
+    take(await this.slots({ ...question, from: start, to: soon }));
+    if (picked.length < count) {
+      take(await this.slots({ ...question, from: soon, to: new Date(start.getTime() + 14 * day) }));
+    }
+    return picked;
   }
 }

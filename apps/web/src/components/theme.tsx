@@ -6,7 +6,7 @@ import { Button } from "./ui/button";
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return (
-    <NextThemes attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <NextThemes attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
       {children}
     </NextThemes>
   );
@@ -18,7 +18,7 @@ export function ThemeToggle() {
     <Button
       variant="ghost"
       size="icon-lg"
-      className="size-11"
+      className="size-11 rounded-full"
       aria-label="Switch between light and dark"
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
     >

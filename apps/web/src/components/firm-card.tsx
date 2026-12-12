@@ -99,7 +99,7 @@ export function FirmCard({ firm }: { firm: FirmCardDto }) {
   // An individual lawyer's card shows their own photo; a firm shows its logo and its lawyers.
   const lead = firm.individual ? firm.team[0] : undefined;
   return (
-    <li className="relative flex gap-4 rounded-xl border bg-card p-4 transition-colors focus-within:ring-3 focus-within:ring-ring/50 hover:border-primary/50">
+    <li className="relative flex gap-4 card-premium p-4 focus-within:ring-3 focus-within:ring-ring/50 motion-safe:hover:-translate-y-0.5">
       {lead ? (
         <Picture fileId={lead.photoFileId} name={lead.name} round />
       ) : (
@@ -162,7 +162,7 @@ export function FirmCard({ firm }: { firm: FirmCardDto }) {
 
 export function LawyerCard({ lawyer, showFirm }: { lawyer: LawyerCardDto; showFirm?: boolean }) {
   return (
-    <li className="relative flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors focus-within:ring-3 focus-within:ring-ring/50 hover:border-primary/50">
+    <li className="relative flex items-center gap-3 card-premium p-4 focus-within:ring-3 focus-within:ring-ring/50 motion-safe:hover:-translate-y-0.5">
       <Picture fileId={lawyer.photoFileId} name={lawyer.name} round />
       <div className="grid min-w-0 flex-1 gap-1">
         <h3 className="font-semibold">

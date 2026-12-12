@@ -93,7 +93,7 @@ export function SelectField({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
         className={cn(
-          "h-11 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30",
+          "h-11 w-full rounded-xl border border-input bg-card/60 px-3 text-base transition-shadow outline-none focus-visible:border-ring focus-visible:shadow-[0_0_28px_-6px_var(--glow)] focus-visible:ring-4 focus-visible:ring-ring/25 aria-invalid:border-destructive dark:bg-input/10",
           className,
         )}
         {...select}

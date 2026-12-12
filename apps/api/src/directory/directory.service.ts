@@ -180,23 +180,28 @@ export class DirectoryService {
     ];
     const onlineCount = firm.lawyers.filter((lawyer) => online.has(lawyer.id)).length;
 
-    // C-09: when nobody is online, the next free appointment for the firm's shortest service.
-    let nextAvailable: string | null = null;
-    if (onlineCount === 0 && firm.services.length > 0) {
+    // C-09: the next free appointments for the firm's shortest service. The card leads with the
+    // first one when nobody is online, and shows a few as times to pick.
+    let nextSlots: string[] = [];
+    if (firm.services.length > 0) {
       const durationMinutes = Math.min(...firm.services.map((s) => s.durationMinutes));
       const delivering = new Set(
         firm.services
           .filter((s) => s.durationMinutes === durationMinutes)
           .flatMap((s) => s.lawyers.map((link) => link.lawyerId)),
       );
-      const slot = await this.availability.nextSlot({
-        firm,
-        durationMinutes,
-        lawyerIds: firm.lawyers.map((lawyer) => lawyer.id).filter((id) => delivering.has(id)),
-        now,
-      });
-      nextAvailable = slot?.start.toISOString() ?? null;
+      const slots = await this.availability.nextSlots(
+        {
+          firm,
+          durationMinutes,
+          lawyerIds: firm.lawyers.map((lawyer) => lawyer.id).filter((id) => delivering.has(id)),
+          now,
+        },
+        4,
+      );
+      nextSlots = slots.map((slot) => slot.start.toISOString());
     }
+    const nextAvailable = onlineCount === 0 ? (nextSlots[0] ?? null) : null;
 
     return {
       slug: firm.slug,
@@ -215,6 +220,7 @@ export class DirectoryService {
       fromPence: prices.length > 0 ? Math.min(...prices) : null,
       online: onlineCount,
       nextAvailable,
+      nextSlots,
       miles: miles === null ? null : Math.round(miles * 10) / 10,
     };
   }
