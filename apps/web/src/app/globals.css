@@ -5,8 +5,20 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  /* The public site's content width: 1240px. */
-  --container-site: 77.5rem;
+  /* The public site's content width: 1280px. */
+  --container-site: 80rem;
+}
+
+/* The one container of the public site: 1280px wide at most, 20px side padding on phones and
+   32px from 640px up. Every section, and the content of every full-bleed band, sits in it. */
+@utility container-site {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 80rem;
+  padding-inline: 1.25rem;
+  @media (width >= 40rem) {
+    padding-inline: 2rem;
+  }
 }
 
 @theme inline {

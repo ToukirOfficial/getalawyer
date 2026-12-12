@@ -43,7 +43,7 @@ export function GlowCard({
       ref={ref as React.Ref<never>}
       onPointerMove={move}
       className={cn(
-        "card-premium",
+        "card-premium text-base",
         lift && "motion-safe:hover:-translate-y-1 hover:shadow-premium",
         className,
       )}

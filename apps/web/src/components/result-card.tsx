@@ -23,13 +23,13 @@ function SlotChips({ firm, className }: { firm: FirmCardDto; className?: string 
   const first = firm.nextSlots[0] ?? "";
   return (
     <div className={cn("grid gap-2", className)}>
-      <p className="text-sm text-muted-foreground">Next free {formatDayTime(first)}</p>
+      <p className="text-[0.9375rem] text-muted-foreground">Next free {formatDayTime(first)}</p>
       <ul className="flex flex-wrap gap-2">
         {firm.nextSlots.map((slot) => (
           <li key={slot}>
             <Link
               href={`/firms/${firm.slug}/book`}
-              className="btn-glass relative z-10 inline-flex h-10 items-center rounded-full px-4 text-sm font-medium tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="btn-glass relative z-10 inline-flex h-10 items-center rounded-full px-4 text-[0.9375rem] font-medium tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               aria-label={`Book ${formatDayTime(slot)}`}
             >
               {formatTime(slot)}
@@ -46,7 +46,7 @@ function TalkNowButton({ lawyer }: { lawyer: LawyerCardDto | undefined }) {
     return (
       <span
         aria-disabled
-        className="inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm text-muted-foreground ring-1 ring-border"
+        className="inline-flex h-11 items-center gap-2 rounded-full px-5 text-[0.9375rem] text-muted-foreground ring-1 ring-border"
       >
         <span className="size-2 rounded-full bg-muted-foreground/60" aria-hidden />
         Not online now
@@ -106,7 +106,7 @@ export function ResultCard({ firm, online }: { firm: FirmCardDto; online?: Lawye
                 {firm.name}
               </button>
             </h3>
-            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-2 text-[0.9375rem] text-muted-foreground">
               <RegulatorBadge regulator={firm.regulator} iaaLevel={firm.iaaLevel} />
               {firm.individual ? <span>Individual lawyer</span> : null}
               {firm.town ? (
@@ -140,7 +140,7 @@ export function ResultCard({ firm, online }: { firm: FirmCardDto; online?: Lawye
         <div className="flex flex-wrap items-end justify-between gap-3 border-t pt-4 sm:grid sm:content-between sm:justify-items-end sm:border-t-0 sm:border-l sm:pt-1 sm:pl-6">
           {firm.fromPence !== null ? (
             <p className="grid sm:text-right">
-              <span className="text-sm text-muted-foreground">from</span>
+              <span className="text-[0.9375rem] text-muted-foreground">from</span>
               <span className="font-display text-5xl leading-none">
                 {formatPounds(firm.fromPence)}
               </span>
@@ -201,7 +201,7 @@ function FirmPanel({
               ))}
             </div>
           ) : page.error ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-[0.9375rem] text-muted-foreground">
               The prices did not load. Open the full profile to see them.
             </p>
           ) : page.data ? (
@@ -212,14 +212,16 @@ function FirmPanel({
                   <ul className="grid grid-cols-3 gap-2">
                     {page.data.talkNow.map((price) => (
                       <li key={price.minutes} className="glass grid gap-0.5 rounded-2xl p-3">
-                        <span className="text-sm text-muted-foreground">{price.minutes} min</span>
+                        <span className="text-[0.9375rem] text-muted-foreground">
+                          {price.minutes} min
+                        </span>
                         <span className="text-lg font-semibold">
                           {formatPounds(price.pricePence)}
                         </span>
                       </li>
                     ))}
                   </ul>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-[0.9375rem] text-muted-foreground">
                     Your card is charged only when you and the lawyer have both joined.
                   </p>
                 </section>
@@ -235,7 +237,7 @@ function FirmPanel({
                       >
                         <span className="grid gap-1">
                           <span className="font-medium">{service.name}</span>
-                          <span className="text-sm text-muted-foreground">
+                          <span className="text-[0.9375rem] text-muted-foreground">
                             {formatDuration(service.durationMinutes)},{" "}
                             {service.modes
                               .map((mode) => SERVICE_MODE_LABELS[mode].toLowerCase())

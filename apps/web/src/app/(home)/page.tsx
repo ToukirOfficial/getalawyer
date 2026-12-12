@@ -26,8 +26,7 @@ import { SearchPill } from "@/components/search-pill";
 import { buttonVariants } from "@/components/ui/button";
 
 /** A section that runs the full width of the window, with its content kept to the site width. */
-const bleed = "mx-[calc(50%-50vw)]";
-const inner = "mx-auto w-full max-w-site px-4 sm:px-6";
+const inner = "container-site";
 const display = "font-display text-[2.75rem] leading-[0.98] sm:text-6xl lg:text-[4.5rem]";
 
 /** PRD 5.10: the checks a verifier does before anyone is listed. */
@@ -128,12 +127,7 @@ export default async function HomePage() {
   return (
     <>
       {/* 1. Hero: a full-bleed photo of a video call, the headline and the search. */}
-      <section
-        className={cn(
-          bleed,
-          "relative isolate -mt-20 flex min-h-[44rem] items-end overflow-hidden text-white sm:-mt-22 lg:min-h-[52rem]",
-        )}
-      >
+      <section className="relative isolate -mt-20 flex min-h-[88vh] items-end overflow-hidden text-white sm:-mt-22">
         {/* eslint-disable-next-line @next/next/no-img-element -- local stock photo, served as is */}
         <img
           src="/images/hero-call.jpg"
@@ -153,7 +147,7 @@ export default async function HomePage() {
           <Reveal>
             <Link
               href="/portal/signup"
-              className="glass-dark inline-flex min-h-9 items-center gap-2.5 rounded-full py-1 pr-4 pl-1.5 text-sm"
+              className="glass-dark inline-flex min-h-9 items-center gap-2.5 rounded-full py-1 pr-4 pl-1.5 text-[0.9375rem]"
             >
               <span className="rounded-full bg-[oklch(0.82_0.14_164)] px-2.5 py-0.5 text-xs font-semibold text-[oklch(0.2_0.04_170)]">
                 New
@@ -162,7 +156,7 @@ export default async function HomePage() {
             </Link>
           </Reveal>
           <Reveal delay={0.08}>
-            <h1 className="max-w-[15ch] font-display text-[3.25rem] leading-[0.95] sm:text-7xl lg:text-[6.5rem]">
+            <h1 className="max-w-[15ch] font-display text-[clamp(3.5rem,7vw,6.5rem)] leading-[0.95]">
               Advice from a verified lawyer, at a price you see first.
             </h1>
           </Reveal>
@@ -176,7 +170,7 @@ export default async function HomePage() {
             <SearchPill areas={areas} />
           </Reveal>
           {online > 0 ? (
-            <p className="flex items-center gap-2.5 text-sm text-white/90" role="status">
+            <p className="flex items-center gap-2.5 text-[0.9375rem] text-white/90" role="status">
               <span className="live-dot" aria-hidden />
               <TickNumber value={online} className="font-semibold" />{" "}
               {online === 1 ? "lawyer" : "lawyers"} online now
@@ -187,7 +181,7 @@ export default async function HomePage() {
 
       {/* 2. The product: our talk-now call screen, floating over a light beam. */}
       {call ? (
-        <section aria-labelledby="call-heading" className="relative py-20 sm:py-28">
+        <section aria-labelledby="call-heading" className="container-site relative py-20 sm:py-28">
           <div
             aria-hidden
             className="pointer-events-none absolute inset-x-0 top-0 -z-10 mx-auto h-[38rem] w-[42rem] max-w-full bg-[radial-gradient(ellipse_at_top,color-mix(in_oklch,var(--glow)_32%,transparent),transparent_65%)]"
@@ -237,22 +231,22 @@ export default async function HomePage() {
                   className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/40"
                 />
                 <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-2 sm:inset-x-5 sm:top-5">
-                  <span className="glass-dark inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-sm">
+                  <span className="glass-dark inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[0.9375rem]">
                     <span className="size-2 rounded-full bg-red-500" aria-hidden />
-                    <CallTimer minutes={callPrice?.minutes ?? 30} className="text-sm" />
+                    <CallTimer minutes={callPrice?.minutes ?? 30} className="text-[0.9375rem]" />
                     <span className="text-white/75">left</span>
                   </span>
-                  <span className="glass-dark hidden h-9 items-center rounded-full px-3.5 text-sm sm:inline-flex">
+                  <span className="glass-dark hidden h-9 items-center rounded-full px-3.5 text-[0.9375rem] sm:inline-flex">
                     {callPrice ? `${callPrice.minutes}-minute call` : "Talk now"}
                   </span>
                 </div>
-                <p className="glass-dark absolute bottom-20 left-3 inline-flex h-9 items-center rounded-full px-3.5 text-sm font-medium sm:bottom-24 sm:left-5">
+                <p className="glass-dark absolute bottom-20 left-3 inline-flex h-9 items-center rounded-full px-3.5 text-[0.9375rem] font-medium sm:bottom-24 sm:left-5">
                   {call.person.name}
                   <span className="ml-2 hidden text-white/75 sm:inline">{call.firm.name}</span>
                 </p>
                 <div
                   aria-hidden
-                  className="absolute right-3 bottom-20 grid aspect-[3/4] w-20 place-items-center rounded-2xl border border-white/15 bg-[linear-gradient(160deg,oklch(0.32_0.04_170),oklch(0.18_0.02_170))] text-sm text-white/80 sm:right-5 sm:bottom-24 sm:w-32"
+                  className="absolute right-3 bottom-20 grid aspect-[3/4] w-20 place-items-center rounded-2xl border border-white/15 bg-[linear-gradient(160deg,oklch(0.32_0.04_170),oklch(0.18_0.02_170))] text-[0.9375rem] text-white/80 sm:right-5 sm:bottom-24 sm:w-32"
                 >
                   You
                 </div>
@@ -276,10 +270,10 @@ export default async function HomePage() {
               <GlowCard className="glass mx-auto mt-4 grid max-w-sm gap-1 bg-card/85 p-5 sm:absolute sm:top-[18%] sm:-left-10 sm:mt-0 sm:w-64 lg:-left-28">
                 <p className="eyebrow text-muted-foreground">[ Price ]</p>
                 <p className="font-display text-5xl">{formatPounds(callPrice.pricePence)}</p>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-[0.9375rem] text-muted-foreground">
                   for {callPrice.minutes} minutes with {call.firm.name}
                 </p>
-                <p className="mt-3 flex items-center gap-2 border-t pt-3 text-sm">
+                <p className="mt-3 flex items-center gap-2 border-t pt-3 text-[0.9375rem]">
                   <span className="live-dot" aria-hidden />
                   Charged only when you both join
                 </p>
@@ -290,7 +284,10 @@ export default async function HomePage() {
       ) : null}
 
       {/* 3. Bento: each tile is a small piece of the real product. */}
-      <section aria-labelledby="bento-heading" className="grid gap-12 py-20 sm:py-28">
+      <section
+        aria-labelledby="bento-heading"
+        className="container-site grid gap-12 py-20 sm:py-28"
+      >
         <Reveal className="grid max-w-3xl gap-4">
           <Eyebrow>How it works</Eyebrow>
           <h2 id="bento-heading" className={display}>
@@ -316,7 +313,7 @@ export default async function HomePage() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="grid gap-1">
                       <p className="font-semibold">{service.name}</p>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-[0.9375rem] text-muted-foreground">
                         {callFirm.name}, {formatDuration(service.durationMinutes)}
                       </p>
                     </div>
@@ -324,12 +321,12 @@ export default async function HomePage() {
                       {service.priceType === "free" ? "Free" : formatPounds(service.pricePence)}
                     </p>
                   </div>
-                  <p className="line-clamp-3 text-sm text-muted-foreground">
+                  <p className="line-clamp-3 text-[0.9375rem] text-muted-foreground">
                     <span className="font-medium text-foreground">Included: </span>
                     {service.included}
                   </p>
                   <div className="flex items-center justify-between gap-3 border-t pt-3">
-                    <span className="text-sm text-muted-foreground">
+                    <span className="text-[0.9375rem] text-muted-foreground">
                       {service.modes.map((mode) => SERVICE_MODE_LABELS[mode]).join(", ")}
                     </span>
                     <Link
@@ -367,7 +364,7 @@ export default async function HomePage() {
                         )}
                       />
                     </span>
-                    <span className="grid min-w-0 text-sm">
+                    <span className="grid min-w-0 text-[0.9375rem]">
                       <span className="truncate font-medium">{person.name}</span>
                       <span className="truncate text-muted-foreground">
                         {person.online
@@ -392,7 +389,7 @@ export default async function HomePage() {
               </div>
               {booking ? (
                 <div className="grid gap-3">
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-[0.9375rem] text-muted-foreground">
                     {booking.firm.name}, from {formatDayTime(booking.firm.nextSlots[0] ?? "")}
                   </p>
                   <ul className="grid grid-cols-2 gap-2">
@@ -401,7 +398,7 @@ export default async function HomePage() {
                         <Link
                           href={`/firms/${booking.firm.slug}/book`}
                           className={cn(
-                            "flex h-11 items-center justify-center rounded-xl text-sm font-medium tabular-nums transition-colors",
+                            "flex h-11 items-center justify-center rounded-xl text-[0.9375rem] font-medium tabular-nums transition-colors",
                             i === 0
                               ? "bg-primary/14 text-foreground ring-1 ring-primary/50"
                               : "btn-glass",
@@ -427,7 +424,7 @@ export default async function HomePage() {
                 <h3 className="text-2xl font-semibold tracking-tight">Checked before listing.</h3>
               </div>
               <TickList
-                className="grid gap-3 text-sm"
+                className="grid gap-3 text-[0.9375rem]"
                 rowClassName="flex items-start gap-3"
                 items={[
                   { title: "On the regulator’s register" },
@@ -473,7 +470,7 @@ export default async function HomePage() {
               </div>
               <Link
                 href="/device-check"
-                className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+                className="inline-flex min-h-11 items-center text-[0.9375rem] font-medium text-primary underline-offset-4 hover:underline"
               >
                 Test your camera and microphone
               </Link>
@@ -493,7 +490,7 @@ export default async function HomePage() {
                   you, and bookings from your own link carry only the card processing fee.
                 </p>
               </div>
-              <ul className="grid gap-2 text-sm">
+              <ul className="grid gap-2 text-[0.9375rem]">
                 {[
                   ["New client through Get A Lawyer", "Our fee"],
                   ["Client who has booked you before", "No fee"],
@@ -523,10 +520,7 @@ export default async function HomePage() {
       {/* 4. Trust: the five checks, in our own words. No numbers we cannot stand behind. */}
       <section
         aria-labelledby="trust-heading"
-        className={cn(
-          bleed,
-          "grain relative overflow-hidden bg-ink py-24 text-ink-foreground sm:py-32",
-        )}
+        className="grain relative overflow-hidden bg-ink py-24 text-ink-foreground sm:py-32"
       >
         <div aria-hidden className="blob -top-24 -left-24 size-[30rem] opacity-30" />
         <div
@@ -558,7 +552,10 @@ export default async function HomePage() {
 
       {/* 5. Areas of law, as photo cards in a row that scrolls. */}
       {areas.length > 0 ? (
-        <section aria-labelledby="areas-heading" className="grid gap-10 py-20 sm:py-28">
+        <section
+          aria-labelledby="areas-heading"
+          className="container-site grid gap-10 py-20 sm:py-28"
+        >
           <Reveal className="flex flex-wrap items-end justify-between gap-6">
             <div className="grid max-w-2xl gap-4">
               <Eyebrow>Areas of law</Eyebrow>
@@ -570,12 +567,17 @@ export default async function HomePage() {
               See every lawyer
             </Link>
           </Reveal>
-          <ul className="scroll-row -mx-4 flex gap-4 overflow-x-auto px-4 pb-4 sm:-ml-6 sm:mr-[calc(50%-50vw)] sm:px-6">
+          <ul className="scroll-row flex min-w-0 snap-x gap-4 overflow-x-auto pb-4">
             {areas.map((area, i) => (
-              <Reveal as="li" key={area.slug} delay={i * 0.06} className="shrink-0">
+              <Reveal
+                as="li"
+                key={area.slug}
+                delay={i * 0.06}
+                className="shrink-0 snap-start lg:w-[calc((100%-4rem)/5)]"
+              >
                 <Link
                   href={`/${area.slug}-lawyer`}
-                  className="group relative block aspect-[3/4] w-[16rem] overflow-hidden rounded-[1.5rem] shadow-premium outline-none focus-visible:ring-4 focus-visible:ring-ring/40 sm:w-[19rem]"
+                  className="group relative block aspect-[3/4] w-[16rem] overflow-hidden rounded-[1.5rem] shadow-premium outline-none focus-visible:ring-4 focus-visible:ring-ring/40 sm:w-[19rem] lg:w-full"
                 >
                   {AREA_PHOTOS[area.slug] ? (
                     // eslint-disable-next-line @next/next/no-img-element -- local stock photo
@@ -597,7 +599,7 @@ export default async function HomePage() {
                   <span className="glass-dark absolute inset-x-3 bottom-3 flex items-center justify-between gap-3 rounded-2xl px-4 py-3.5">
                     <span className="grid">
                       <span className="text-lg font-semibold">{area.name}</span>
-                      <span className="text-sm text-white/80">See lawyers and prices</span>
+                      <span className="text-[0.9375rem] text-white/80">See lawyers and prices</span>
                     </span>
                     <Search className="size-4 text-white/80" aria-hidden />
                   </span>
@@ -609,7 +611,7 @@ export default async function HomePage() {
       ) : null}
 
       {/* 6. For firms: the call to join. */}
-      <section className="pb-8">
+      <section className="container-site pb-8">
         <Reveal>
           <div className="grain relative isolate overflow-hidden rounded-[2rem] bg-ink px-6 py-16 text-center text-ink-foreground shadow-premium sm:px-12 sm:py-24">
             <div
@@ -636,7 +638,7 @@ export default async function HomePage() {
                   How fees work
                 </Link>
               </div>
-              <p className="flex items-center gap-2 text-sm text-[oklch(0.8_0.02_165)]">
+              <p className="flex items-center gap-2 text-[0.9375rem] text-[oklch(0.8_0.02_165)]">
                 <BadgeCheck className="size-4" aria-hidden />
                 We check every firm and lawyer before they go live.
               </p>

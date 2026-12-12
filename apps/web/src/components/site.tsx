@@ -11,33 +11,35 @@ export const PUBLIC_LEGAL = ["terms", "privacy", "cookies", "fees", "complaints"
 
 export function SiteHeader() {
   return (
-    <header className="fixed inset-x-0 top-3 z-40 px-3 sm:top-4 sm:px-6">
-      <div className="glass mx-auto flex h-14 w-full max-w-site items-center justify-between gap-2 rounded-full pr-1.5 pl-4 sm:pl-5">
-        <Brand />
-        <nav aria-label="Main" className="flex items-center gap-0.5">
-          <Link
-            href="/find"
-            className={buttonVariants({ variant: "ghost", className: "h-11 px-3 sm:px-4" })}
-          >
-            Find a lawyer
-          </Link>
-          <Link
-            href="/portal/login"
-            className={buttonVariants({
-              variant: "ghost",
-              className: "hidden h-11 px-4 sm:inline-flex",
-            })}
-          >
-            Firm log in
-          </Link>
-          <ThemeToggle />
-          <Link
-            href="/portal/signup"
-            className={buttonVariants({ className: "ml-1 hidden h-11 px-5 md:inline-flex" })}
-          >
-            Join as a firm
-          </Link>
-        </nav>
+    <header className="fixed inset-x-0 top-3 z-40 sm:top-4">
+      <div className="container-site">
+        <div className="glass flex h-14 w-full items-center justify-between gap-2 rounded-full pr-1.5 pl-4 sm:pl-5">
+          <Brand />
+          <nav aria-label="Main" className="flex items-center gap-0.5">
+            <Link
+              href="/find"
+              className={buttonVariants({ variant: "ghost", className: "h-11 px-3 sm:px-4" })}
+            >
+              Find a lawyer
+            </Link>
+            <Link
+              href="/portal/login"
+              className={buttonVariants({
+                variant: "ghost",
+                className: "hidden h-11 px-4 sm:inline-flex",
+              })}
+            >
+              Firm log in
+            </Link>
+            <ThemeToggle />
+            <Link
+              href="/portal/signup"
+              className={buttonVariants({ className: "ml-1 hidden h-11 px-5 md:inline-flex" })}
+            >
+              Join as a firm
+            </Link>
+          </nav>
+        </div>
       </div>
     </header>
   );
@@ -51,7 +53,7 @@ export function SiteFooter() {
   return (
     <footer className="grain relative mt-24 overflow-hidden border-t bg-ink text-ink-foreground [--muted-foreground:oklch(0.78_0.02_165)] [--foreground:var(--ink-foreground)] [--border:oklch(1_0_0/10%)]">
       <div aria-hidden className="blob -top-40 left-1/2 size-[36rem] -translate-x-1/2 opacity-25" />
-      <div className="relative mx-auto grid w-full max-w-site gap-10 px-4 py-16 text-[0.9375rem] sm:px-6 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+      <div className="container-site relative grid gap-10 py-16 text-[0.9375rem] md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
         <div className="grid content-start gap-4">
           <Brand />
           <p className="max-w-sm text-muted-foreground">
@@ -111,7 +113,7 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="relative border-t">
-        <div className="mx-auto flex w-full max-w-site flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-6">
+        <div className="container-site flex flex-wrap items-center justify-between gap-3 py-5">
           <SafetyNote />
           <p className="text-sm text-muted-foreground">
             Get A Lawyer is not a law firm and gives no legal advice.
@@ -123,9 +125,16 @@ export function SiteFooter() {
 }
 
 /** The frame of every public page. */
-export function SiteShell({ children }: { children: React.ReactNode }) {
+export function SiteShell({
+  children,
+  contained = true,
+}: {
+  children: React.ReactNode;
+  /** False for the home page, whose sections each set their own container or go edge to edge. */
+  contained?: boolean;
+}) {
   return (
-    <div className="flex min-h-dvh flex-col overflow-x-clip">
+    <div className="flex min-h-dvh flex-col overflow-x-clip text-[1.0625rem]">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-background focus:px-3 focus:py-2 focus:ring-3 focus:ring-ring/50"
@@ -135,7 +144,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       <SiteHeader />
       {/* Room for the floating header; the home hero pulls up underneath it. */}
       <div aria-hidden className="h-20 sm:h-22" />
-      <main id="main" className="mx-auto w-full max-w-site flex-1 px-4 sm:px-6">
+      <main id="main" className={contained ? "container-site flex-1" : "w-full flex-1"}>
         {children}
       </main>
       <SiteFooter />
