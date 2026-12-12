@@ -32,6 +32,7 @@
     "jose": "^6.2.18",
     "pdfkit": "^0.17.2",
     "pg": "^8.23.1",
+    "prisma": "7.10.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "socket.io": "^4.8.4",
@@ -49,7 +50,6 @@
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "@types/web-push": "^3.6.4",
-    "prisma": "7.10.1",
     "supertest": "^7.3.2",
     "vitest": "5.1.1"
   }
