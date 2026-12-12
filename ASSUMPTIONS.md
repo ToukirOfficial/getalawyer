@@ -88,7 +88,7 @@ Decisions the PRD does not make. Each one is what the build will do unless chang
 
 ## Decided while building Phase 1
 
-52. Next.js 16.3.8 (the newest 16.3 patch), NestJS 12.6.3, Prisma 7.10.1.
+52. Next.js 16.4.6 (moved from 16.3.8 at the final check: 16.3 has no fix for the critical image-optimiser and "use cache" advisories), NestJS 12.6.3, Prisma 7.10.1.
 53. The API folders in `plan.md` ("modules") are registered in one `AppModule`, as in the other Stack A projects.
 54. No `openapi.json`: it is the contract for native apps, and there are none.
 55. An invite carries a role: **lawyer** (default) or **firm admin** (front desk). A front-desk person only sets a password; a lawyer also gives regulator, number, areas, languages, photo and certificate.

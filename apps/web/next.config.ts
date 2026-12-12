@@ -37,6 +37,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
   transpilePackages: ["@gal/shared"],
+  // No page uses next/image, so the image optimiser endpoint is switched off: less to attack.
+  images: { unoptimized: true },
   experimental: {
     // Above the API's 10 MB upload limit, so the API can refuse a big file with its own message.
     proxyClientMaxBodySize: "12mb",

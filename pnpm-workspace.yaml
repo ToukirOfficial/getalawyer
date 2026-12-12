@@ -9,3 +9,8 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   msgpackr-extract: false
+overrides:
+  # ws below 8.23.0 has a memory-exhaustion DoS (GHSA via socket.io-client).
+  ws: ">=8.23.0 <9"
+  # Prisma 7.10.1 pins effect 3.20.0, which has a ReDoS (fixed in 3.22.1). Same major version.
+  effect: ">=3.22.1 <4"
