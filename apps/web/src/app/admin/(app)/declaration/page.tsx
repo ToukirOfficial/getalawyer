@@ -44,7 +44,7 @@ export default function DeclarationPage() {
         <LoadingBlock rows={2} />
       ) : (
         <div className="grid max-w-2xl gap-4">
-          <section className="rounded-xl border bg-card px-4 py-4">
+          <section className="panel px-4 py-4">
             <h2 className="font-medium">
               {data.title}{" "}
               <span className="text-sm font-normal text-muted-foreground">

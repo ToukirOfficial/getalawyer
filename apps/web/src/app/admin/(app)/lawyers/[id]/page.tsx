@@ -266,7 +266,7 @@ export default function LawyerDetailPage() {
           {data.documents.length === 0 ? (
             <p className="text-sm text-muted-foreground">None uploaded.</p>
           ) : (
-            <ul className="divide-y rounded-xl border bg-card">
+            <ul className="divide-y panel">
               {data.documents.map((document) => (
                 <DocumentRow key={document.id} document={document} />
               ))}

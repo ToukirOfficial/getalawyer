@@ -294,7 +294,7 @@ export default function FirmDetailPage() {
           {data.documents.length === 0 ? (
             <p className="text-sm text-muted-foreground">None uploaded.</p>
           ) : (
-            <ul className="divide-y rounded-xl border bg-card">
+            <ul className="divide-y panel">
               {data.documents.map((document) => (
                 <DocumentRow key={document.id} document={document} />
               ))}
@@ -309,7 +309,7 @@ export default function FirmDetailPage() {
           {data.lawyers.length === 0 ? (
             <p className="text-sm text-muted-foreground">No lawyers have joined yet.</p>
           ) : (
-            <ul className="divide-y rounded-xl border bg-card">
+            <ul className="divide-y panel">
               {data.lawyers.map((lawyer) => (
                 <LawyerRowLink key={lawyer.id} lawyer={lawyer} />
               ))}
@@ -321,7 +321,7 @@ export default function FirmDetailPage() {
           <h2 className="mb-2 text-sm font-medium text-muted-foreground">
             Members ({data.members.length})
           </h2>
-          <ul className="divide-y rounded-xl border bg-card">
+          <ul className="divide-y panel">
             {data.members.map((member) => (
               <li key={member.id} className="px-4 py-3 text-sm">
                 <span className="font-medium">{member.name}</span>{" "}

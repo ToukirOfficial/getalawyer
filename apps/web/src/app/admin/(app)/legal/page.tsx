@@ -115,7 +115,7 @@ export default function LegalDocumentsPage() {
       ) : !documents.data ? (
         <LoadingBlock />
       ) : (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="divide-y panel">
           {LEGAL_KEYS.map((key) => {
             const current = documents.data!.find((document) => document.key === key);
             return (

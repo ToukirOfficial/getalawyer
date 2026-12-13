@@ -12,8 +12,8 @@ import { Pill } from "./status-badge";
 
 export function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-xl border bg-card">
-      <h2 className="border-b bg-muted/50 px-4 py-2.5 font-sans text-sm font-semibold">{title}</h2>
+    <section className="overflow-hidden panel">
+      <h2 className="border-b px-5 py-3.5 font-sans text-sm font-semibold">{title}</h2>
       <dl className="divide-y text-sm">{children}</dl>
     </section>
   );

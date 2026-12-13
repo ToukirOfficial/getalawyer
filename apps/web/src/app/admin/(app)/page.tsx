@@ -25,12 +25,13 @@ function Stat({
   return (
     <Link
       href={href}
-      className="group grid content-start gap-1.5 p-4 outline-none sm:p-5 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60"
+      className="card-premium group grid content-start gap-2 rounded-[1.25rem] p-5 outline-none focus-visible:ring-4 focus-visible:ring-ring/30 motion-safe:hover:-translate-y-0.5 sm:p-6"
     >
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="font-heading text-2xl font-semibold tracking-tight break-words tabular-nums sm:text-3xl">
-        {value}
+      <span className="flex items-start gap-2 text-[0.8125rem] font-medium text-muted-foreground">
+        <span className="mt-[0.5em] size-1.5 shrink-0 rounded-full bg-brand" aria-hidden />
+        {label}
       </span>
+      <span className="heading text-4xl break-words tabular-nums sm:text-5xl">{value}</span>
       <span className="text-sm text-muted-foreground">{note}</span>
     </Link>
   );
@@ -48,9 +49,9 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col overflow-hidden rounded-xl border bg-card">
-      <div className="flex items-center justify-between gap-3 border-b bg-muted/50 px-4 py-2.5">
-        <h2 className="text-sm font-semibold">{title}</h2>
+    <section className="flex flex-col overflow-hidden panel">
+      <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
+        <h2 className="text-[0.9375rem] font-semibold">{title}</h2>
         <Link
           href={href}
           className={buttonVariants({ variant: "ghost", className: "h-9 px-2.5 text-sm" })}
@@ -85,11 +86,22 @@ const actionLabel = (action: string): string => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
+/** "Good morning" and so on, by the hour in London. */
+const greeting = (): string => {
+  const hour = Number(
+    new Date().toLocaleString("en-GB", {
+      hour: "numeric",
+      hour12: false,
+      timeZone: "Europe/London",
+    }),
+  );
+  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+};
+
 const plural = (count: number, word: string, many = `${word}s`): string =>
   `${count} ${count === 1 ? word : many}`;
 
-const statGrid =
-  "grid grid-cols-2 overflow-hidden rounded-xl border bg-card xl:grid-cols-4 [&>*]:border-border max-xl:[&>*:nth-child(odd)]:border-r max-xl:[&>*:nth-child(n+3)]:border-t xl:[&>*:not(:first-child)]:border-l";
+const statGrid = "grid grid-cols-2 gap-3 xl:grid-cols-4 sm:gap-4";
 
 export default function AdminHome() {
   const me = useMe();
@@ -151,7 +163,7 @@ export default function AdminHome() {
 
   return (
     <>
-      <PageHeader title="Dashboard">
+      <PageHeader title={`${greeting()},`} accent={me.name.split(" ")[0] ?? me.name}>
         {waitingTotal === 0
           ? `Nothing is waiting for a check, ${me.name.split(" ")[0]}.`
           : `${waitingTotal} ${waitingTotal === 1 ? "thing is" : "things are"} waiting for a check.`}
@@ -160,7 +172,7 @@ export default function AdminHome() {
       {autoSuspended > 0 ? (
         <p
           role="status"
-          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn/40 bg-warn-soft px-4 py-3 text-sm"
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warn/40 bg-warn-soft px-5 py-3.5 text-sm"
         >
           <span>
             The nightly check has suspended{" "}
@@ -179,7 +191,7 @@ export default function AdminHome() {
       {rechecks.open > 0 ? (
         <p
           role="status"
-          className={`mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+          className={`mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-3.5 text-sm ${
             rechecks.overdue > 0
               ? "border-destructive/40 bg-destructive/5"
               : "border-warn/40 bg-warn-soft"
@@ -203,7 +215,7 @@ export default function AdminHome() {
         </p>
       ) : null}
 
-      <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Today</h2>
+      <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Today</h2>
       <div className={statGrid}>
         <Stat
           label="Live now"
@@ -247,7 +259,7 @@ export default function AdminHome() {
         />
       </div>
 
-      <h2 className="mt-6 mb-2 text-sm font-semibold text-muted-foreground">Platform</h2>
+      <h2 className="mt-8 mb-3 text-sm font-semibold text-muted-foreground">Platform</h2>
       <div className={statGrid}>
         <Stat
           label="Waiting for a check"

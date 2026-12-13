@@ -23,7 +23,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed bg-card px-6 py-12 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-[1.25rem] border border-dashed bg-card px-6 py-12 text-center">
       <span className="grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
         <Inbox className="size-5" aria-hidden />
       </span>

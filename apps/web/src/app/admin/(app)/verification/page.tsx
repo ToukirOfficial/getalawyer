@@ -26,7 +26,7 @@ function Group({
       <h2 className="mb-2 text-sm font-medium text-muted-foreground">
         {title} ({count})
       </h2>
-      <ul className="divide-y rounded-xl border bg-card">{children}</ul>
+      <ul className="divide-y panel">{children}</ul>
     </section>
   );
 }

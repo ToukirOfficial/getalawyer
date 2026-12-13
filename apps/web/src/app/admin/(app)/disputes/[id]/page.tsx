@@ -20,8 +20,8 @@ import { FormError, SelectField, TextAreaField } from "@/components/form";
 import { ErrorState, LoadingBlock } from "@/components/states";
 import { Button, buttonVariants } from "@/components/ui/button";
 
-const panel = "overflow-hidden rounded-xl border bg-card";
-const panelTitle = "border-b bg-muted/50 px-4 py-2.5 font-sans text-sm font-semibold";
+const panel = "overflow-hidden panel";
+const panelTitle = "border-b px-5 py-3.5 font-sans text-sm font-semibold";
 
 export default function DisputePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);

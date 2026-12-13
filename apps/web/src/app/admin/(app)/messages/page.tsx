@@ -49,7 +49,7 @@ export default function MessagesPage() {
         </EmptyState>
       ) : (
         <>
-          <ul className="divide-y rounded-xl border bg-card">
+          <ul className="divide-y panel">
             {messages.data.items.map((message) => (
               <li key={message.id}>
                 <button

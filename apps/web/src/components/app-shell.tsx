@@ -52,7 +52,10 @@ function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
     <nav className="grid gap-5" aria-label="Main">
       {groups.map((group) => (
         <div key={group} role="group" aria-label={group} className="grid gap-0.5">
-          <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">{group}</p>
+          <p className="flex items-center gap-2 px-3 pb-1.5 text-xs font-medium text-muted-foreground">
+            <span className="size-1.5 rounded-full bg-brand" aria-hidden />
+            {group}
+          </p>
           {items
             .filter((item) => item.group === group)
             .map((item) => {
@@ -64,14 +67,14 @@ function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+                    "flex min-h-11 items-center gap-3 rounded-full px-3.5 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
                     active
-                      ? "bg-card text-foreground shadow-sm ring-1 ring-border before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary"
+                      ? "chip text-foreground"
                       : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
                   )}
                 >
                   <item.icon
-                    className={cn("size-4.5 shrink-0", active ? "text-primary" : "")}
+                    className={cn("size-4.5 shrink-0", active ? "text-ok" : "")}
                     aria-hidden
                   />
                   {item.label}
@@ -180,8 +183,8 @@ export function AppShell({
     router.replace(loginPath);
   };
   const account = (
-    <div className="flex items-center gap-3 rounded-xl bg-card p-2.5 shadow-sm ring-1 ring-border">
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground">
+    <div className="glass flex items-center gap-3 rounded-2xl p-2.5">
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
         {initials(me.name)}
       </span>
       <div className="min-w-0 flex-1">
@@ -202,11 +205,11 @@ export function AppShell({
     </div>
   );
   const workspace = (
-    <div className="flex items-center gap-3 rounded-xl bg-card p-2.5 shadow-sm ring-1 ring-border">
+    <div className="glass flex items-center gap-3 rounded-2xl p-2.5">
       <Link
         href={`/${area}`}
         aria-label="Get A Lawyer, dashboard"
-        className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <Scale className="size-4.5" aria-hidden />
       </Link>
@@ -221,7 +224,8 @@ export function AppShell({
   return (
     <MeContext.Provider value={me}>
       <ReloadMeContext.Provider value={reload}>
-        <div className="flex min-h-dvh bg-canvas lg:p-3">
+        <div className="relative isolate flex min-h-dvh bg-canvas lg:p-3">
+          <div aria-hidden className="washes pointer-events-none fixed inset-0 -z-10 opacity-70" />
           <aside className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-64 shrink-0 flex-col gap-5 pr-3 lg:flex">
             {workspace}
             <div className="-m-1 flex-1 overflow-y-auto p-1">
@@ -230,8 +234,8 @@ export function AppShell({
             {account}
           </aside>
 
-          <div className="flex min-w-0 flex-1 flex-col bg-background lg:rounded-2xl lg:shadow-sm lg:ring-1 lg:ring-border">
-            <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur lg:hidden">
+          <div className="flex min-w-0 flex-1 flex-col bg-background lg:rounded-[1.75rem] lg:border lg:shadow-premium">
+            <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-xl backdrop-saturate-150 lg:hidden">
               <Brand href={`/${area}`} />
               <div className="flex items-center">
                 <ThemeToggle />
@@ -258,7 +262,7 @@ export function AppShell({
                 </Sheet>
               </div>
             </header>
-            <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
               {me.viewing ? <ViewBanner me={me} /> : null}
               {me.firm?.needsLegal && pathname !== "/portal/legal" ? (
                 <p
@@ -292,18 +296,31 @@ export function AppShell({
 
 export function PageHeader({
   title,
+  accent,
   children,
   action,
 }: {
   title: string;
+  /** A closing phrase set in the italic serif, as on the public site. */
+  accent?: string;
   children?: React.ReactNode;
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3 border-b pb-5">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {children ? <p className="mt-1 text-sm text-muted-foreground">{children}</p> : null}
+        <h1 className="heading text-[2rem] leading-[1.05] sm:text-[2.5rem]">
+          {title}
+          {accent ? (
+            <>
+              {" "}
+              <span className="accent">{accent}</span>
+            </>
+          ) : null}
+        </h1>
+        {children ? (
+          <p className="mt-2 text-[0.9375rem] text-muted-foreground">{children}</p>
+        ) : null}
       </div>
       {action}
     </div>

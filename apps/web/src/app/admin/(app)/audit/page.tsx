@@ -40,7 +40,7 @@ export default function AuditPage() {
         <EmptyState title={q ? "Nothing matches that action" : "Nothing logged yet"} />
       ) : (
         <>
-          <ul className="divide-y rounded-xl border bg-card">
+          <ul className="divide-y panel">
             {log.data.items.map((row) => (
               <li key={row.id} className="grid gap-1 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4">
                 <p className="text-sm text-muted-foreground">{formatDateTime(row.at)}</p>

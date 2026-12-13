@@ -160,7 +160,7 @@ export default function StaffPage() {
       ) : staff.data.length === 0 ? (
         <EmptyState title="No staff yet">Add a verifier or a support person.</EmptyState>
       ) : (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="divide-y panel">
           {staff.data.map((person) => (
             <li key={person.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">

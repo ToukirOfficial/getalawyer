@@ -118,10 +118,8 @@ export default function AdminBookingPage({ params }: { params: Promise<{ id: str
       </div>
 
       {booking.disputes.length > 0 ? (
-        <section className="mb-4 overflow-hidden rounded-xl border bg-card">
-          <h2 className="border-b bg-muted/50 px-4 py-2.5 font-sans text-sm font-semibold">
-            Disputes
-          </h2>
+        <section className="mb-4 overflow-hidden panel">
+          <h2 className="border-b px-5 py-3.5 font-sans text-sm font-semibold">Disputes</h2>
           <ul className="divide-y text-sm">
             {booking.disputes.map((one) => (
               <li key={one.id}>

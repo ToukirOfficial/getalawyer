@@ -80,8 +80,8 @@ export function AdminList<T extends { id: string }>({
         <EmptyState title="Nothing matches">Try another search or status.</EmptyState>
       ) : (
         <>
-          <div className="overflow-hidden rounded-xl border bg-card">
-            <p className="border-b bg-muted/50 px-4 py-2.5 text-sm font-medium text-muted-foreground">
+          <div className="overflow-hidden panel">
+            <p className="border-b px-5 py-3.5 text-sm font-medium text-muted-foreground">
               {list.data.total} {list.data.total === 1 ? "result" : "results"}
             </p>
             <ul className="divide-y">{list.data.items.map((item) => row(item, list.reload))}</ul>

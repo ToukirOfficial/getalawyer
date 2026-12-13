@@ -36,7 +36,7 @@ export default function RechecksPage() {
       ) : list.data.length === 0 ? (
         <EmptyState title="No re-checks due">New ones appear here on their due date.</EmptyState>
       ) : (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="divide-y panel">
           {list.data.map((item) => {
             const name = item.lawyer ? item.lawyer.name : item.firm.name;
             return (

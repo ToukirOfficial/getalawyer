@@ -145,7 +145,7 @@ export default function AreasPage() {
       ) : !areas.data ? (
         <LoadingBlock />
       ) : (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="divide-y panel">
           {areas.data.map((area, index) => (
             <li key={area.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">

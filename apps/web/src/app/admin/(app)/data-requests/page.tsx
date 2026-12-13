@@ -210,7 +210,7 @@ export default function DataRequestsPage() {
               Each copy sent and each deletion is listed here, with who handled it.
             </EmptyState>
           ) : (
-            <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+            <ul className="divide-y overflow-hidden panel">
               {history.data.map((row) => (
                 <li
                   key={row.id}

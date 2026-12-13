@@ -109,8 +109,8 @@ export default function PlaybookPage() {
       </PageHeader>
       <div className="grid max-w-3xl gap-4">
         {SECTIONS.map((section) => (
-          <section key={section.title} className="overflow-hidden rounded-xl border bg-card">
-            <h2 className="border-b bg-muted/50 px-4 py-2.5 font-sans text-sm font-semibold">
+          <section key={section.title} className="overflow-hidden panel">
+            <h2 className="border-b px-5 py-3.5 font-sans text-sm font-semibold">
               {section.title}
             </h2>
             <dl className="divide-y text-sm">
