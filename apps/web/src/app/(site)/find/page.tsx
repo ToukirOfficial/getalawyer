@@ -26,12 +26,15 @@ export default async function FindPage({
     <div className="relative grid gap-10 pt-10 pb-8 sm:pt-14">
       <div
         aria-hidden
-        className="blob -top-40 left-1/2 -z-10 h-80 w-[min(56rem,100%)] -translate-x-1/2 opacity-40"
+        className="blob -top-40 left-1/2 -z-10 h-80 w-[min(56rem,100%)] -translate-x-1/2"
       />
       <div className="grid justify-items-start gap-5">
-        <p className="eyebrow text-primary">[ Find a lawyer ]</p>
-        <h1 className="font-display text-5xl leading-[0.98] sm:text-6xl lg:text-7xl">
-          Find a lawyer
+        <p className="chip h-8 px-3.5 text-[0.8125rem]">
+          <span className="size-1.5 rounded-full bg-brand" aria-hidden />
+          Every lawyer checked against their regulator
+        </p>
+        <h1 className="heading text-[clamp(2.75rem,5.5vw,4.5rem)]">
+          Find a lawyer, <span className="accent">see the price first</span>
         </h1>
         <p className="max-w-2xl text-lg text-muted-foreground">
           Every firm and lawyer here is checked against their regulator’s register: the SRA, BSB,

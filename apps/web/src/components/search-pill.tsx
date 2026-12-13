@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 export function SearchPill({
   areas,
   defaults = {},
-  tone = "photo",
+  tone = "page",
   keep = {},
   className,
 }: {
@@ -26,9 +26,12 @@ export function SearchPill({
     "relative grid min-w-0 gap-0.5 rounded-2xl px-5 py-2.5 transition-colors focus-within:outline-none md:rounded-full",
     onPhoto
       ? "hover:bg-white/8 focus-within:bg-white/10 focus-within:ring-2 focus-within:ring-[oklch(0.82_0.14_164)]"
-      : "hover:bg-foreground/5 focus-within:bg-foreground/5 focus-within:ring-2 focus-within:ring-ring",
+      : "hover:bg-muted focus-within:bg-muted focus-within:ring-2 focus-within:ring-ring",
   );
-  const label = cn("eyebrow text-[0.6875rem]", onPhoto ? "text-white/75" : "text-muted-foreground");
+  const label = cn(
+    "text-[0.8125rem] font-medium",
+    onPhoto ? "text-white/75" : "text-muted-foreground",
+  );
   const control =
     "w-full min-w-0 appearance-none truncate bg-transparent pr-6 text-base font-medium outline-none placeholder:font-normal";
   const option = onPhoto ? "bg-neutral-900 text-white" : "bg-popover text-popover-foreground";
@@ -41,7 +44,7 @@ export function SearchPill({
       aria-label="Find a lawyer"
       className={cn(
         "grid w-full max-w-4xl gap-1 rounded-[1.75rem] p-2 md:grid-cols-[1.15fr_1fr_1fr_auto] md:items-center md:rounded-full",
-        onPhoto ? "glass-dark" : "glass shadow-premium",
+        onPhoto ? "glass-dark" : "border bg-card shadow-premium",
         className,
       )}
     >

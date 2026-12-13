@@ -128,7 +128,7 @@ export function ResultCard({ firm, online }: { firm: FirmCardDto; online?: Lawye
             {firm.areas.map((area) => (
               <li
                 key={area}
-                className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-foreground ring-1 ring-primary/20"
+                className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-foreground ring-1 ring-border"
               >
                 {area}
               </li>
@@ -141,9 +141,7 @@ export function ResultCard({ firm, online }: { firm: FirmCardDto; online?: Lawye
           {firm.fromPence !== null ? (
             <p className="grid sm:text-right">
               <span className="text-[0.9375rem] text-muted-foreground">from</span>
-              <span className="font-display text-5xl leading-none">
-                {formatPounds(firm.fromPence)}
-              </span>
+              <span className="heading text-5xl leading-none">{formatPounds(firm.fromPence)}</span>
             </p>
           ) : (
             <span />
@@ -183,11 +181,9 @@ function FirmPanel({
   const page = useApi<FirmPageDto>(open ? `/public/firms/${firm.slug}` : null);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="glass w-full gap-0 overflow-y-auto border-0 bg-popover/95 sm:max-w-lg">
+      <SheetContent className="w-full gap-0 overflow-y-auto border-l bg-popover sm:max-w-lg">
         <SheetHeader className="gap-2 border-b p-6 pr-14">
-          <SheetTitle className="font-display text-4xl leading-none font-normal">
-            {firm.name}
-          </SheetTitle>
+          <SheetTitle className="heading text-3xl leading-tight">{firm.name}</SheetTitle>
           <SheetDescription className="flex flex-wrap items-center gap-2">
             <RegulatorBadge regulator={firm.regulator} iaaLevel={firm.iaaLevel} />
             {firm.areas.join(", ")}
@@ -208,10 +204,13 @@ function FirmPanel({
             <>
               {page.data.talkNow.length > 0 ? (
                 <section className="grid gap-3">
-                  <p className="eyebrow text-primary">[ Talk now ]</p>
+                  <p className="eyebrow">Talk now</p>
                   <ul className="grid grid-cols-3 gap-2">
                     {page.data.talkNow.map((price) => (
-                      <li key={price.minutes} className="glass grid gap-0.5 rounded-2xl p-3">
+                      <li
+                        key={price.minutes}
+                        className="grid gap-0.5 rounded-2xl border bg-card p-3"
+                      >
                         <span className="text-[0.9375rem] text-muted-foreground">
                           {price.minutes} min
                         </span>
@@ -227,13 +226,13 @@ function FirmPanel({
                 </section>
               ) : null}
               <section className="grid gap-3">
-                <p className="eyebrow text-primary">[ Services ]</p>
+                <p className="eyebrow">Services</p>
                 <ul className="grid gap-2">
                   {page.data.services.map((service) => (
                     <li key={service.id}>
                       <Link
                         href={`/firms/${firm.slug}/book?service=${service.id}`}
-                        className="glass flex items-start justify-between gap-4 rounded-2xl p-4 transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50"
+                        className="flex items-start justify-between gap-4 rounded-2xl border bg-card p-4 transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50"
                       >
                         <span className="grid gap-1">
                           <span className="font-medium">{service.name}</span>
@@ -256,7 +255,7 @@ function FirmPanel({
           ) : null}
           {firm.nextSlots.length > 0 ? (
             <section className="grid gap-3">
-              <p className="eyebrow text-primary">[ Next free ]</p>
+              <p className="eyebrow">Next free</p>
               <SlotChips firm={firm} />
             </section>
           ) : null}

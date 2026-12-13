@@ -32,6 +32,10 @@
   --font-heading: var(--font-sans);
   --font-mono: var(--font-geist-mono);
   --color-glow: var(--glow);
+  --color-brand: var(--brand);
+  --color-wash-mint: var(--wash-mint);
+  --color-wash-peach: var(--wash-peach);
+  --color-wash-lavender: var(--wash-lavender);
   --font-sans: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -73,98 +77,109 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/*
+ * Light first: white paper, near-black ink, soft mint / peach / lavender washes, and one green
+ * for "online now" and success. Dark mode is the same system in neutral greys.
+ */
 :root {
-  /* Light: a warm off-white version of the same system. */
-  --canvas: oklch(0.955 0.008 100);
-  --background: oklch(0.976 0.006 100);
-  --foreground: oklch(0.21 0.025 170);
-  --card: oklch(0.994 0.003 100);
-  --card-foreground: oklch(0.21 0.025 170);
-  --popover: oklch(0.994 0.003 100);
-  --popover-foreground: oklch(0.21 0.025 170);
-  --primary: oklch(0.46 0.1 166);
-  --primary-foreground: oklch(0.985 0.01 160);
-  --secondary: oklch(0.94 0.012 150);
-  --secondary-foreground: oklch(0.28 0.05 168);
-  --muted: oklch(0.945 0.008 110);
-  --muted-foreground: oklch(0.45 0.02 170);
-  --accent: oklch(0.94 0.012 150);
-  --accent-foreground: oklch(0.28 0.05 168);
+  --canvas: oklch(0.975 0.002 106);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.22 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.22 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.22 0 0);
+  /* Buttons are ink: near-black pills. */
+  --primary: oklch(0.2 0 0);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.965 0.002 106);
+  --secondary-foreground: oklch(0.22 0 0);
+  --muted: oklch(0.965 0.002 106);
+  --muted-foreground: oklch(0.47 0 0);
+  --accent: oklch(0.955 0.003 106);
+  --accent-foreground: oklch(0.22 0 0);
   --destructive: oklch(0.52 0.2 27);
-  --border: oklch(0.21 0.025 170 / 11%);
-  --input: oklch(0.6 0.015 170);
-  --ring: oklch(0.55 0.12 166);
+  --border: oklch(0.22 0 0 / 9%);
+  --input: oklch(0.62 0 0);
+  --ring: oklch(0.58 0.13 155);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.75rem;
-  --sidebar: oklch(0.994 0.003 100);
-  --sidebar-foreground: oklch(0.21 0.025 170);
-  --sidebar-primary: oklch(0.46 0.1 166);
-  --sidebar-primary-foreground: oklch(0.985 0.01 160);
-  --sidebar-accent: oklch(0.94 0.012 150);
-  --sidebar-accent-foreground: oklch(0.28 0.05 168);
-  --sidebar-border: oklch(0.21 0.025 170 / 11%);
-  --sidebar-ring: oklch(0.55 0.12 166);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.22 0 0);
+  --sidebar-primary: oklch(0.2 0 0);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.955 0.003 106);
+  --sidebar-accent-foreground: oklch(0.22 0 0);
+  --sidebar-border: oklch(0.22 0 0 / 9%);
+  --sidebar-ring: oklch(0.58 0.13 155);
   /* Status colours: text on the matching soft background passes WCAG AA. */
-  --ok: oklch(0.42 0.1 155);
-  --ok-soft: oklch(0.94 0.045 155);
+  --ok: oklch(0.47 0.12 152);
+  --ok-soft: oklch(0.95 0.04 152);
   --warn: oklch(0.45 0.1 70);
   --warn-soft: oklch(0.96 0.05 85);
-  /* The deep band on the public site. */
-  --ink: oklch(0.19 0.025 168);
-  --ink-foreground: oklch(0.96 0.01 160);
-  /* The one brand accent, for glows and key buttons only. */
-  --glow: oklch(0.72 0.15 166);
-  --hairline-top: oklch(1 0 0 / 70%);
-  --shadow-color: 170deg 25% 20%;
+  /* The brand green: live dots, ticks and glows. Text in green uses --ok. */
+  --brand: oklch(0.7 0.16 152);
+  --glow: oklch(0.7 0.16 152);
+  /* Washes behind sections and on feature tiles. */
+  --wash-mint: oklch(0.95 0.035 155);
+  --wash-peach: oklch(0.955 0.03 60);
+  --wash-lavender: oklch(0.94 0.035 290);
+  --ink: oklch(0.2 0 0);
+  --ink-foreground: oklch(0.98 0 0);
+  --hairline-top: oklch(1 0 0 / 80%);
+  --shadow-color: 0deg 0% 10%;
 }
 
 .dark {
-  /* Dark first: near-black with a hint of deep green (#07110E). */
-  --canvas: oklch(0.145 0.014 170);
-  --background: oklch(0.165 0.016 170);
-  --foreground: oklch(0.96 0.008 160);
-  --card: oklch(0.205 0.02 168);
-  --card-foreground: oklch(0.96 0.008 160);
-  --popover: oklch(0.215 0.02 168);
-  --popover-foreground: oklch(0.96 0.008 160);
-  --primary: oklch(0.82 0.14 164);
-  --primary-foreground: oklch(0.2 0.04 170);
-  --secondary: oklch(0.25 0.02 168);
-  --secondary-foreground: oklch(0.96 0.008 160);
-  --muted: oklch(0.235 0.018 168);
-  --muted-foreground: oklch(0.76 0.02 165);
-  --accent: oklch(0.25 0.02 168);
-  --accent-foreground: oklch(0.96 0.008 160);
+  --canvas: oklch(0.15 0 0);
+  --background: oklch(0.165 0 0);
+  --foreground: oklch(0.96 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.96 0 0);
+  --popover: oklch(0.215 0 0);
+  --popover-foreground: oklch(0.96 0 0);
+  --primary: oklch(0.97 0 0);
+  --primary-foreground: oklch(0.18 0 0);
+  --secondary: oklch(0.25 0 0);
+  --secondary-foreground: oklch(0.96 0 0);
+  --muted: oklch(0.235 0 0);
+  --muted-foreground: oklch(0.75 0 0);
+  --accent: oklch(0.25 0 0);
+  --accent-foreground: oklch(0.96 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 9%);
+  --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 34%);
-  --ring: oklch(0.82 0.14 164);
+  --ring: oklch(0.75 0.15 152);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.19 0.018 168);
-  --sidebar-foreground: oklch(0.96 0.008 160);
-  --sidebar-primary: oklch(0.82 0.14 164);
-  --sidebar-primary-foreground: oklch(0.2 0.04 170);
-  --sidebar-accent: oklch(0.25 0.02 168);
-  --sidebar-accent-foreground: oklch(0.96 0.008 160);
-  --sidebar-border: oklch(1 0 0 / 9%);
-  --sidebar-ring: oklch(0.6 0.1 164);
-  --ok: oklch(0.84 0.14 158);
-  --ok-soft: oklch(0.3 0.06 158);
+  --sidebar: oklch(0.19 0 0);
+  --sidebar-foreground: oklch(0.96 0 0);
+  --sidebar-primary: oklch(0.97 0 0);
+  --sidebar-primary-foreground: oklch(0.18 0 0);
+  --sidebar-accent: oklch(0.25 0 0);
+  --sidebar-accent-foreground: oklch(0.96 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.6 0.1 152);
+  --ok: oklch(0.82 0.15 152);
+  --ok-soft: oklch(0.3 0.06 152);
   --warn: oklch(0.85 0.11 85);
   --warn-soft: oklch(0.32 0.05 75);
-  --ink: oklch(0.125 0.014 170);
-  --ink-foreground: oklch(0.96 0.008 160);
-  --glow: oklch(0.78 0.15 164);
+  --brand: oklch(0.75 0.16 152);
+  --glow: oklch(0.72 0.15 152);
+  --wash-mint: oklch(0.25 0.04 155);
+  --wash-peach: oklch(0.26 0.03 55);
+  --wash-lavender: oklch(0.25 0.04 290);
+  --ink: oklch(0.12 0 0);
+  --ink-foreground: oklch(0.97 0 0);
   --hairline-top: oklch(1 0 0 / 6%);
-  --shadow-color: 170deg 40% 2%;
+  --shadow-color: 0deg 0% 0%;
 }
 
 @layer base {
@@ -179,68 +194,58 @@
   }
 }
 
-/* ---------- Premium details, shared by every public page ---------- */
+/* ---------- Shared details of the public site ---------- */
 
+/* The serif accent: one phrase per headline, set in italic. */
 @utility font-display {
   font-family: var(--font-display);
   font-weight: 400;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
+}
+@utility accent {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.015em;
 }
 
-/* Small mono-caps labels: [ TALK NOW ] */
+/* Headlines: tight, semibold sans. */
+@utility heading {
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+/* Small labels in the footer and on cards. */
 @utility eyebrow {
-  font-family: var(--font-geist-mono);
-  font-size: 0.75rem;
-  line-height: 1rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
 }
 
-/* Layered soft shadow with an inset top highlight. */
+/* Soft, layered shadow. */
 @utility shadow-premium {
   box-shadow:
-    inset 0 1px 0 var(--hairline-top),
-    0 1px 1px hsl(var(--shadow-color) / 0.08),
-    0 4px 8px -2px hsl(var(--shadow-color) / 0.1),
-    0 16px 32px -8px hsl(var(--shadow-color) / 0.14),
-    0 40px 80px -24px hsl(var(--shadow-color) / 0.18);
+    0 1px 2px hsl(var(--shadow-color) / 0.05),
+    0 8px 20px -8px hsl(var(--shadow-color) / 0.1),
+    0 28px 60px -24px hsl(var(--shadow-color) / 0.16);
 }
 
-/*
- * The premium card: a 1px gradient hairline (mask technique), an inset highlight, layered
- * shadows and a soft glow that follows the cursor (--mx/--my, set by GlowCard).
- */
+/* The card: white, a hairline, 28px corners, a soft shadow and a faint glow under the cursor. */
 @utility card-premium {
   position: relative;
   isolation: isolate;
-  border-radius: 1.5rem;
-  background: linear-gradient(180deg, color-mix(in oklch, var(--card), white 2.5%), var(--card));
+  border-radius: 1.75rem;
+  background: var(--card);
+  border: 1px solid var(--border);
   box-shadow:
-    inset 0 1px 0 var(--hairline-top),
-    0 1px 1px hsl(var(--shadow-color) / 0.08),
-    0 8px 16px -6px hsl(var(--shadow-color) / 0.12),
-    0 28px 56px -20px hsl(var(--shadow-color) / 0.2);
+    0 1px 2px hsl(var(--shadow-color) / 0.04),
+    0 12px 32px -16px hsl(var(--shadow-color) / 0.1);
   transition:
     transform 300ms cubic-bezier(0.2, 0.7, 0.2, 1),
     box-shadow 300ms ease;
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    padding: 1px;
-    border-radius: inherit;
-    background: linear-gradient(
-      160deg,
-      color-mix(in oklch, var(--foreground) 22%, transparent),
-      color-mix(in oklch, var(--foreground) 5%, transparent) 40%,
-      color-mix(in oklch, var(--glow) 28%, transparent)
-    );
-    mask:
-      linear-gradient(#000 0 0) content-box exclude,
-      linear-gradient(#000 0 0);
-    pointer-events: none;
-  }
   &::after {
     content: "";
     position: absolute;
@@ -248,8 +253,8 @@
     z-index: -1;
     border-radius: inherit;
     background: radial-gradient(
-      28rem circle at var(--mx, 50%) var(--my, -20%),
-      color-mix(in oklch, var(--glow) 13%, transparent),
+      26rem circle at var(--mx, 50%) var(--my, -20%),
+      color-mix(in oklch, var(--glow) 9%, transparent),
       transparent 60%
     );
     opacity: 0;
@@ -261,30 +266,52 @@
   }
 }
 
-/* Glass: blur over photos and gradients, with a low-opacity fill and a hairline. */
+/* A working panel in the admin and portal: 20px corners, a hairline and a soft lift. */
+@utility panel {
+  border-radius: 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow:
+    0 1px 2px hsl(var(--shadow-color) / 0.04),
+    0 10px 28px -18px hsl(var(--shadow-color) / 0.14);
+}
+
+/* Frosted white: chips, the header and panels over washes. */
 @utility glass {
-  background: color-mix(in oklch, var(--card) 62%, transparent);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border: 1px solid color-mix(in oklch, var(--foreground) 10%, transparent);
+  background: color-mix(in oklch, var(--card) 78%, transparent);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid var(--border);
   box-shadow:
-    inset 0 1px 0 var(--hairline-top),
-    0 12px 40px -12px hsl(var(--shadow-color) / 0.25);
+    0 1px 2px hsl(var(--shadow-color) / 0.04),
+    0 10px 30px -12px hsl(var(--shadow-color) / 0.14);
 }
 
-/* Glass that always sits on a dark photo: white text stays at AA in both themes. */
+/* Glass that always sits on a photo: white text stays at AA in both themes. */
 @utility glass-dark {
-  background: oklch(0.16 0.015 170 / 0.58);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border: 1px solid oklch(1 0 0 / 14%);
-  box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 8%),
-    0 16px 48px -16px oklch(0 0 0 / 0.5);
-  color: oklch(0.97 0.005 160);
+  background: oklch(0.18 0 0 / 0.55);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid oklch(1 0 0 / 16%);
+  color: oklch(0.98 0 0);
 }
 
-/* Film grain over dark sections. */
+/* A floating chip: small, white, a hairline and a soft lift. */
+@utility chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow:
+    0 1px 2px hsl(var(--shadow-color) / 0.05),
+    0 8px 24px -10px hsl(var(--shadow-color) / 0.18);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+/* Film grain, kept for photos. */
 @utility grain {
   position: relative;
   &::after {
@@ -292,10 +319,18 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    opacity: 0.07;
+    opacity: 0.06;
     mix-blend-mode: overlay;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
+}
+
+/* Soft colour washes behind a section: mint on the left, lavender on the right, peach low. */
+@utility washes {
+  background:
+    radial-gradient(40rem 28rem at 8% 40%, var(--wash-mint), transparent 70%),
+    radial-gradient(36rem 26rem at 95% 30%, var(--wash-lavender), transparent 70%),
+    radial-gradient(34rem 22rem at 55% 100%, var(--wash-peach), transparent 70%);
 }
 
 /* A blurred colour blob behind key areas. */
@@ -303,37 +338,27 @@
   position: absolute;
   pointer-events: none;
   border-radius: 9999px;
-  filter: blur(80px);
-  background: radial-gradient(
-    circle,
-    color-mix(in oklch, var(--glow) 55%, transparent),
-    transparent 70%
-  );
+  filter: blur(70px);
+  background: radial-gradient(circle, var(--wash-mint), transparent 70%);
 }
 
-/* The primary button: vertical gradient, inner highlight, outer glow, a sheen on hover. */
+/* The primary button: an ink pill with a top highlight, a lower inner edge and a soft drop. */
 @utility btn-glow {
   position: relative;
   overflow: hidden;
   color: var(--primary-foreground);
-  background: linear-gradient(
-    180deg,
-    color-mix(in oklch, var(--primary), white 14%),
-    var(--primary) 55%,
-    color-mix(in oklch, var(--primary), black 10%)
-  );
+  background: var(--primary);
   box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 35%),
-    inset 0 -1px 0 oklch(0 0 0 / 12%),
-    0 0 0 1px color-mix(in oklch, var(--primary), black 12%),
-    0 6px 20px -6px color-mix(in oklch, var(--glow) 70%, transparent),
-    0 0 40px -10px color-mix(in oklch, var(--glow) 55%, transparent);
+    inset 0 2px 0 oklch(1 0 0 / 18%),
+    inset 0 -2px 0 oklch(0 0 0 / 35%),
+    0 2px 0 oklch(0 0 0 / 8%),
+    0 10px 18px -8px oklch(0 0 0 / 35%);
   &::after {
     content: "";
     position: absolute;
     inset: 0;
     transform: translateX(-120%) skewX(-20deg);
-    background: linear-gradient(90deg, transparent, oklch(1 0 0 / 38%), transparent);
+    background: linear-gradient(90deg, transparent, oklch(1 0 0 / 22%), transparent);
     transition: transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
     pointer-events: none;
   }
@@ -341,25 +366,19 @@
     transform: translateX(120%) skewX(-20deg);
   }
   &:hover {
-    box-shadow:
-      inset 0 1px 0 oklch(1 0 0 / 40%),
-      inset 0 -1px 0 oklch(0 0 0 / 12%),
-      0 0 0 1px color-mix(in oklch, var(--primary), black 12%),
-      0 8px 28px -6px color-mix(in oklch, var(--glow) 80%, transparent),
-      0 0 56px -8px color-mix(in oklch, var(--glow) 60%, transparent);
+    background: color-mix(in oklch, var(--primary), var(--primary-foreground) 10%);
   }
 }
 
-/* The secondary button: glass with a hairline. */
+/* The secondary button: a white pill with a hairline. */
 @utility btn-glass {
-  background: color-mix(in oklch, var(--foreground) 5%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--card);
   box-shadow:
-    inset 0 1px 0 var(--hairline-top),
-    inset 0 0 0 1px color-mix(in oklch, var(--foreground) 14%, transparent);
+    inset 0 0 0 1px var(--border),
+    0 1px 2px hsl(var(--shadow-color) / 0.05),
+    0 6px 16px -10px hsl(var(--shadow-color) / 0.2);
   &:hover {
-    background: color-mix(in oklch, var(--foreground) 9%, transparent);
+    background: var(--accent);
   }
 }
 

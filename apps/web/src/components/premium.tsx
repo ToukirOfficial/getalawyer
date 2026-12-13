@@ -151,7 +151,7 @@ export function TickList({
         >
           <motion.span
             aria-hidden
-            className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border border-primary/40 bg-primary/12 text-primary"
+            className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"
             initial={reduce ? false : { scale: 0.4, opacity: 0 }}
             animate={on ? { scale: 1, opacity: 1 } : undefined}
             transition={{ duration: 0.4, delay: i * 0.12 + 0.25, ease }}

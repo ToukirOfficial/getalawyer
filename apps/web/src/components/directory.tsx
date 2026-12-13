@@ -61,7 +61,7 @@ export function DirectoryFilters({
     >
       {sidebar ? (
         <>
-          <p className="eyebrow text-primary">[ Filters ]</p>
+          <p className="eyebrow">Filters</p>
           {(["area", "near", "online"] as const).map((key) =>
             search[key] ? <input key={key} type="hidden" name={key} value={search[key]} /> : null,
           )}

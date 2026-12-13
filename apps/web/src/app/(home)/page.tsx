@@ -8,6 +8,7 @@ import {
   PhoneOff,
   ScrollText,
   Search,
+  ShieldCheck,
   Video,
 } from "lucide-react";
 import {
@@ -25,9 +26,16 @@ import { CallTimer, GlowCard, Reveal, TickList, TickNumber } from "@/components/
 import { SearchPill } from "@/components/search-pill";
 import { buttonVariants } from "@/components/ui/button";
 
-/** A section that runs the full width of the window, with its content kept to the site width. */
-const inner = "container-site";
-const display = "font-display text-[2.75rem] leading-[0.98] sm:text-6xl lg:text-[4.5rem]";
+/** Section headlines: tight sans, with the last phrase in the italic serif. */
+const h2 = "heading text-[clamp(2.5rem,5vw,3.75rem)]";
+/** Where each hero card sits in the fan: tilt, drop and stacking. */
+const FAN = [
+  "z-0 -rotate-[8deg] translate-y-10 max-sm:hidden",
+  "z-[1] -rotate-[4deg] translate-y-3",
+  "z-10 -translate-y-1",
+  "z-[1] rotate-[4deg] translate-y-3",
+  "z-0 rotate-[8deg] translate-y-10 max-sm:hidden",
+];
 
 /** PRD 5.10: the checks a verifier does before anyone is listed. */
 const CHECKS = [
@@ -77,8 +85,54 @@ function featured(firms: FirmCardDto[], skip?: string) {
   return null;
 }
 
+/** A small label with the green dot, for cards. */
 function Eyebrow({ children, className }: { children: string; className?: string }) {
-  return <p className={cn("eyebrow text-primary", className)}>[ {children} ]</p>;
+  return (
+    <p
+      className={cn(
+        "inline-flex items-center gap-2 text-[0.8125rem] font-medium text-muted-foreground",
+        className,
+      )}
+    >
+      <span className="size-1.5 rounded-full bg-brand" aria-hidden />
+      {children}
+    </p>
+  );
+}
+
+/** The opening of a section: a chip, a headline whose last phrase is in the serif, and a line. */
+function SectionIntro({
+  id,
+  chip,
+  title,
+  accent,
+  children,
+  align = "center",
+}: {
+  id: string;
+  chip: string;
+  title: string;
+  accent: string;
+  children?: React.ReactNode;
+  align?: "center" | "start";
+}) {
+  return (
+    <Reveal
+      className={cn(
+        "grid gap-5",
+        align === "center" ? "mx-auto max-w-3xl justify-items-center text-center" : "max-w-2xl",
+      )}
+    >
+      <p className="chip h-8 px-3.5 text-[0.8125rem]">
+        <span className="size-1.5 rounded-full bg-brand" aria-hidden />
+        {chip}
+      </p>
+      <h2 id={id} className={h2}>
+        {title} <span className="accent">{accent}</span>
+      </h2>
+      {children ? <p className="max-w-xl text-lg text-muted-foreground">{children}</p> : null}
+    </Reveal>
+  );
 }
 
 export default async function HomePage() {
@@ -123,95 +177,176 @@ export default async function HomePage() {
         })),
     ),
   ].slice(0, 3);
+  // The hero fan: real lawyers with photos, one per firm first so the row shows several firms.
+  const withPhotos = firms.map((firm) => firm.team.filter((p) => p.photoFileId));
+  const fan = Array.from({ length: 3 }, (_, round) =>
+    firms.flatMap((firm, i) => {
+      const person = withPhotos[i]?.[round];
+      return person
+        ? [
+            {
+              firm,
+              name: person.name,
+              photo: person.photoFileId as string,
+              key: `${firm.slug}-${round}`,
+            },
+          ]
+        : [];
+    }),
+  )
+    .flat()
+    .slice(0, 5);
+  const lowest = firms.reduce<number | null>(
+    (min, firm) =>
+      firm.fromPence !== null && (min === null || firm.fromPence < min) ? firm.fromPence : min,
+    null,
+  );
 
   return (
     <>
-      {/* 1. Hero: a full-bleed photo of a video call, the headline and the search. */}
-      <section className="relative isolate -mt-20 flex min-h-[88vh] items-end overflow-hidden text-white sm:-mt-22">
-        {/* eslint-disable-next-line @next/next/no-img-element -- local stock photo, served as is */}
-        <img
-          src="/images/hero-call.jpg"
-          alt=""
-          className="absolute inset-0 -z-20 size-full object-cover object-[72%_center] sm:object-[80%_center]"
-        />
+      {/* 1. Hero: the promise, the search, and a fan of real lawyers. */}
+      <section className="relative isolate -mt-18 overflow-hidden pt-18">
         <div
           aria-hidden
-          className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,oklch(0.12_0.015_170/0.92)_0%,oklch(0.12_0.015_170/0.72)_45%,oklch(0.12_0.015_170/0.25)_100%)] max-sm:bg-[linear-gradient(180deg,oklch(0.12_0.015_170/0.55)_0%,oklch(0.12_0.015_170/0.85)_55%,oklch(0.12_0.015_170/0.95)_100%)]"
+          className="washes absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,black_60%,transparent)]"
         />
-        <div
-          aria-hidden
-          className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-b from-transparent to-background"
-        />
-        <div aria-hidden className="grain absolute inset-0 -z-10" />
-        <div className={cn(inner, "grid gap-7 pt-36 pb-24 sm:pb-28 lg:pb-32")}>
+        <div className="container-site relative grid justify-items-center gap-7 pt-10 pb-6 text-center sm:pt-14">
           <Reveal>
-            <Link
-              href="/portal/signup"
-              className="glass-dark inline-flex min-h-9 items-center gap-2.5 rounded-full py-1 pr-4 pl-1.5 text-[0.9375rem]"
-            >
-              <span className="rounded-full bg-[oklch(0.82_0.14_164)] px-2.5 py-0.5 text-xs font-semibold text-[oklch(0.2_0.04_170)]">
-                New
+            <p className="chip h-9 px-4">
+              <ShieldCheck className="size-4 text-ok" aria-hidden />
+              <span className="sm:hidden">Checked against UK regulators</span>
+              <span className="max-sm:hidden">
+                Checked against the SRA, BSB, CILEx and IAA registers
               </span>
-              Freelance solicitors and barristers can now join
-            </Link>
+            </p>
           </Reveal>
-          <Reveal delay={0.08}>
-            <h1 className="max-w-[15ch] font-display text-[clamp(3.5rem,7vw,6.5rem)] leading-[0.95]">
-              Advice from a verified lawyer, at a price you see first.
-            </h1>
-          </Reveal>
-          <Reveal delay={0.16}>
-            <p className="max-w-xl text-lg text-white/85 sm:text-xl">
-              UK firms and lawyers checked against their regulator. Talk now by video, or book a
+          <div className="relative">
+            <Reveal delay={0.06}>
+              <h1 className="heading max-w-[14ch] text-[clamp(3.5rem,7vw,6.5rem)] leading-[0.98]">
+                Advice from a verified lawyer,{" "}
+                <span className="accent">at a price you see first</span>
+              </h1>
+            </Reveal>
+            {lowest !== null ? (
+              <Reveal delay={0.3} className="absolute top-[22%] -left-44 hidden -rotate-6 xl:block">
+                <p className="chip h-10 px-4 text-[0.9375rem]">
+                  <BadgeCheck className="size-4 text-ok" aria-hidden />
+                  Fixed prices from {formatPounds(lowest)}
+                </p>
+              </Reveal>
+            ) : null}
+            <Reveal
+              delay={0.38}
+              className="absolute -right-48 bottom-[18%] hidden rotate-[5deg] xl:block"
+            >
+              <p className="chip h-10 px-4 text-[0.9375rem]">
+                <Video className="size-4 text-ok" aria-hidden />
+                Video in your browser, no app
+              </p>
+            </Reveal>
+          </div>
+          <Reveal delay={0.12}>
+            <p className="mx-auto max-w-xl text-lg text-muted-foreground sm:text-xl">
+              UK firms and lawyers, checked against their regulator. Talk now by video, or book a
               time that suits you.
             </p>
           </Reveal>
-          <Reveal delay={0.24}>
-            <SearchPill areas={areas} />
+          <Reveal delay={0.18} className="w-full">
+            <SearchPill areas={areas} className="mx-auto text-left" />
           </Reveal>
           {online > 0 ? (
-            <p className="flex items-center gap-2.5 text-[0.9375rem] text-white/90" role="status">
+            <p className="flex items-center gap-2.5 text-[0.9375rem]" role="status">
               <span className="live-dot" aria-hidden />
               <TickNumber value={online} className="font-semibold" />{" "}
               {online === 1 ? "lawyer" : "lawyers"} online now
             </p>
           ) : null}
         </div>
+
+        {fan.length >= 3 ? (
+          <div className="container-site relative pb-12 sm:pb-16">
+            <ul className="flex items-start justify-center">
+              {fan.map((card, i) => (
+                <Reveal
+                  as="li"
+                  key={card.key}
+                  delay={0.2 + i * 0.07}
+                  className={cn("-mx-1 shrink-0 sm:-mx-1.5", FAN[i])}
+                >
+                  <Link
+                    href={`/firms/${card.firm.slug}`}
+                    className="group relative block aspect-[3/4] w-[7.25rem] overflow-hidden rounded-[1.25rem] border-[3px] sm:rounded-[1.5rem] sm:border-4 border-card bg-muted shadow-premium outline-none transition-transform duration-300 focus-visible:ring-4 focus-visible:ring-ring/40 motion-safe:hover:-translate-y-2 sm:w-[12rem] lg:w-[14.5rem]"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- served by our own API */}
+                    <img
+                      src={`/api/public/files/${card.photo}`}
+                      alt=""
+                      className="absolute inset-0 size-full object-cover object-[center_22%] transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <span
+                      aria-hidden
+                      className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-transparent"
+                    />
+                    <span className="glass-dark absolute top-2.5 left-2.5 inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium">
+                      {card.firm.online > 0 ? (
+                        <>
+                          <span className="live-dot" aria-hidden />
+                          Online
+                        </>
+                      ) : card.firm.fromPence !== null ? (
+                        `From ${formatPounds(card.firm.fromPence)}`
+                      ) : (
+                        card.firm.regulator.toUpperCase()
+                      )}
+                    </span>
+                    <span className="absolute inset-x-3 bottom-3 grid text-left text-white">
+                      <span className="truncate text-[0.9375rem] font-semibold">{card.name}</span>
+                      <span className="truncate text-xs text-white/80 sm:text-[0.8125rem]">
+                        {card.firm.individual ? "Individual lawyer" : card.firm.name}
+                      </span>
+                    </span>
+                  </Link>
+                </Reveal>
+              ))}
+            </ul>
+            <p className="accent mt-10 flex items-center justify-center gap-2 text-xl text-muted-foreground sm:mt-14">
+              <svg
+                aria-hidden
+                viewBox="0 0 24 24"
+                className="size-5 -rotate-12"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              >
+                <path d="M4 20c6-1 12-6 14-15M18 5l-4 1M18 5l1 4" />
+              </svg>
+              A few of the lawyers you can book
+            </p>
+          </div>
+        ) : null}
       </section>
 
       {/* 2. The product: our talk-now call screen, floating over a light beam. */}
       {call ? (
-        <section aria-labelledby="call-heading" className="container-site relative py-20 sm:py-28">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 -z-10 mx-auto h-[38rem] w-[42rem] max-w-full bg-[radial-gradient(ellipse_at_top,color-mix(in_oklch,var(--glow)_32%,transparent),transparent_65%)]"
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute top-0 left-1/2 -z-10 h-20 w-px -translate-x-1/2 bg-gradient-to-b from-transparent to-glow opacity-80 sm:h-24"
-          />
-          <Reveal className="mx-auto grid max-w-2xl justify-items-center gap-4 text-center">
-            <Eyebrow>Talk now</Eyebrow>
-            <h2 id="call-heading" className={display}>
-              A lawyer on video, in your browser.
-            </h2>
-            <p className="max-w-lg text-lg text-muted-foreground">
-              Pick a lawyer who is online and a 15, 30 or 60-minute call. Your card is charged only
-              when you have both joined.
-            </p>
-          </Reveal>
+        <section aria-labelledby="call-heading" className="container-site relative py-16 sm:py-24">
+          <SectionIntro
+            id="call-heading"
+            chip="Talk now"
+            title="A lawyer on video,"
+            accent="in your browser"
+          >
+            Pick a lawyer who is online and a 15, 30 or 60-minute call. Your card is charged only
+            when you have both joined.
+          </SectionIntro>
 
           <Reveal delay={0.1} className="relative mx-auto mt-14 max-w-4xl">
             <div
               aria-hidden
-              className="perspective-grid absolute inset-x-[-20%] top-[70%] -z-10 h-[26rem]"
+              className="blob -bottom-20 left-1/2 -z-10 h-64 w-[80%] -translate-x-1/2"
             />
-            <div
-              aria-hidden
-              className="blob -bottom-16 left-1/2 -z-10 h-48 w-[70%] -translate-x-1/2 opacity-60"
-            />
-            <div className="glass overflow-hidden rounded-[1.75rem] p-2 shadow-premium sm:p-2.5">
-              <div className="relative aspect-[4/5] overflow-hidden rounded-[1.25rem] bg-[oklch(0.13_0.012_170)] text-white sm:aspect-[16/10]">
+            <div className="overflow-hidden rounded-[2rem] border bg-card p-2 shadow-premium sm:p-2.5">
+              <div className="relative aspect-[4/5] overflow-hidden rounded-[1.25rem] bg-[oklch(0.16_0_0)] text-white sm:aspect-[16/10]">
                 {/* The lawyer's portrait video, on a soft blur of itself like a real call. */}
                 {/* eslint-disable-next-line @next/next/no-img-element -- served by our own API */}
                 <img
@@ -246,7 +381,7 @@ export default async function HomePage() {
                 </p>
                 <div
                   aria-hidden
-                  className="absolute right-3 bottom-20 grid aspect-[3/4] w-20 place-items-center rounded-2xl border border-white/15 bg-[linear-gradient(160deg,oklch(0.32_0.04_170),oklch(0.18_0.02_170))] text-[0.9375rem] text-white/80 sm:right-5 sm:bottom-24 sm:w-32"
+                  className="absolute right-3 bottom-20 grid aspect-[3/4] w-20 place-items-center rounded-2xl border border-white/15 bg-[linear-gradient(160deg,oklch(0.34_0.02_160),oklch(0.2_0_0))] text-[0.9375rem] text-white/80 sm:right-5 sm:bottom-24 sm:w-32"
                 >
                   You
                 </div>
@@ -267,9 +402,9 @@ export default async function HomePage() {
               </div>
             </div>
             {callPrice ? (
-              <GlowCard className="glass mx-auto mt-4 grid max-w-sm gap-1 bg-card/85 p-5 sm:absolute sm:top-[18%] sm:-left-10 sm:mt-0 sm:w-64 lg:-left-28">
-                <p className="eyebrow text-muted-foreground">[ Price ]</p>
-                <p className="font-display text-5xl">{formatPounds(callPrice.pricePence)}</p>
+              <GlowCard className="mx-auto mt-4 grid max-w-sm gap-1 p-5 shadow-premium sm:absolute sm:top-[18%] sm:-left-10 sm:mt-0 sm:w-64 lg:-left-28">
+                <Eyebrow>Price</Eyebrow>
+                <p className="heading text-5xl">{formatPounds(callPrice.pricePence)}</p>
                 <p className="text-[0.9375rem] text-muted-foreground">
                   for {callPrice.minutes} minutes with {call.firm.name}
                 </p>
@@ -286,18 +421,23 @@ export default async function HomePage() {
       {/* 3. Bento: each tile is a small piece of the real product. */}
       <section
         aria-labelledby="bento-heading"
-        className="container-site grid gap-12 py-20 sm:py-28"
+        className="container-site grid gap-12 py-16 sm:py-24"
       >
-        <Reveal className="grid max-w-3xl gap-4">
-          <Eyebrow>How it works</Eyebrow>
-          <h2 id="bento-heading" className={display}>
-            Everything you need to choose, before you pay a penny.
-          </h2>
-        </Reveal>
+        <SectionIntro
+          id="bento-heading"
+          chip="How it works"
+          title="Everything you need to choose,"
+          accent="before you pay a penny"
+        >
+          Prices, free times and the checks we did, all on the page before you book.
+        </SectionIntro>
         <div className="grid gap-4 md:grid-cols-6">
           {/* Price first */}
           <Reveal className="md:col-span-4">
-            <GlowCard className="grid h-full gap-6 p-6 sm:grid-cols-[1fr_1.1fr] sm:p-8">
+            <GlowCard
+              className="grid h-full gap-6 border-transparent p-6 sm:grid-cols-[1fr_1.1fr] sm:items-center sm:p-8"
+              style={{ background: "var(--wash-peach)" }}
+            >
               <div className="grid content-start gap-3">
                 <Eyebrow>Price shown first</Eyebrow>
                 <h3 className="text-2xl font-semibold tracking-tight">
@@ -309,7 +449,7 @@ export default async function HomePage() {
                 </p>
               </div>
               {service && callFirm ? (
-                <div className="glass grid content-start gap-3 self-start rounded-2xl p-5">
+                <div className="grid content-start gap-3 rounded-2xl border bg-card p-5 shadow-premium">
                   <div className="flex items-start justify-between gap-3">
                     <div className="grid gap-1">
                       <p className="font-semibold">{service.name}</p>
@@ -317,7 +457,7 @@ export default async function HomePage() {
                         {callFirm.name}, {formatDuration(service.durationMinutes)}
                       </p>
                     </div>
-                    <p className="font-display text-4xl leading-none">
+                    <p className="heading text-4xl leading-none">
                       {service.priceType === "free" ? "Free" : formatPounds(service.pricePence)}
                     </p>
                   </div>
@@ -343,7 +483,10 @@ export default async function HomePage() {
 
           {/* Talk now */}
           <Reveal delay={0.06} className="md:col-span-2">
-            <GlowCard className="grid h-full content-start gap-5 p-6 sm:p-8">
+            <GlowCard
+              className="grid h-full content-start gap-5 border-transparent p-6 sm:p-8"
+              style={{ background: "var(--wash-mint)" }}
+            >
               <div className="grid gap-3">
                 <Eyebrow>Talk now</Eyebrow>
                 <h3 className="text-2xl font-semibold tracking-tight">See who is free.</h3>
@@ -352,7 +495,7 @@ export default async function HomePage() {
                 {people.map((person) => (
                   <li
                     key={person.key}
-                    className="glass flex items-center gap-3 rounded-2xl px-3 py-2.5"
+                    className="flex items-center gap-3 rounded-2xl border bg-card px-3 py-2.5"
                   >
                     <span className="relative">
                       <Picture fileId={person.photo} name={person.name} round className="size-10" />
@@ -382,7 +525,7 @@ export default async function HomePage() {
 
           {/* Book a time */}
           <Reveal delay={0.04} className="md:col-span-2">
-            <GlowCard className="grid h-full content-start gap-5 p-6 sm:p-8">
+            <GlowCard className="flex h-full flex-col gap-5 p-6 sm:p-8">
               <div className="grid gap-3">
                 <Eyebrow>Book a time</Eyebrow>
                 <h3 className="text-2xl font-semibold tracking-tight">Real free times.</h3>
@@ -399,9 +542,7 @@ export default async function HomePage() {
                           href={`/firms/${booking.firm.slug}/book`}
                           className={cn(
                             "flex h-11 items-center justify-center rounded-xl text-[0.9375rem] font-medium tabular-nums transition-colors",
-                            i === 0
-                              ? "bg-primary/14 text-foreground ring-1 ring-primary/50"
-                              : "btn-glass",
+                            i === 0 ? "bg-primary text-primary-foreground" : "btn-glass",
                           )}
                         >
                           {formatTime(slot)}
@@ -413,12 +554,18 @@ export default async function HomePage() {
               ) : (
                 <p className="text-muted-foreground">Firms show their next free times here.</p>
               )}
+              <Link
+                href="/find"
+                className="mt-auto inline-flex min-h-11 items-center text-[0.9375rem] font-medium text-ok underline underline-offset-4"
+              >
+                See every free time
+              </Link>
             </GlowCard>
           </Reveal>
 
           {/* Verified */}
           <Reveal delay={0.08} className="md:col-span-2">
-            <GlowCard className="grid h-full content-start gap-5 p-6 sm:p-8">
+            <GlowCard className="flex h-full flex-col gap-5 p-6 sm:p-8">
               <div className="grid gap-3">
                 <Eyebrow>Verified</Eyebrow>
                 <h3 className="text-2xl font-semibold tracking-tight">Checked before listing.</h3>
@@ -433,23 +580,29 @@ export default async function HomePage() {
                   { title: "Name matches the register" },
                 ]}
               />
+              <Link
+                href="#trust"
+                className="mt-auto inline-flex min-h-11 items-center text-[0.9375rem] font-medium text-ok underline underline-offset-4"
+              >
+                How we check lawyers
+              </Link>
             </GlowCard>
           </Reveal>
 
           {/* Video */}
           <Reveal delay={0.12} className="md:col-span-2">
-            <GlowCard className="grid h-full content-start gap-5 p-6 sm:p-8">
+            <GlowCard className="flex h-full flex-col gap-5 p-6 sm:p-8">
               <div className="grid gap-3">
                 <Eyebrow>Video in the browser</Eyebrow>
                 <h3 className="text-2xl font-semibold tracking-tight">No app to install.</h3>
               </div>
-              <div className="glass overflow-hidden rounded-2xl">
+              <div className="overflow-hidden rounded-2xl border bg-card">
                 <div className="flex items-center gap-1.5 border-b px-3 py-2" aria-hidden>
                   <span className="size-2 rounded-full bg-muted-foreground/40" />
                   <span className="size-2 rounded-full bg-muted-foreground/40" />
                   <span className="size-2 rounded-full bg-muted-foreground/40" />
                 </div>
-                <div className="relative grid aspect-video place-items-center bg-[linear-gradient(160deg,oklch(0.3_0.04_170),oklch(0.16_0.02_170))]">
+                <div className="relative grid aspect-video place-items-center bg-[linear-gradient(160deg,oklch(0.36_0.03_160),oklch(0.2_0_0))]">
                   {booking ? (
                     <Picture
                       fileId={booking.person.photoFileId}
@@ -470,7 +623,7 @@ export default async function HomePage() {
               </div>
               <Link
                 href="/device-check"
-                className="inline-flex min-h-11 items-center text-[0.9375rem] font-medium text-primary underline-offset-4 hover:underline"
+                className="mt-auto inline-flex min-h-11 items-center text-[0.9375rem] font-medium text-ok underline underline-offset-4"
               >
                 Test your camera and microphone
               </Link>
@@ -479,7 +632,10 @@ export default async function HomePage() {
 
           {/* For firms: pay on success */}
           <Reveal delay={0.04} className="md:col-span-6">
-            <GlowCard className="grid gap-6 p-6 sm:p-8 md:grid-cols-[1fr_1.3fr] md:items-center">
+            <GlowCard
+              className="grid gap-6 border-transparent p-6 sm:p-8 md:grid-cols-[1fr_1.3fr] md:items-center"
+              style={{ background: "var(--wash-lavender)" }}
+            >
               <div className="grid gap-3">
                 <Eyebrow>For firms</Eyebrow>
                 <h3 className="text-2xl font-semibold tracking-tight">
@@ -498,7 +654,7 @@ export default async function HomePage() {
                 ].map(([who, fee]) => (
                   <li
                     key={who}
-                    className="glass flex items-center justify-between gap-4 rounded-2xl px-4 py-3.5"
+                    className="flex items-center justify-between gap-4 rounded-2xl border bg-card px-4 py-3.5"
                   >
                     <span>{who}</span>
                     <span
@@ -519,34 +675,33 @@ export default async function HomePage() {
 
       {/* 4. Trust: the five checks, in our own words. No numbers we cannot stand behind. */}
       <section
+        id="trust"
         aria-labelledby="trust-heading"
-        className="grain relative overflow-hidden bg-ink py-24 text-ink-foreground sm:py-32"
+        className="container-site scroll-mt-24 py-8 sm:py-12"
       >
-        <div aria-hidden className="blob -top-24 -left-24 size-[30rem] opacity-30" />
-        <div
-          className={cn(
-            inner,
-            "relative grid gap-14 [--border:oklch(1_0_0/10%)] [--card:oklch(0.21_0.02_168)] [--foreground:var(--ink-foreground)] [--hairline-top:oklch(1_0_0/6%)] [--muted-foreground:oklch(0.78_0.02_165)] [--primary:oklch(0.82_0.14_164)] lg:grid-cols-[1fr_1.1fr] lg:gap-20",
-          )}
-        >
-          <Reveal className="grid content-start gap-6 lg:sticky lg:top-32">
-            <Eyebrow>Trust</Eyebrow>
-            <h2
-              id="trust-heading"
-              className="font-display text-5xl leading-[1] sm:text-6xl lg:text-7xl"
-            >
-              We check every lawyer before you see them, and keep checking.
-            </h2>
-            <p className="max-w-md text-lg text-muted-foreground">
-              The SRA register is matched every night. Barristers, CILEx lawyers and IAA advisers
-              are re-checked every 90 days. Anyone who fails is taken down until it is put right.
-            </p>
-          </Reveal>
-          <TickList
-            className="grid gap-3"
-            rowClassName="glass flex items-start gap-4 rounded-3xl p-5 sm:p-6"
-            items={CHECKS.map(({ title, text }) => ({ title, text }))}
-          />
+        <div className="relative isolate overflow-hidden rounded-[2rem] border bg-card p-6 shadow-premium sm:p-12 lg:p-16">
+          <div aria-hidden className="washes absolute inset-0 -z-10 opacity-80" />
+          <div className="grid gap-12 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
+            <Reveal className="grid content-start gap-6 lg:sticky lg:top-28">
+              <p className="chip h-8 w-fit px-3.5 text-[0.8125rem]">
+                <span className="size-1.5 rounded-full bg-brand" aria-hidden />
+                Trust
+              </p>
+              <h2 id="trust-heading" className={h2}>
+                We check every lawyer before you see them,{" "}
+                <span className="accent">and keep checking</span>
+              </h2>
+              <p className="max-w-md text-lg text-muted-foreground">
+                The SRA register is matched every night. Barristers, CILEx lawyers and IAA advisers
+                are re-checked every 90 days. Anyone who fails is taken down until it is put right.
+              </p>
+            </Reveal>
+            <TickList
+              className="grid gap-3"
+              rowClassName="flex items-start gap-4 rounded-3xl border bg-card p-5 shadow-premium sm:p-6"
+              items={CHECKS.map(({ title, text }) => ({ title, text }))}
+            />
+          </div>
         </div>
       </section>
 
@@ -554,20 +709,23 @@ export default async function HomePage() {
       {areas.length > 0 ? (
         <section
           aria-labelledby="areas-heading"
-          className="container-site grid gap-10 py-20 sm:py-28"
+          className="container-site grid gap-10 py-16 sm:py-24"
         >
           <Reveal className="flex flex-wrap items-end justify-between gap-6">
-            <div className="grid max-w-2xl gap-4">
-              <Eyebrow>Areas of law</Eyebrow>
-              <h2 id="areas-heading" className={display}>
-                Start with what it is about.
+            <div className="grid max-w-2xl justify-items-start gap-5">
+              <p className="chip h-8 px-3.5 text-[0.8125rem]">
+                <span className="size-1.5 rounded-full bg-brand" aria-hidden />
+                Areas of law
+              </p>
+              <h2 id="areas-heading" className={h2}>
+                Start with <span className="accent">what it is about</span>
               </h2>
             </div>
             <Link href="/find" className={buttonVariants({ variant: "outline", size: "touch" })}>
               See every lawyer
             </Link>
           </Reveal>
-          <ul className="scroll-row flex min-w-0 snap-x gap-4 overflow-x-auto pb-4">
+          <ul className="scroll-row flex min-w-0 snap-x gap-4 overflow-x-auto">
             {areas.map((area, i) => (
               <Reveal
                 as="li"
@@ -577,7 +735,7 @@ export default async function HomePage() {
               >
                 <Link
                   href={`/${area.slug}-lawyer`}
-                  className="group relative block aspect-[3/4] w-[16rem] overflow-hidden rounded-[1.5rem] shadow-premium outline-none focus-visible:ring-4 focus-visible:ring-ring/40 sm:w-[19rem] lg:w-full"
+                  className="group relative block aspect-[3/4] w-[16rem] overflow-hidden rounded-[1.5rem] outline-none focus-visible:ring-4 focus-visible:ring-ring/40 sm:w-[19rem] lg:w-full"
                 >
                   {AREA_PHOTOS[area.slug] ? (
                     // eslint-disable-next-line @next/next/no-img-element -- local stock photo
@@ -599,7 +757,7 @@ export default async function HomePage() {
                   <span className="glass-dark absolute inset-x-3 bottom-3 flex items-center justify-between gap-3 rounded-2xl px-4 py-3.5">
                     <span className="grid">
                       <span className="text-lg font-semibold">{area.name}</span>
-                      <span className="text-[0.9375rem] text-white/80">See lawyers and prices</span>
+                      <span className="text-[0.9375rem] text-white/80">See lawyers</span>
                     </span>
                     <Search className="size-4 text-white/80" aria-hidden />
                   </span>
@@ -611,39 +769,31 @@ export default async function HomePage() {
       ) : null}
 
       {/* 6. For firms: the call to join. */}
-      <section className="container-site pb-8">
-        <Reveal>
-          <div className="grain relative isolate overflow-hidden rounded-[2rem] bg-ink px-6 py-16 text-center text-ink-foreground shadow-premium sm:px-12 sm:py-24">
-            <div
-              aria-hidden
-              className="absolute inset-x-0 -bottom-1/2 -z-10 mx-auto h-[150%] w-[90%] bg-[radial-gradient(ellipse_at_center,color-mix(in_oklch,var(--glow)_55%,transparent),transparent_62%)] opacity-70"
-            />
-            <div className="mx-auto grid max-w-2xl justify-items-center gap-6">
-              <p className="eyebrow text-[oklch(0.82_0.14_164)]">[ For law firms and lawyers ]</p>
-              <h2 className="font-display text-5xl leading-[1] sm:text-6xl lg:text-7xl">
-                Clients who are ready to talk.
-              </h2>
-              <p className="max-w-lg text-lg text-[oklch(0.86_0.02_165)]">
-                List your fixed-price services, set your hours, and take calls and bookings from
-                clients across the UK. Joining is free.
-              </p>
-              <div className="flex flex-wrap justify-center gap-3 [--foreground:oklch(0.96_0.008_160)] [--primary-foreground:oklch(0.2_0.04_170)] [--primary:oklch(0.82_0.14_164)]">
-                <Link href="/portal/signup" className={buttonVariants({ size: "xl" })}>
-                  Join as a firm or lawyer
-                </Link>
-                <Link
-                  href="/legal/fees"
-                  className={buttonVariants({ variant: "outline", size: "xl" })}
-                >
-                  How fees work
-                </Link>
-              </div>
-              <p className="flex items-center gap-2 text-[0.9375rem] text-[oklch(0.8_0.02_165)]">
-                <BadgeCheck className="size-4" aria-hidden />
-                We check every firm and lawyer before they go live.
-              </p>
-            </div>
+      <section className="container-site pt-16 pb-4 sm:pt-24 sm:pb-8">
+        <Reveal className="mx-auto grid max-w-3xl justify-items-center gap-6 text-center">
+          <p className="chip h-8 px-3.5 text-[0.8125rem]">
+            <span className="size-1.5 rounded-full bg-brand" aria-hidden />
+            For law firms and lawyers
+          </p>
+          <h2 className={h2}>
+            Clients who are <span className="accent">ready to talk</span>
+          </h2>
+          <p className="max-w-lg text-lg text-muted-foreground">
+            List your fixed-price services, set your hours, and take calls and bookings from clients
+            across the UK. Joining is free.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Link href="/portal/signup" className={buttonVariants({ size: "xl" })}>
+              Join as a firm or lawyer
+            </Link>
+            <Link href="/legal/fees" className={buttonVariants({ variant: "outline", size: "xl" })}>
+              How fees work
+            </Link>
           </div>
+          <p className="text-[0.9375rem] text-muted-foreground">
+            <BadgeCheck className="mr-2 inline size-4 align-[-0.2em] text-ok" aria-hidden />
+            We check every firm and lawyer before they go live.
+          </p>
         </Reveal>
       </section>
     </>
